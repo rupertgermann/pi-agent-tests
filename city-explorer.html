@@ -575,8 +575,8 @@ function buildBuildings(buildings) {
     const walls = [
       { c: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], axis: 'x' },
       { c: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], axis: 'x' },
-      { c: [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], axis: 'z' },
-      { c: [[x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1]], axis: 'z' }
+      { c: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], axis: 'z' },
+      { c: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], axis: 'z' }
     ];
     for (const f of walls) {
       for (const vi of VERTS) {

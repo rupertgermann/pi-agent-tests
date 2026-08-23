@@ -405,3 +405,28 @@ test('different seeds give different plans', () => {
   const b = plan(gen(43));
   assert.notDeepEqual(a, b);
 });
+// ---- seed hash: the shared-link identity seam ----
+const { parseSeedHash, formatSeedHash } = sandbox.CityCore;
+assert.ok(typeof parseSeedHash === 'function', 'CityCore exposes parseSeedHash');
+assert.ok(typeof formatSeedHash === 'function', 'CityCore exposes formatSeedHash');
+
+test('parseSeedHash accepts valid #s= hashes', () => {
+  assert.equal(parseSeedHash('#s=12345'), 12345);
+  assert.equal(parseSeedHash('#s=0'), 0);
+  assert.equal(parseSeedHash('#s=99999'), 99999);
+  assert.equal(parseSeedHash('#s=00007'), 7);
+});
+
+test('parseSeedHash rejects anything else', () => {
+  for (const s of ['', '#', '#s=', '#s', '#s=abc', '#s=-1', '#s=1.5', '#s=100000',
+                   '#s= 5', '#s=5 ', '#x=5', 's=5', '#s=5x', '##s=5']) {
+    assert.equal(parseSeedHash(s), null, `accepted ${JSON.stringify(s)}`);
+  }
+});
+
+test('formatSeedHash round-trips every seed in range', () => {
+  for (const seed of [0, 1, 7, 12345, 99998, 99999]) {
+    assert.equal(formatSeedHash(seed), '#s=' + seed);
+    assert.equal(parseSeedHash(formatSeedHash(seed)), seed);
+  }
+});

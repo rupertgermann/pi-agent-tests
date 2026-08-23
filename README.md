@@ -10,6 +10,7 @@ test case from a run; nothing to build, install, or configure.
 | --- | --- |
 | [`solar-system.html`](solar-system.html) | Attempt 1 — top-down 2D sim with real J2000 ephemerides (~665 lines). |
 | [`solar-system2.html`](solar-system2.html) | Attempt 2 — orbit-camera perspective 3D sim with simplified orbits (~486 lines). |
+| [`city-explorer.html`](city-explorer.html) | Seeded procedural city explorer — pointer-lock flight over a zoned skyline, day/night, R to regenerate (tickets #1–#5). |
 | [`llama.cpp.md`](llama.cpp.md) | `llama serve` recipes for Qwen3.8-27B-GGUF (MTP draft decoding, hardware variants), the prompt used to generate the sims, and per-config throughput notes. |
 
 **Provenance:** both HTML files were generated in one shot from the same prompt
@@ -124,6 +125,66 @@ perspective projection, zero dependencies, ~486 lines.
 
 HUD: speed slider (0–365 days/s), pause, reset view, and toggles for orbit
 lines, labels, and the asteroid belt.
+
+---
+
+## city-explorer.html
+
+A seeded, procedurally generated city you can fly through — three.js r160
+via a CDN import map, in one HTML file (no build step; the only network
+fetch is the three.js module).
+
+### Run it
+
+```bash
+open city-explorer.html
+# or just double-click it — needs internet for the three.js CDN
+```
+
+The URL hash pins the city: `city-explorer.html#s=12345` reproduces that
+exact city on any machine. Without a hash (or after `R`) a random seed is
+chosen and written to the hash, so a shared link is a shared city.
+
+### Features
+
+- **Seed-driven city** — street grid, zoning, buildings, parks and plaza are
+  a pure function of a 5-digit seed (mulberry32 PRNG). Same seed → same city.
+- **Zoning** — a dense glass core with rooftop details (water tanks,
+  antennas), a warm midtown ring, and low-rise suburbs with empty lots;
+  heights fall off from a ~110 m centre.
+- **Parks & plaza** — five planted parks (instanced trees) and one open
+  plaza at the centre.
+- **Collision** — building volumes push the camera out with a 2 m margin;
+  no clipping through facades, no jitter.
+- **Day / night** — `N` swaps to a dark sky, dim moonlight and lit windows
+  (two procedural canvas textures — no external image assets).
+- **Performance** — the whole city renders in a constant handful of draw
+  calls (merged building geometry + instanced trees/tanks/antennas); the
+  HUD shows fps, draw calls and triangle count live.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| `W` `A` `S` `D` | fly forward / left / back / right |
+| `Space` / `C` | up / down |
+| `Shift` | boost (3×) |
+| mouse | look (pointer lock) |
+| `Esc` | release mouse |
+| `N` | toggle day / night |
+| `R` | regenerate the city with a new random seed |
+
+### Tests
+
+`city.test.mjs` and `city-explorer.test.mjs` extract the pure
+`<script id="city-core">` and `<script id="flight-core">` blocks and run
+them in a `node:vm` sandbox — 53 zero-dependency tests covering the street
+grid, the zoned building plan, seed-hash round-trips, flight physics and
+collision, plus a 500-seed planner fuzz run ad hoc during development.
+
+```bash
+node --test
+```
 
 ---
 

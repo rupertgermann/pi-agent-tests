@@ -19,7 +19,7 @@
   #hud .keys { color: #aab8d8; font-size: 12px; line-height: 1.9; }
   #hud .keys div { display: flex; gap: 14px; }
   #hud .seedrow { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.08); color: #8fa0c5; font-size: 12px; }
-  #hud .seedrow #seed { color: #fff; font-variant-numeric: tabular-nums; }
+  #hud .seedrow #seed, #hud .seedrow #fps { color: #fff; font-variant-numeric: tabular-nums; }
   kbd { background: #1a2338; border: 1px solid #33415f; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 10.5px; color: #aebbdd; font-family: inherit; }
 
   #lock-hint {
@@ -35,12 +35,13 @@
 <div id="hud" class="panel">
   <h1>City Explorer</h1>
   <div class="sub">dense core, midtown, suburbs &mdash; find the parks</div>
-  <div class="seedrow">seed <span id="seed">&mdash;</span></div>
+  <div class="seedrow">seed <span id="seed">&mdash;</span> &middot; <span id="fps">&mdash;</span></div>
   <div class="keys">
     <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly</span></div>
     <div><span><kbd>Space</kbd> up</span><span><kbd>C</kbd> down</span></div>
-    <div><span><kbd>Shift</kbd> boost</span></div>
-    <div><span>mouse &mdash; look</span><span><kbd>Esc</kbd> release</span></div>
+    <div><span><kbd>Shift</kbd> boost</span><span><kbd>N</kbd> night</span></div>
+    <div><span><kbd>R</kbd> new city</span><span><kbd>Esc</kbd> release</span></div>
+    <div><span>mouse &mdash; look</span></div>
   </div>
 </div>
 
@@ -494,9 +495,31 @@ function planCity(layout) {
 }
 
 /**
- * @type {{ CITY: { FOOTPRINT: number, SWALK: number, ZONES: { CORE_R: number, MID_R: number, PARKS: number }, BUILDINGS: { CORE_H: number, DECAY: number, MIN_H: number, SETBACK: number[], LOTS: { core: number[], midtown: number[], suburb: number[] }, CAP: { core: number, midtown: number, suburb: number }, SUBURB_BUILD_P: number, ROOF_MIN_H: number, ROOF: { core: number[], midtown: number[] }, TREE_INSET: number, TREES: number[], TREE_SCALE: number[] } }, generateCity: (seed: number) => CityLayout, planCity: (layout: CityLayout) => CityPlan }}
+ * Parse a URL hash into a city seed. Accepts exactly `#s=NNNNN`
+ * (0..99999, up to five digits, leading zeros allowed); anything else
+ * yields null so the caller can fall back to a random seed.
+ * @param {string} hash  window.location.hash
+ * @returns {number|null}
  */
-var CityCore = { CITY: CITY, generateCity: generateCity, planCity: planCity };
+function parseSeedHash(hash) {
+  const m = /^#s=(\d{1,5})$/.exec(hash);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Format a seed as a shareable URL hash. parseSeedHash(formatSeedHash(s))
+ * round-trips for every s in 0..99999.
+ * @param {number} seed  0..99999
+ * @returns {string}  e.g. '#s=12345'
+ */
+function formatSeedHash(seed) {
+  return '#s=' + seed;
+}
+
+/**
+ * @type {{ CITY: { FOOTPRINT: number, SWALK: number, ZONES: { CORE_R: number, MID_R: number, PARKS: number }, BUILDINGS: { CORE_H: number, DECAY: number, MIN_H: number, SETBACK: number[], LOTS: { core: number[], midtown: number[], suburb: number[] }, CAP: { core: number, midtown: number, suburb: number }, SUBURB_BUILD_P: number, ROOF_MIN_H: number, ROOF: { core: number[], midtown: number[] }, TREE_INSET: number, TREES: number[], TREE_SCALE: number[] } }, generateCity: (seed: number) => CityLayout, planCity: (layout: CityLayout) => CityPlan, parseSeedHash: (hash: string) => number|null, formatSeedHash: (seed: number) => string }}
+ */
+var CityCore = { CITY: CITY, generateCity: generateCity, planCity: planCity, parseSeedHash: parseSeedHash, formatSeedHash: formatSeedHash };
 </script>
 
 <script type="importmap">
@@ -519,15 +542,20 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene = new THREE.Scene();
-const SKY = new THREE.Color(0x9fb8cc);
-scene.background = SKY;
-scene.fog = new THREE.Fog(SKY, 250, 1400);
+scene.background = new THREE.Color(0x9fb8cc);
+scene.fog = new THREE.Fog(0x9fb8cc, 250, 1400);
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 5000);
+// Far plane just past the fog: nothing is drawn where it would be invisible.
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1500);
 camera.rotation.order = 'YXZ'; // yaw about world Y, then pitch
 
-// Basic lighting for now — real sky/sun atmosphere is ticket #5.
-scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x39452f, 1.0));
+// Day/night environment — N toggles (applyEnvironment swaps every value).
+const ENV = {
+  day:   { sky: 0x9fb8cc, fogNear: 250, fogFar: 1400, hemiSky: 0xdfeaf5, hemiGround: 0x39452f, hemi: 1.0,  sun: 1.4,  sunColor: 0xfff2df },
+  night: { sky: 0x0a0f1e, fogNear: 150, fogFar: 900,  hemiSky: 0x22304d, hemiGround: 0x0c0f16, hemi: 0.5,  sun: 0.35, sunColor: 0x9fb4e8 }
+};
+const hemi = new THREE.HemisphereLight(0xdfeaf5, 0x39452f, 1.0);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2df, 1.4);
 sun.position.set(300, 500, 200);
 scene.add(sun);
@@ -545,17 +573,16 @@ grid.position.y = 0.02;
 scene.add(grid);
 
 // ---- city ----
-const { generateCity, planBuildings } = CityCore;
+const { generateCity, planCity, parseSeedHash, formatSeedHash } = CityCore;
 
 // Sidewalk surface height; buildings sit on it.
 const SIDEWALK_Y = 0.08;
 
-// Seed from the URL hash (#s=12345), or random. Regeneration (R) is ticket #5.
+// Seed from the URL hash (#s=12345), or random.
 function seedFromHash() {
-  const m = window.location.hash.match(/#s=(\d{1,6})/);
-  return m ? parseInt(m[1], 10) : Math.floor(Math.random() * 100000);
+  return parseSeedHash(window.location.hash) ?? Math.floor(Math.random() * 100000);
 }
-const seed = seedFromHash();
+let seed = seedFromHash();
 document.getElementById('seed').textContent = String(seed);
 
 /**
@@ -619,21 +646,31 @@ function buildCity(layout) {
 // One merged facade mesh (world-space window tiling, per-vertex tints) and
 // one merged roof mesh: two draw calls no matter how many buildings exist.
 
-function makeWindowTexture() {
+function makeWindowTexture(lit) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#8a8578';
+  g.fillStyle = lit ? '#262a31' : '#8a8578';
   g.fillRect(0, 0, 128, 128);
-  g.fillStyle = 'rgba(0,0,0,.20)';
+  g.fillStyle = 'rgba(0,0,0,.25)';
   g.fillRect(0, 0, 128, 6); // floor band
+  // Deterministic lit-window pattern (LCG: same night look on every load).
+  let s = 987654321;
+  const rng = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 4; j++) {
       const x = 8 + i * 32, y = 14 + j * 28;
-      g.fillStyle = '#2c343d';
+      if (lit) {
+        const r = rng();
+        g.fillStyle = r < 0.31 ? '#ffd98c' : r < 0.62 ? '#f4b95e' : '#171b21';
+      } else {
+        g.fillStyle = '#2c343d';
+        g.fillRect(x, y, 20, 18);
+        g.fillStyle = 'rgba(255,255,255,.22)';
+        g.fillRect(x, y, 20, 4); // glazing highlight
+        continue;
+      }
       g.fillRect(x, y, 20, 18);
-      g.fillStyle = 'rgba(255,255,255,.22)';
-      g.fillRect(x, y, 20, 4); // glazing highlight
     }
   }
   const t = new THREE.CanvasTexture(c);
@@ -642,8 +679,26 @@ function makeWindowTexture() {
   t.anisotropy = 4;
   return t;
 }
-const windowTex = makeWindowTexture();
+const dayWindowTex = makeWindowTexture(false);
+const litWindowTex = makeWindowTexture(true);
 const WINDOW_TILE = 12; // world metres per texture tile
+// One material for every facade — night mode only swaps its map.
+const facadeMat = new THREE.MeshLambertMaterial({ map: dayWindowTex, vertexColors: true });
+
+let night = false;
+function applyEnvironment() {
+  const e = ENV[night ? 'night' : 'day'];
+  scene.background.setHex(e.sky);
+  scene.fog.color.setHex(e.sky);
+  scene.fog.near = e.fogNear;
+  scene.fog.far = e.fogFar;
+  hemi.color.setHex(e.hemiSky);
+  hemi.groundColor.setHex(e.hemiGround);
+  hemi.intensity = e.hemi;
+  sun.color.setHex(e.sunColor);
+  sun.intensity = e.sun;
+  facadeMat.map = night ? litWindowTex : dayWindowTex;
+}
 
 // Zone palettes (ticket #4): core = cool glass, midtown = warm taupe,
 // suburb = brick/cream. The per-building tint still modulates lightness.
@@ -659,7 +714,11 @@ let buildingBoxes = [];
 // One merged mesh per class: facades, roofs, ground pads, trunks, canopies,
 // water tanks, antennas — a constant ~7 draw calls for any city.
 function buildCityBlocks(plan) {
-  for (const m of blockMeshes) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  for (const m of blockMeshes) {
+    scene.remove(m);
+    m.geometry.dispose();
+    if (m.material !== facadeMat) m.material.dispose(); // facadeMat survives rebuilds
+  }
   blockMeshes = [];
   buildingBoxes = [];
 
@@ -728,8 +787,7 @@ function buildCityBlocks(plan) {
   }
 
   const mF = new THREE.Mesh(
-    geo(fPos, 3, fUv, 2, fCol, 3),
-    new THREE.MeshLambertMaterial({ map: windowTex, vertexColors: true }));
+    geo(fPos, 3, fUv, 2, fCol, 3), facadeMat);
   const mR = new THREE.Mesh(
     geo(rPos, 3, null, 0, rCol, 3),
     new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -794,10 +852,21 @@ function geo(pos, posItems, uv, uvItems, col, colItems) {
   return g;
 }
 
-const layout = generateCity(seed);
+let layout = generateCity(seed);
 buildCity(layout);
 const plan = planCity(layout);
 buildCityBlocks(plan);
+applyEnvironment(); // day defaults from the ENV table (single source of truth)
+
+// R — a new city under the same camera: fresh seed, hash, layout, plan.
+function regenerate() {
+  seed = Math.floor(Math.random() * 100000);
+  document.getElementById('seed').textContent = String(seed);
+  history.replaceState(null, '', formatSeedHash(seed));
+  layout = generateCity(seed);
+  buildCity(layout);
+  buildCityBlocks(planCity(layout));
+}
 
 // ---- flight ----
 const { updateFlight, resolveCollision } = FlightCore;
@@ -815,6 +884,8 @@ const KEYMAP = {
 };
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyN') { night = !night; applyEnvironment(); e.preventDefault(); return; }
+  if (e.code === 'KeyR') { regenerate(); e.preventDefault(); return; }
   const k = KEYMAP[e.code];
   if (k) { input[k] = true; e.preventDefault(); }
 });
@@ -845,6 +916,8 @@ window.addEventListener('resize', () => {
 
 // ---- main loop ----
 const clock = new THREE.Clock();
+const fpsEl = document.getElementById('fps');
+let fpsFrames = 0, fpsAccum = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05); // clamp tab-switch spikes
   let next = updateFlight(state, input, dt);
@@ -856,6 +929,15 @@ renderer.setAnimationLoop(() => {
   camera.position.set(state.x, state.y, state.z);
   camera.rotation.set(state.pitch, state.yaw, 0);
   renderer.render(scene, camera);
+  // Rolling FPS + render stats, refreshed twice a second.
+  fpsFrames++;
+  fpsAccum += dt;
+  if (fpsAccum >= 0.5) {
+    const info = renderer.info.render;
+    fpsEl.textContent = `${Math.round(fpsFrames / fpsAccum)} fps · ${info.calls} calls · ${(info.triangles / 1000).toFixed(1)}k tris`;
+    fpsFrames = 0;
+    fpsAccum = 0;
+  }
 });
 </script>
 </body>

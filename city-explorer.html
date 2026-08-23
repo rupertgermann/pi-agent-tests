@@ -586,7 +586,7 @@ function buildBuildings(buildings) {
         fCol.push(tint.r, tint.g, tint.b);
       }
     }
-    const roof = [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+    const roof = [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]];
     for (const vi of VERTS) rPos.push(...roof[vi]);
   });
 

@@ -34,7 +34,7 @@
 
 <div id="hud" class="panel">
   <h1>City Explorer</h1>
-  <div class="sub">skyline rising &mdash; zones &amp; parks land in a later ticket</div>
+  <div class="sub">dense core, midtown, suburbs &mdash; find the parks</div>
   <div class="seedrow">seed <span id="seed">&mdash;</span></div>
   <div class="keys">
     <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly</span></div>
@@ -181,12 +181,24 @@ var FlightCore = { FLIGHT: FLIGHT, updateFlight: updateFlight, resolveCollision:
 var CITY = {
   FOOTPRINT: 1200,      // m — square, centred on the origin
   SWALK: 3,             // m — sidewalk width off every street-facing block edge
+  ZONES: {
+    CORE_R: 220,        // m — Chebyshev radius of the dense core
+    MID_R: 420,         // m — Chebyshev radius of the midtown ring
+    PARKS: 5            // parks per city
+  },
   BUILDINGS: {
     CORE_H: 110,        // m — peak building height at the centre
     DECAY: 350,         // m — falloff distance from the centre
     MIN_H: 8,           // m — shortest building
     SETBACK: [3, 8],    // m — lot margin from the block edge
-    LOTS: [1, 3]        // buildings per block
+    LOTS: { core: [2, 3], midtown: [1, 2], suburb: [0, 1] }, // per zone
+    CAP: { core: 110, midtown: 60, suburb: 25 },             // m, per zone
+    SUBURB_BUILD_P: 0.7,   // chance a suburb lot exists at all
+    ROOF_MIN_H: 20,        // m — roof details only above this height
+    ROOF: { core: [0.3, 0.55], midtown: [0.15, 0.25] }, // [tank, tank+antenna]
+    TREE_INSET: 4,         // m — trees stay this far inside a park block
+    TREES: [10, 18],       // trees per park
+    TREE_SCALE: [0.8, 1.4] // tree size range
   }
 };
 
@@ -346,61 +358,145 @@ function generateCity(seed) {
  * @property {number} z  south edge
  * @property {number} w  width (along X)
  * @property {number} d  depth (along Z)
- * @property {number} h  height, metres — downtown-core falloff
+ * @property {number} h  height, metres — zone-capped downtown-core falloff
  * @property {number} tint  0..1 — palette channel for the renderer
+ * @property {'plain'|'tank'|'antenna'} roof  rooftop detail (tall buildings)
  */
 
 /**
- * Plan the buildings for a city layout. Pure and stateless: the plan is a
- * deterministic function of the layout alone (RNG seeded from layout.seed).
- * Every block gets 1–3 buildings on set-back lots; heights follow an
- * exponential falloff from the centre.
- * @param {CityLayout} layout
- * @returns {Building[]}
+ * @typedef {Object} Tree
+ * @property {number} x  world position
+ * @property {number} z  world position
+ * @property {number} s  uniform scale
  */
-function planBuildings(layout) {
+
+/**
+ * @typedef {Object} BlockPlan
+ * @property {'core'|'midtown'|'suburb'} zone
+ * @property {'build'|'park'|'plaza'} use
+ * @property {Building[]} buildings  empty for park/plaza
+ * @property {Tree[]} trees  empty except parks
+ */
+
+/**
+ * @typedef {Object} CityPlan
+ * @property {number} seed
+ * @property {BlockPlan[]} entries  one per block, in layout.blocks order
+ */
+
+/** @param {Block} blk @returns {'core'|'midtown'|'suburb'} */
+function zoneOf(blk) {
+  const d = Math.max(Math.abs(blk.x + blk.w / 2), Math.abs(blk.z + blk.d / 2));
+  return d <= CITY.ZONES.CORE_R ? 'core' : d <= CITY.ZONES.MID_R ? 'midtown' : 'suburb';
+}
+
+/**
+ * Plan the zoned city for a layout: zone per block (Chebyshev distance
+ * bands), 1–3 set-back lots per built block with zone-capped heights,
+ * exactly ZONES.PARKS planted park blocks outside the core, and one open
+ * plaza on the closest eligible block to the centre. Pure and stateless:
+ * the plan is a deterministic function of the layout alone (RNG seeded
+ * from layout.seed, consumed in fixed order: park shuffle → buildings →
+ * trees).
+ * @param {CityLayout} layout
+ * @returns {CityPlan}
+ */
+function planCity(layout) {
   const B = CITY.BUILDINGS;
-  // Separate stream from generateCity's, so the plan is deterministic in
-  // the layout alone.
   const rand = mulberry32((layout.seed ^ 0x9E3779B9) >>> 0);
-  const buildings = [];
-  for (const blk of layout.blocks) {
-    // Split the block along its longer dimension into 1–3 lots.
+
+  /** @type {BlockPlan[]} */
+  const entries = layout.blocks.map((blk) => ({
+    zone: zoneOf(blk), use: 'build', buildings: [], trees: []
+  }));
+
+  // Parks: Fisher–Yates over the non-core candidates, take the first few.
+  const candidates = entries.map((e, i) => (e.zone === 'core' ? -1 : i)).filter((i) => i >= 0);
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  for (const i of candidates.slice(0, CITY.ZONES.PARKS)) entries[i].use = 'park';
+
+  // Plaza: closest non-park block to the centre, outside the suburbs.
+  let plaza = -1, best = Infinity;
+  entries.forEach((e, i) => {
+    if (e.use !== 'build' || e.zone === 'suburb') return;
+    const blk = layout.blocks[i];
+    const d = Math.max(Math.abs(blk.x + blk.w / 2), Math.abs(blk.z + blk.d / 2));
+    if (d < best) { best = d; plaza = i; }
+  });
+  if (plaza >= 0) entries[plaza].use = 'plaza';
+
+  // Buildings, in fixed block order.
+  for (let i = 0; i < layout.blocks.length; i++) {
+    const blk = layout.blocks[i];
+    const e = entries[i];
+    if (e.use !== 'build') continue;
+    // Split the block along its longer dimension into zone-typed lots.
     const splitX = blk.w >= blk.d;
     const main = splitX ? blk.w : blk.d;
     const other = splitX ? blk.d : blk.w;
-    let lots = B.LOTS[0] + Math.floor(rand() * (B.LOTS[1] - B.LOTS[0] + 1));
-    while (lots > 1 && main / lots - 2 * B.SETBACK[1] < 6) lots--;
+    const [lo, hi] = B.LOTS[e.zone];
+    let lots = e.zone === 'suburb'
+      ? (rand() < B.SUBURB_BUILD_P ? 1 : 0)
+      : lo + Math.floor(rand() * (hi - lo + 1));
+    if (lots === 0) continue;
+    // Shrink the lot count until each lot keeps ≥ 6 m at minimum setback.
+    while (lots > 1 && main / lots < 2 * B.SETBACK[0] + 6) lots--;
     const slot = main / lots;
     // Setback 3–8 m, capped so every lot keeps ≥ 6 m of building.
     /** @param {number} size  lot size along the set-back axis */
     const setback = (size) =>
       B.SETBACK[0] + rand() * Math.max(0, Math.min(B.SETBACK[1], (size - 6) / 2) - B.SETBACK[0]);
-    for (let i = 0; i < lots; i++) {
+    for (let k = 0; k < lots; k++) {
       const s0 = setback(slot), s1 = setback(slot);
       const t0 = setback(other), t1 = setback(other);
-      const m0 = (splitX ? blk.x : blk.z) + i * slot + s0;
-      const m1 = (splitX ? blk.x : blk.z) + (i + 1) * slot - s1;
+      const m0 = (splitX ? blk.x : blk.z) + k * slot + s0;
+      const m1 = (splitX ? blk.x : blk.z) + (k + 1) * slot - s1;
       const o0 = (splitX ? blk.z : blk.x) + t0;
       const o1 = (splitX ? blk.z : blk.x) + other - t1;
       const x = splitX ? m0 : o0;
       const z = splitX ? o0 : m0;
       const w = splitX ? m1 - m0 : o1 - o0;
       const d = splitX ? o1 - o0 : m1 - m0;
-      // Downtown-core falloff: exponential decay from the centre, 50–100%
-      // of the local peak, floored at MIN_H.
+      // Downtown-core falloff, floored at MIN_H and capped per zone.
       const dist = Math.hypot(x + w / 2, z + d / 2);
-      const h = Math.max(B.MIN_H, B.CORE_H * Math.exp(-dist / B.DECAY) * (0.5 + 0.5 * rand()));
-      buildings.push({ x: x, z: z, w: w, d: d, h: h, tint: rand() });
+      const h = Math.max(B.MIN_H, Math.min(
+        B.CAP[e.zone], B.CORE_H * Math.exp(-dist / B.DECAY) * (0.5 + 0.5 * rand())));
+      // Roof detail: only tall buildings; core gets the most of it.
+      /** @type {'plain'|'tank'|'antenna'} */
+      let roof = 'plain';
+      const rp = (e.zone === 'core' || e.zone === 'midtown') ? B.ROOF[e.zone] : null;
+      if (rp && h > B.ROOF_MIN_H) {
+        const r = rand();
+        roof = r < rp[0] ? 'tank' : r < rp[1] ? 'antenna' : 'plain';
+      }
+      e.buildings.push({ x: x, z: z, w: w, d: d, h: h, tint: rand(), roof: roof });
     }
   }
-  return buildings;
+
+  // Trees, in fixed park order.
+  entries.forEach((e, i) => {
+    if (e.use !== 'park') return;
+    const blk = layout.blocks[i];
+    const n = B.TREES[0] + Math.floor(rand() * (B.TREES[1] - B.TREES[0] + 1));
+    for (let t = 0; t < n; t++) {
+      e.trees.push({
+        x: blk.x + B.TREE_INSET + rand() * (blk.w - 2 * B.TREE_INSET),
+        z: blk.z + B.TREE_INSET + rand() * (blk.d - 2 * B.TREE_INSET),
+        s: B.TREE_SCALE[0] + rand() * (B.TREE_SCALE[1] - B.TREE_SCALE[0])
+      });
+    }
+  });
+
+  return { seed: layout.seed, entries: entries };
 }
 
 /**
- * @type {{ CITY: { FOOTPRINT: number, SWALK: number, BUILDINGS: { CORE_H: number, DECAY: number, MIN_H: number, SETBACK: number[], LOTS: number[] } }, generateCity: (seed: number) => CityLayout, planBuildings: (layout: CityLayout) => Building[] }}
+ * @type {{ CITY: { FOOTPRINT: number, SWALK: number, ZONES: { CORE_R: number, MID_R: number, PARKS: number }, BUILDINGS: { CORE_H: number, DECAY: number, MIN_H: number, SETBACK: number[], LOTS: { core: number[], midtown: number[], suburb: number[] }, CAP: { core: number, midtown: number, suburb: number }, SUBURB_BUILD_P: number, ROOF_MIN_H: number, ROOF: { core: number[], midtown: number[] }, TREE_INSET: number, TREES: number[], TREE_SCALE: number[] } }, generateCity: (seed: number) => CityLayout, planCity: (layout: CityLayout) => CityPlan }}
  */
-var CityCore = { CITY: CITY, generateCity: generateCity, planBuildings: planBuildings };
+var CityCore = { CITY: CITY, generateCity: generateCity, planCity: planCity };
 </script>
 
 <script type="importmap">
@@ -549,67 +645,159 @@ function makeWindowTexture() {
 const windowTex = makeWindowTexture();
 const WINDOW_TILE = 12; // world metres per texture tile
 
-// Neutral pre-#4 tints; zone palettes replace this in ticket #4.
-const TINTS = [0xb8b0a4, 0xa8a29a, 0x9aa0a8, 0xb5a898, 0x8f9aa3];
+// Zone palettes (ticket #4): core = cool glass, midtown = warm taupe,
+// suburb = brick/cream. The per-building tint still modulates lightness.
+const ZONE_PALETTES = {
+  core:    { facade: [0x93a0ad, 0x8794a4, 0x9aa5b2], roof: 0x39424c },
+  midtown: { facade: [0xa89c8c, 0x9c948a, 0xb0a294], roof: 0x4a463f },
+  suburb:  { facade: [0xb3a189, 0xa89a86, 0xbcaf9a], roof: 0x565149 }
+};
 
-let buildingMeshes = [];
+let blockMeshes = [];
 let buildingBoxes = [];
 
-function buildBuildings(buildings) {
-  for (const m of buildingMeshes) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
-  buildingMeshes = [];
+// One merged mesh per class: facades, roofs, ground pads, trunks, canopies,
+// water tanks, antennas — a constant ~7 draw calls for any city.
+function buildCityBlocks(plan) {
+  for (const m of blockMeshes) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  blockMeshes = [];
   buildingBoxes = [];
-  if (!buildings.length) return;
 
   const fPos = [], fUv = [], fCol = [];
-  const rPos = [];
+  const rPos = [], rCol = [];
+  const pPos = [], pCol = [];
+  const trees = [], tanks = [], antennas = [];
   const tint = new THREE.Color();
   const VERTS = [0, 1, 2, 0, 2, 3];
-  buildings.forEach((b, i) => {
-    buildingBoxes.push(b);
-    const y0 = SIDEWALK_Y, y1 = y0 + b.h;
-    const x0 = b.x, x1 = b.x + b.w, z0 = b.z, z1 = b.z + b.d;
-    tint.setHex(TINTS[i % TINTS.length]).offsetHSL(0, 0, (b.tint - 0.5) * 0.12);
-    // Four walls, each with its horizontal UV axis ('x' walls tile along X,
-    // 'z' walls along Z), plus the roof quad in the roof mesh.
-    const walls = [
-      { c: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], axis: 'x' },
-      { c: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], axis: 'x' },
-      { c: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], axis: 'z' },
-      { c: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], axis: 'z' }
-    ];
-    for (const f of walls) {
-      for (const vi of VERTS) {
-        const p = f.c[vi];
-        fPos.push(p[0], p[1], p[2]);
-        fUv.push((f.axis === 'x' ? p[0] : p[2]) / WINDOW_TILE, p[1] / WINDOW_TILE);
-        fCol.push(tint.r, tint.g, tint.b);
-      }
+
+  plan.entries.forEach((e, i) => {
+    const blk = layout.blocks[i];
+    if (e.use === 'park') {
+      pPos.push(...padCorners(blk, 0x5e7a4a, pCol));
+      for (const t of e.trees) trees.push(t);
+      return;
     }
-    const roof = [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]];
-    for (const vi of VERTS) rPos.push(...roof[vi]);
+    if (e.use === 'plaza') {
+      pPos.push(...padCorners(blk, 0x9aa0a6, pCol));
+      return;
+    }
+    for (let j = 0; j < e.buildings.length; j++) {
+      const b = e.buildings[j];
+      buildingBoxes.push(b);
+      const y0 = SIDEWALK_Y, y1 = y0 + b.h;
+      const x0 = b.x, x1 = b.x + b.w, z0 = b.z, z1 = b.z + b.d;
+      const pal = ZONE_PALETTES[e.zone];
+      tint.setHex(pal.facade[j % pal.facade.length])
+        .offsetHSL(0, 0, (b.tint - 0.5) * 0.12);
+      // Four walls, each with its horizontal UV axis ('x' walls tile along X,
+      // 'z' walls along Z), plus the roof quad in the roof mesh.
+      const walls = [
+        { c: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], axis: 'x' },
+        { c: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], axis: 'x' },
+        { c: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], axis: 'z' },
+        { c: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], axis: 'z' }
+      ];
+      for (const f of walls) {
+        for (const vi of VERTS) {
+          const p = f.c[vi];
+          fPos.push(p[0], p[1], p[2]);
+          fUv.push((f.axis === 'x' ? p[0] : p[2]) / WINDOW_TILE, p[1] / WINDOW_TILE);
+          fCol.push(tint.r, tint.g, tint.b);
+        }
+      }
+      tint.setHex(pal.roof).offsetHSL(0, 0, (b.tint - 0.5) * 0.05);
+      const roof = [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]];
+      for (const vi of VERTS) {
+        rPos.push(...roof[vi]);
+        rCol.push(tint.r, tint.g, tint.b);
+      }
+      // Rooftop details: water tank at a corner, antenna at the centre.
+      if (b.roof === 'tank') tanks.push([x1 - 2, y1 + 0.8, z1 - 2]);
+      else if (b.roof === 'antenna') antennas.push([(x0 + x1) / 2, y1 + 2.5, (z0 + z1) / 2]);
+    }
   });
 
-  const gF = new THREE.BufferGeometry();
-  gF.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
-  gF.setAttribute('uv', new THREE.Float32BufferAttribute(fUv, 2));
-  gF.setAttribute('color', new THREE.Float32BufferAttribute(fCol, 3));
-  gF.computeVertexNormals();
-  const mF = new THREE.Mesh(gF, new THREE.MeshLambertMaterial({ map: windowTex, vertexColors: true }));
+  // A ground pad quad (parks, plazas) — corners + per-vertex colour.
+  function padCorners(blk, hex, outCol) {
+    tint.setHex(hex);
+    const x0 = blk.x, x1 = blk.x + blk.w, z0 = blk.z, z1 = blk.z + blk.d;
+    const c = [[x0, 0.09, z0], [x0, 0.09, z1], [x1, 0.09, z1], [x1, 0.09, z0]];
+    const out = [];
+    for (const vi of VERTS) { out.push(...c[vi]); outCol.push(tint.r, tint.g, tint.b); }
+    return out;
+  }
 
-  const gR = new THREE.BufferGeometry();
-  gR.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
-  gR.computeVertexNormals();
-  const mR = new THREE.Mesh(gR, new THREE.MeshLambertMaterial({ color: 0x4c5054 }));
-
-  buildingMeshes = [mF, mR];
+  const mF = new THREE.Mesh(
+    geo(fPos, 3, fUv, 2, fCol, 3),
+    new THREE.MeshLambertMaterial({ map: windowTex, vertexColors: true }));
+  const mR = new THREE.Mesh(
+    geo(rPos, 3, null, 0, rCol, 3),
+    new THREE.MeshLambertMaterial({ vertexColors: true }));
+  blockMeshes.push(mF, mR);
   scene.add(mF, mR);
+
+  if (pPos.length) {
+    const mP = new THREE.Mesh(
+      geo(pPos, 3, null, 0, pCol, 3),
+      new THREE.MeshLambertMaterial({ vertexColors: true }));
+    blockMeshes.push(mP);
+    scene.add(mP);
+  }
+
+  // Instanced trees: one trunk + one canopy instance per planned tree.
+  if (trees.length) {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const trunks = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.3, 0.45, 2.4, 6),
+      new THREE.MeshLambertMaterial({ color: 0x5b4632 }), trees.length);
+    const canopies = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1.7, 0),
+      new THREE.MeshLambertMaterial({ flatShading: true }), trees.length);
+    trees.forEach((t, k) => {
+      m4.compose(new THREE.Vector3(t.x, SIDEWALK_Y + 1.2 * t.s, t.z), q, new THREE.Vector3(t.s, t.s, t.s));
+      trunks.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(t.x, SIDEWALK_Y + 3.6 * t.s, t.z), q, new THREE.Vector3(t.s, t.s, t.s));
+      canopies.setMatrixAt(k, m4);
+      canopies.setColorAt(k, tint.setHex(0x46653a).offsetHSL(0, 0, (t.s - 1.1) * 0.18));
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    blockMeshes.push(trunks, canopies);
+    scene.add(trunks, canopies);
+  }
+
+  // Instanced rooftop details.
+  const addDetail = (items, geoDef, color) => {
+    if (!items.length) return;
+    const im = new THREE.InstancedMesh(geoDef, new THREE.MeshLambertMaterial({ color: color }), items.length);
+    const m4 = new THREE.Matrix4();
+    items.forEach((p, k) => {
+      m4.compose(new THREE.Vector3(p[0], p[1], p[2]), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+      im.setMatrixAt(k, m4);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    blockMeshes.push(im);
+    scene.add(im);
+  };
+  addDetail(tanks, new THREE.CylinderGeometry(0.9, 0.9, 1.6, 10), 0x7a5c42);
+  addDetail(antennas, new THREE.BoxGeometry(0.4, 5, 0.4), 0x6a6f75);
+}
+
+// BufferGeometry helper: positions (+ optional uv/color) with normals.
+function geo(pos, posItems, uv, uvItems, col, colItems) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, posItems));
+  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, uvItems));
+  if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, colItems));
+  g.computeVertexNormals();
+  return g;
 }
 
 const layout = generateCity(seed);
 buildCity(layout);
-const buildings = planBuildings(layout);
-buildBuildings(buildings);
+const plan = planCity(layout);
+buildCityBlocks(plan);
 
 // ---- flight ----
 const { updateFlight, resolveCollision } = FlightCore;

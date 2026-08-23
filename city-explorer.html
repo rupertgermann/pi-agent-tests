@@ -18,6 +18,8 @@
   #hud .sub { color: #8fa0c5; font-size: 11.5px; margin-bottom: 9px; }
   #hud .keys { color: #aab8d8; font-size: 12px; line-height: 1.9; }
   #hud .keys div { display: flex; gap: 14px; }
+  #hud .seedrow { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.08); color: #8fa0c5; font-size: 12px; }
+  #hud .seedrow #seed { color: #fff; font-variant-numeric: tabular-nums; }
   kbd { background: #1a2338; border: 1px solid #33415f; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 10.5px; color: #aebbdd; font-family: inherit; }
 
   #lock-hint {
@@ -32,7 +34,8 @@
 
 <div id="hud" class="panel">
   <h1>City Explorer</h1>
-  <div class="sub">empty world &mdash; the city lands in a later ticket</div>
+  <div class="sub">the skeleton &mdash; buildings land in a later ticket</div>
+  <div class="seedrow">seed <span id="seed">&mdash;</span></div>
   <div class="keys">
     <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly</span></div>
     <div><span><kbd>Space</kbd> up</span><span><kbd>C</kbd> down</span></div>
@@ -136,6 +139,177 @@ function updateFlight(state, input, dt) {
 var FlightCore = { FLIGHT: FLIGHT, updateFlight: updateFlight };
 </script>
 
+<script id="city-core">
+/* City core — pure seed-to-plan generator. No DOM, no three.js.
+   Tested by city.test.mjs, which extracts this <script> block.
+   Keep it dependency-free so the test can eval it in isolation.
+
+   The layout shape is the contract for later tickets:
+   ticket #3 places buildings on `blocks`, #4 reclassifies blocks
+   into zones/parks, #5 regenerates by calling generateCity again. */
+"use strict";
+
+var CITY = {
+  FOOTPRINT: 1200,      // m — square, centred on the origin
+  SWALK: 3              // m — sidewalk width off every street-facing block edge
+};
+
+/**
+ * @typedef {Object} Street
+ * @property {'x'|'z'} axis  'x' runs along X (located at z = at), 'z' along Z (at x = at)
+ * @property {number} at     centreline position, metres
+ * @property {number} width  metres
+ * @property {boolean} avenue
+ */
+
+/**
+ * @typedef {Object} Block
+ * @property {number} x  west edge (min corner)
+ * @property {number} z  south edge (min corner)
+ * @property {number} w  width (extent along X)
+ * @property {number} d  depth (extent along Z)
+ * @property {{w: number, e: number, n: number, s: number}} sw
+ *   sidewalk width per side; 0 on footprint-boundary edges
+ */
+
+/**
+ * @typedef {Object} CityLayout
+ * @property {number} seed
+ * @property {{minX: number, minZ: number, size: number}} footprint
+ * @property {Street[]} streets
+ * @property {Block[]} blocks
+ */
+
+/**
+ * Deterministic PRNG (mulberry32). The whole plan derives from this one
+ * stream, so a seed fully determines the city.
+ * @param {number} a  32-bit state
+ * @returns {() => number}  float in [0, 1)
+ */
+function mulberry32(a) {
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Place one street per axis, walking outward from the centre (or from the
+ * avenue, if this axis carries it). Street widths vary; gaps are the blocks.
+ * @param {'x'|'z'} axis
+ * @param {boolean} withAvenue  this axis carries the avenue
+ * @param {number} min  footprint min on this axis
+ * @param {number} max  footprint max on this axis
+ * @param {() => number} rand
+ * @returns {Street[]}
+ */
+function placeAxis(axis, withAvenue, min, max, rand) {
+  const list = [];
+  /**
+   * @param {number} start
+   * @param {1|-1} dir
+   * @param {boolean} halfFirst
+   */
+  const placeFrom = (start, dir, halfFirst) => {
+    // start: block-start edge to walk from (the avenue edge, or the origin).
+    // Each step: one full block (34–60 m), then one street (8–14 m).
+    // halfFirst (plain axis only): the first block is a half-gap, so the
+    // region straddling the origin ends up a normal 34–60 m block.
+    let pos = start;
+    let first = true;
+    for (;;) {
+      const gap = 34 + rand() * 26;
+      const w = 8 + rand() * 6;
+      const block = first && halfFirst ? gap / 2 : gap;
+      const at = pos + dir * (block + w / 2);
+      const outer = pos + dir * (block + w);
+      // stop when the street no longer fits with ≥ 30 m of block beyond it
+      if (dir > 0 ? outer + 30 > max : outer - 30 < min) break;
+      list.push({ axis: axis, at: at, width: w, avenue: false });
+      pos = outer;
+      first = false;
+    }
+  };
+  if (withAvenue) {
+    const at = (rand() - 0.5) * 160;  // centreline within ±80 m of centre
+    const w = 18 + rand() * 8;        // avenue width 18–26 m
+    list.push({ axis: axis, at: at, width: w, avenue: true });
+    placeFrom(at + w / 2, +1, false);
+    placeFrom(at - w / 2, -1, false);
+  } else {
+    placeFrom(0, +1, true);
+    placeFrom(0, -1, true);
+  }
+  return list;
+}
+
+/**
+ * The block intervals along one axis: the regions between consecutive
+ * street edges, plus the margins out to the footprint bounds.
+ * @param {number} min
+ * @param {number} max
+ * @param {Street[]} axisStreets  streets cutting this axis
+ * @returns {number[][]}  [start, end] pairs
+ */
+function axisIntervals(min, max, axisStreets) {
+  const out = [];
+  let prev = min;
+  for (const s of axisStreets.slice().sort((a, b) => a.at - b.at)) {
+    const left = s.at - s.width / 2;
+    const right = s.at + s.width / 2;
+    if (left - prev > 1e-9) out.push([prev, left]);
+    prev = right;
+  }
+  if (max - prev > 1e-9) out.push([prev, max]);
+  return out;
+}
+
+/**
+ * Generate the city plan for a seed. Pure and stateless: the same seed
+ * always yields a deep-equal layout, no matter what was generated before.
+ * @param {number} seed  integer, 0..99999
+ * @returns {CityLayout}
+ */
+function generateCity(seed) {
+  const rand = mulberry32(seed >>> 0);
+  const size = CITY.FOOTPRINT;
+  const minX = -size / 2, minZ = -size / 2;
+  const maxX = minX + size, maxZ = minZ + size;
+
+  // One avenue total, on a randomly chosen axis; the other axis is plain.
+  const avenueAxis = rand() < 0.5 ? 'z' : 'x';
+  const streets = placeAxis(avenueAxis, true, minX, maxX, rand)
+    .concat(placeAxis(avenueAxis === 'z' ? 'x' : 'z', false, minZ, maxZ, rand));
+
+  const xInts = axisIntervals(minX, maxX, streets.filter((s) => s.axis === 'z'));
+  const zInts = axisIntervals(minZ, maxZ, streets.filter((s) => s.axis === 'x'));
+
+  const blocks = [];
+  for (const [x0, x1] of xInts) {
+    for (const [z0, z1] of zInts) {
+      blocks.push({
+        x: x0, z: z0, w: x1 - x0, d: z1 - z0,
+        sw: {
+          w: x0 > minX + 1e-9 ? CITY.SWALK : 0,
+          e: x1 < maxX - 1e-9 ? CITY.SWALK : 0,
+          s: z0 > minZ + 1e-9 ? CITY.SWALK : 0,
+          n: z1 < maxZ - 1e-9 ? CITY.SWALK : 0
+        }
+      });
+    }
+  }
+
+  return { seed: seed, footprint: { minX: minX, minZ: minZ, size: size }, streets: streets, blocks: blocks };
+}
+
+/**
+ * @type {{ CITY: { FOOTPRINT: number, SWALK: number }, generateCity: (seed: number) => CityLayout }}
+ */
+var CityCore = { CITY: CITY, generateCity: generateCity };
+</script>
+
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -158,7 +332,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 const scene = new THREE.Scene();
 const SKY = new THREE.Color(0x9fb8cc);
 scene.background = SKY;
-scene.fog = new THREE.Fog(SKY, 300, 1800);
+scene.fog = new THREE.Fog(SKY, 250, 1400);
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 5000);
 camera.rotation.order = 'YXZ'; // yaw about world Y, then pitch
@@ -180,6 +354,76 @@ scene.add(ground);
 const grid = new THREE.GridHelper(4000, 200, 0x748574, 0x5a6a52);
 grid.position.y = 0.02;
 scene.add(grid);
+
+// ---- city ----
+const { generateCity } = CityCore;
+
+// Seed from the URL hash (#s=12345), or random. Regeneration (R) is ticket #5.
+function seedFromHash() {
+  const m = window.location.hash.match(/#s=(\d{1,6})/);
+  return m ? parseInt(m[1], 10) : Math.floor(Math.random() * 100000);
+}
+const seed = seedFromHash();
+document.getElementById('seed').textContent = String(seed);
+
+/**
+ * Turn a layout into flat quads per render layer.
+ * Roads are full-span strips (extended past the footprint so they dissolve
+ * into the fog). Sidewalks hug their block edge; the layout guarantees each
+ * is ≤ half its street gap, so opposite sidewalks never overlap.
+ * @param layout  CityLayout from the city-core block
+ * @param opts  {extend?: number}
+ */
+function quadListFromLayout(layout, opts) {
+  const { minX, minZ, size } = layout.footprint;
+  const extend = opts.extend || 0;
+  const roads = [], avenues = [], sidewalks = [];
+  for (const s of layout.streets) {
+    const q = s.axis === 'x'
+      ? { x: 0, z: s.at, w: size + 2 * extend, d: s.width }
+      : { x: s.at, z: 0, w: s.width, d: size + 2 * extend };
+    (s.avenue ? avenues : roads).push(q);
+  }
+  for (const b of layout.blocks) {
+    if (b.sw.w > 0) sidewalks.push({ x: b.x - b.sw.w / 2, z: b.z + b.d / 2, w: b.sw.w, d: b.d });
+    if (b.sw.e > 0) sidewalks.push({ x: b.x + b.w + b.sw.e / 2, z: b.z + b.d / 2, w: b.sw.e, d: b.d });
+    if (b.sw.s > 0) sidewalks.push({ x: b.x + b.w / 2, z: b.z - b.sw.s / 2, w: b.w, d: b.sw.s });
+    if (b.sw.n > 0) sidewalks.push({ x: b.x + b.w / 2, z: b.z + b.d + b.sw.n / 2, w: b.w, d: b.sw.n });
+  }
+  return { roads: roads, avenues: avenues, sidewalks: sidewalks };
+}
+
+/** One merged mesh per layer — one draw call each. */
+function slabLayer(quads, color, y) {
+  if (!quads.length) return null;
+  const pos = [];
+  for (const q of quads) {
+    const x0 = q.x - q.w / 2, x1 = q.x + q.w / 2;
+    const z0 = q.z - q.d / 2, z1 = q.z + q.d / 2;
+    pos.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z0, x1, 0, z1, x0, 0, z1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: color, side: THREE.DoubleSide }));
+  m.position.y = y;
+  return m;
+}
+
+let cityMeshes = [];
+function buildCity(layout) {
+  for (const m of cityMeshes) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  cityMeshes = [];
+  const layers = quadListFromLayout(layout, { extend: 400 });
+  const roadM = slabLayer(layers.roads, 0x3a3f45, 0.02);
+  const aveM = slabLayer(layers.avenues, 0x474d55, 0.02); // added after roads → owns intersections
+  const sideM = slabLayer(layers.sidewalks, 0x878c93, 0.08);
+  for (const m of [roadM, aveM, sideM]) {
+    if (m) { scene.add(m); cityMeshes.push(m); }
+  }
+}
+
+buildCity(generateCity(seed));
 
 // ---- flight ----
 const { updateFlight } = FlightCore;

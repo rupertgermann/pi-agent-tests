@@ -23,8 +23,9 @@ assert.ok(match, 'city-explorer.html contains a <script id="flight-core"> block'
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(match[1], sandbox, { filename: 'flight-core.js' });
-const { updateFlight } = sandbox.FlightCore;
+const { updateFlight, resolveCollision } = sandbox.FlightCore;
 assert.ok(typeof updateFlight === 'function', 'FlightCore exposes updateFlight');
+assert.ok(typeof resolveCollision === 'function', 'FlightCore exposes resolveCollision');
 
 // ---- helpers ----
 // Spec literals (independent source of truth, from the ticket + HUD):
@@ -125,4 +126,84 @@ test('pure: does not mutate the input state', () => {
   const s = mkState();
   updateFlight(s, mkInput({ forward: true, boost: true, dx: 42, dy: -7 }), 0.5);
   assert.deepEqual(s, { x: 0, y: 60, z: 220, yaw: 0, pitch: 0 });
+});
+
+// ---- resolveCollision: the building push-out seam ----
+// Spec literals for ticket #3: the camera keeps a 2 m margin (COLLIDE_R)
+// around each building volume and is unaffected at/above the roofline.
+const R = 2;
+// One 20x20 m building, 30 m tall, at the origin.
+const BOX = { x: 0, z: 0, w: 20, d: 20, h: 30 };
+const expanded = (b) => ({ x0: b.x - R, x1: b.x + b.w + R, z0: b.z - R, z1: b.z + b.d + R });
+const isOutside = (p, b) => {
+  const e = expanded(b);
+  return !(p.x > e.x0 && p.x < e.x1 && p.z > e.z0 && p.z < e.z1) || p.y >= b.h;
+};
+// Field-wise pose check: the sandbox realm's objects carry a foreign
+// Object.prototype, so strict deep-equality against local literals fails.
+const samePose = (n, x, y, z) => {
+  assert.equal(n.x, x);
+  assert.equal(n.y, y);
+  assert.equal(n.z, z);
+  assert.equal(n.yaw, 0);
+  assert.equal(n.pitch, 0);
+};
+
+test('no buildings: nothing changes', () => {
+  samePose(resolveCollision(mkState({ x: 5, y: 10, z: 7 }), []), 5, 10, 7);
+});
+
+test('clear of the volume: nothing changes', () => {
+  samePose(resolveCollision(mkState({ x: 100, y: 10, z: 100 }), [BOX]), 100, 10, 100);
+});
+
+test('at or above the roofline: nothing changes', () => {
+  for (const y of [BOX.h, BOX.h + 1, 100]) {
+    samePose(resolveCollision(mkState({ x: 10, y: y, z: 10 }), [BOX]), 10, y, 10);
+  }
+});
+
+test('inside the expanded volume: pushed out on the least-penetration axis', () => {
+  // 1 m past the west face's margin -> resolve to the west face margin.
+  const n = resolveCollision(mkState({ x: -1, y: 10, z: 10 }), [BOX]);
+  assert.equal(n.x, BOX.x - R);
+  assert.equal(n.z, 10);
+  assert.equal(n.y, 10);
+});
+
+test('deep inside: ends on a boundary face, never inside', () => {
+  const n = resolveCollision(mkState({ x: 10, y: 10, z: 10 }), [BOX]);
+  const e = expanded(BOX);
+  const onFace = n.x === e.x0 || n.x === e.x1 || n.z === e.z0 || n.z === e.z1;
+  assert.ok(onFace, `not on a face: ${JSON.stringify(n)}`);
+  assert.ok(isOutside(n, BOX));
+});
+
+test('does not tunnel: a long head-on approach stops at the face and stays put', () => {
+  let s = mkState({ x: -80, y: 10, z: 10 });
+  const dt = 1 / 60;
+  let last = null;
+  for (let i = 0; i < 600; i++) {
+    s = resolveCollision(updateFlight(s, mkInput({ right: true }), dt), [BOX]);
+    assert.ok(isOutside(s, BOX), `frame ${i}: inside the volume at ${JSON.stringify(s)}`);
+    if (i > 570) {
+      if (last === null) last = s.x;
+      assert.ok(Math.abs(s.x - last) <= 1e-9, `frame ${i}: jitter ${last} -> ${s.x}`);
+    }
+  }
+  // Stopped at the margin in front of the near (west) face.
+  assert.ok(Math.abs(s.x - (BOX.x - R)) <= 1e-6, `stopped at ${s.x}, expected ${BOX.x - R}`);
+});
+
+test('pure: does not mutate the input state (collision)', () => {
+  const s = mkState({ x: -1, y: 10, z: 10 });
+  resolveCollision(s, [BOX]);
+  assert.deepEqual(s, { x: -1, y: 10, z: 10, yaw: 0, pitch: 0 });
+});
+
+test('multiple buildings: resolves against the volume actually overlapped', () => {
+  const other = { x: 60, z: 0, w: 20, d: 20, h: 30 };
+  const n = resolveCollision(mkState({ x: 59, y: 10, z: 10 }), [BOX, other]);
+  assert.equal(n.x, other.x - R, 'pushed off the second building\'s west face');
+  assert.ok(isOutside(n, BOX) && isOutside(n, other));
 });

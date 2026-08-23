@@ -22,8 +22,9 @@ assert.ok(match, 'city-explorer.html contains a <script id="city-core"> block');
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(match[1], sandbox, { filename: 'city-core.js' });
-const { generateCity } = sandbox.CityCore;
+const { generateCity, planBuildings } = sandbox.CityCore;
 assert.ok(typeof generateCity === 'function', 'CityCore exposes generateCity');
+assert.ok(typeof planBuildings === 'function', 'CityCore exposes planBuildings');
 
 // ---- helpers ----
 // Spec literals (independent source of truth, from ticket #2 + the core's
@@ -209,6 +210,122 @@ test('every street is wide enough for both sidewalks (width/2 − 3 m > 0.05)', 
         s.width / 2 - SWALK > 0.05,
         `seed ${seed}: street ${JSON.stringify(s)} too narrow for ${SWALK} m sidewalks on both sides`
       );
+    }
+  }
+});
+
+// ---- planBuildings: the seed -> buildings seam ----
+// Spec literals for ticket #3 (from CITY.BUILDINGS, pinned by the ticket):
+const MIN_H = 8;          // m — shortest building
+const CORE_H = 110;       // m — peak height at the centre
+const DECAY = 350;        // m — falloff distance
+
+const plan = (layout) => planBuildings(layout);
+
+const blockOf = (layout, b) => layout.blocks.find(
+  (blk) => b.x >= blk.x - EPS && b.x + b.w <= blk.x + blk.w + EPS &&
+           b.z >= blk.z - EPS && b.z + b.d <= blk.z + blk.d + EPS
+);
+
+const centroidDist = (b) => Math.hypot(b.x + b.w / 2, b.z + b.d / 2);
+
+test('planBuildings is deterministic and stateless', () => {
+  const layout = gen(42);
+  const a = plan(layout);
+  const b = plan(layout);
+  assert.notStrictEqual(a, b, 'fresh array per call');
+  plan(gen(7)); // interleave another city
+  const c = plan(layout);
+  assert.deepEqual(a, c);
+});
+
+test('every block gets at least one building', () => {
+  for (const seed of [42, 777, 99999]) {
+    const layout = gen(seed);
+    const buildings = plan(layout);
+    const claimed = new Set();
+    for (const b of buildings) {
+      const blk = blockOf(layout, b);
+      assert.ok(blk, `seed ${seed}: building ${JSON.stringify(b)} matches no block`);
+      claimed.add(layout.blocks.indexOf(blk));
+    }
+    assert.equal(claimed.size, layout.blocks.length, `seed ${seed}: ${layout.blocks.length - claimed.size} block(s) without buildings`);
+  }
+});
+
+test('buildings stay inside their block', () => {
+  for (const seed of [42, 777, 99999]) {
+    const layout = gen(seed);
+    for (const b of plan(layout)) {
+      const blk = blockOf(layout, b);
+      assert.ok(blk, `seed ${seed}: building ${JSON.stringify(b)} is not inside any block`);
+      assert.ok(b.w > 0 && b.d > 0, `degenerate building ${JSON.stringify(b)}`);
+      assert.ok(b.tint >= 0 && b.tint <= 1, `tint out of range: ${b.tint}`);
+    }
+  }
+});
+
+test('buildings in the same block never overlap', () => {
+  const layout = gen(42);
+  const byBlock = new Map();
+  for (const b of plan(layout)) {
+    const blk = blockOf(layout, b);
+    const key = layout.blocks.indexOf(blk);
+    if (!byBlock.has(key)) byBlock.set(key, []);
+    byBlock.get(key).push(b);
+  }
+  for (const group of byBlock.values()) {
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const a = group[i], c = group[j];
+        assert.ok(
+          !(a.x < c.x + c.w - EPS && c.x < a.x + a.w - EPS &&
+            a.z < c.z + c.d - EPS && c.z < a.z + a.d - EPS),
+          `overlapping buildings ${JSON.stringify(a)} and ${JSON.stringify(c)}`
+        );
+      }
+    }
+  }
+});
+
+test('building count: one to three per block', () => {
+  for (const seed of [42, 777, 99999]) {
+    const layout = gen(seed);
+    const n = plan(layout).length;
+    assert.ok(n >= layout.blocks.length && n <= 3 * layout.blocks.length, `seed ${seed}: ${n} buildings for ${layout.blocks.length} blocks`);
+  }
+});
+
+test('heights stay within [MIN_H, CORE_H]', () => {
+  for (const seed of [42, 777, 99999]) {
+    for (const b of plan(gen(seed))) {
+      assert.ok(b.h >= MIN_H - EPS && b.h <= CORE_H + EPS, `seed ${seed}: height ${b.h}`);
+    }
+  }
+});
+
+test('downtown falloff: bucketed mean heights decrease with distance from the centre', () => {
+  for (const seed of [42, 777, 99999]) {
+    const buckets = [[], [], []]; // <150 m, 150–380 m, >380 m
+    for (const b of plan(gen(seed))) {
+      const d = centroidDist(b);
+      buckets[d < 150 ? 0 : d < 380 ? 1 : 2].push(b.h);
+    }
+    const mean = (xs) => xs.reduce((a, c) => a + c, 0) / xs.length;
+    assert.ok(buckets.every((xs) => xs.length > 0), 'every bucket must be populated');
+    const [inner, mid, outer] = buckets.map(mean);
+    assert.ok(inner > mid * 1.15, `seed ${seed}: inner ${inner} <= mid ${mid}`);
+    assert.ok(mid > outer * 1.15, `seed ${seed}: mid ${mid} <= outer ${outer}`);
+  }
+});
+
+test('only buildings near the centre can be tall: h > 60 m implies dist < DECAY·ln(CORE_H/60)', () => {
+  const bound = DECAY * Math.log(CORE_H / 60);
+  for (const seed of [42, 777, 99999]) {
+    for (const b of plan(gen(seed))) {
+      if (b.h > 60) {
+        assert.ok(centroidDist(b) < bound + EPS, `seed ${seed}: ${b.h} m building at d=${centroidDist(b)}`);
+      }
     }
   }
 });

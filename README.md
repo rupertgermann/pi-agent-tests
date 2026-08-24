@@ -1,7 +1,8 @@
 # pi-agent-tests
 
-Playground for testing the coding agent **pi** against
-**Qwen 3.8 27B** in two deployment modes:
+Playground for testing the coding agent [pi](https://pi.dev/)
+([coding-agent source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
+against **Qwen 3.8 27B** in two deployment modes:
 
 - **local** — GGUF quants served by [LM Studio](https://lmstudio.ai) (one-shot
   generation runs),

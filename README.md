@@ -1,8 +1,15 @@
 # pi-agent-tests
 
-Playground for testing AI coding agents (pi) against local LLMs served with
-[llama.cpp](https://github.com/ggml-org/llama.cpp). Each file is an artifact or
-test case from a run; nothing to build, install, or configure.
+Playground for testing the coding agent **pi** against
+**Qwen 3.8 27B** in two deployment modes:
+
+- **local** — GGUF quants served by [LM Studio](https://lmstudio.ai) (one-shot
+  generation runs),
+- **cloud** — Hetzner Inference API, 262k context (iterative, test-driven
+  work; pi's configured default model).
+
+Each file is an artifact or test case from a run; nothing to build, install,
+or configure.
 
 ## Contents
 
@@ -13,12 +20,20 @@ test case from a run; nothing to build, install, or configure.
 | [`city-explorer.html`](city-explorer.html) | Seeded procedural city explorer — pointer-lock flight over a zoned skyline, day/night, R to regenerate (tickets #1–#5). |
 | [`llama.cpp.md`](llama.cpp.md) | `llama serve` recipes for Qwen3.8-27B-GGUF (MTP draft decoding, hardware variants), the prompt used to generate the sims, and per-config throughput notes. |
 
-**Provenance:** both HTML files were generated in one shot from the same prompt
-by pi running a local `Qwen3.8-27B-GGUF` via `llama serve` (see `llama.cpp.md`
-for the commands and the exact prompt: *"write a solar system simulation that i
-can run in my browser. single html file. no dependencies."*). They are two
-independent answers to that prompt — useful as a side-by-side of what the model
-does run to run.
+## How the artifacts were made
+
+| Artifact | Made with | Model | Process |
+| --- | --- | --- | --- |
+| `solar-system.html` | pi (two local sessions, 2026-08-18) | local Qwen 3.8 27B via LM Studio — `unsloth/Qwen3.8-27B-GGUF:IQ3_XXS` for the one-shot, `ggml-org/Qwen3.8-27B-GGUF:Q4_K_M` for the follow-up | one-shot from the prompt, then a fix pass ("moon is way too big compared to earth") plus an architecture-review skill session; later doc passes on the cloud model |
+| `solar-system2.html` | LM Studio directly — no pi session recorded | local Qwen 3.8 27B, `Q4_K_M` | one-shot from the same prompt |
+| `city-explorer.html` | pi (one session, 2026-08-23, ~200 model turns) | Qwen 3.8 27B via Hetzner Inference API (cloud) | prompt → `/to-tickets` → 5 GitHub issues; per ticket: TDD red→green at user-confirmed seams, tsc-strict typechecked cores, 500-seed fuzz, two-axis code review, commit, in-flight visual verification. Ends at 53 tests. |
+
+The prompt for both solar-system attempts: *"write a solar system simulation
+that i can run in my browser. single html file. no dependencies."* — two
+independent answers to that prompt, useful as a side-by-side of what the model
+does run to run. Session-level model IDs come from the pi session logs in
+`~/.pi/agent/sessions/`; `llama.cpp.md` records the local-serving recipes and
+measured throughput from that phase.
 
 | | `solar-system.html` | `solar-system2.html` |
 | --- | --- | --- |

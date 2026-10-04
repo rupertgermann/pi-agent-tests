@@ -1,0 +1,55 @@
+{
+  "generator": "Blender 5.2.1 LTS",
+  "assets": [
+    {
+      "name": "Paddle",
+      "meshes": 6,
+      "triangles": 4360
+    },
+    {
+      "name": "BrickStandard",
+      "meshes": 5,
+      "triangles": 3116
+    },
+    {
+      "name": "BrickSplit",
+      "meshes": 5,
+      "triangles": 3392
+    },
+    {
+      "name": "BrickArmored",
+      "meshes": 5,
+      "triangles": 3492
+    },
+    {
+      "name": "Ball",
+      "meshes": 3,
+      "triangles": 1296
+    },
+    {
+      "name": "PickupWide",
+      "meshes": 4,
+      "triangles": 1232
+    },
+    {
+      "name": "PickupMulti",
+      "meshes": 3,
+      "triangles": 1136
+    },
+    {
+      "name": "PickupSlow",
+      "meshes": 4,
+      "triangles": 2736
+    },
+    {
+      "name": "PickupShield",
+      "meshes": 3,
+      "triangles": 660
+    },
+    {
+      "name": "Arena",
+      "meshes": 7,
+      "triangles": 26984
+    }
+  ]
+}

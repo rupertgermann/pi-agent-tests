@@ -9,8 +9,9 @@ against **Qwen 3.8 27B** in two deployment modes:
 - **cloud** — Hetzner Inference API, 262k context (iterative, test-driven
   work; pi's configured default model).
 
-Each file is an artifact or test case from a run; nothing to build, install,
-or configure.
+Each top-level file/directory is an artifact or test case from a run. Most
+HTML demos open directly; the Blender/Three.js Breakout upgrade has its own
+local server and build instructions in [`breakout/README.md`](breakout/README.md).
 
 ## Contents
 
@@ -19,6 +20,7 @@ or configure.
 | [`solar-system.html`](solar-system.html) | Attempt 1 — top-down 2D sim with real J2000 ephemerides (~665 lines). |
 | [`solar-system2.html`](solar-system2.html) | Attempt 2 — orbit-camera perspective 3D sim with simplified orbits (~486 lines). |
 | [`city-explorer.html`](city-explorer.html) | Seeded procedural city explorer — pointer-lock flight over a zoned skyline, day/night, R to regenerate (tickets #1–#5). |
+| [`breakout.html`](breakout.html) / [`breakout/`](breakout/README.md) | AFTERGLOW — playable Three.js Breakout with original Blender-authored models, editable `.blend` source, five sectors, and four power-ups. |
 | [`llama.cpp.md`](llama.cpp.md) | `llama serve` recipes for Qwen3.8-27B-GGUF (MTP draft decoding, hardware variants), the prompt used to generate the sims, and per-config throughput notes. |
 
 ## How the artifacts were made

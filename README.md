@@ -21,6 +21,7 @@ local server and build instructions in [`breakout/README.md`](breakout/README.md
 | [`solar-system2.html`](solar-system2.html) | Attempt 2 — orbit-camera perspective 3D sim with simplified orbits (~486 lines). |
 | [`city-explorer.html`](city-explorer.html) | Seeded procedural city explorer — pointer-lock flight over a zoned skyline, day/night, R to regenerate (tickets #1–#5). |
 | [`breakout.html`](breakout.html) / [`breakout/`](breakout/README.md) | AFTERGLOW — playable Three.js Breakout with original Blender-authored models, editable `.blend` source, five sectors, and four power-ups. |
+| [`sakura-sanctuary.html`](sakura-sanctuary.html) | Offline, single-file voxel garden with a five-tier pagoda, cherry blossoms, animated koi, and orbit controls. |
 | [`llama.cpp.md`](llama.cpp.md) | `llama serve` recipes for Qwen3.8-27B-GGUF (MTP draft decoding, hardware variants), the prompt used to generate the sims, and per-config throughput notes. |
 
 ## How the artifacts were made
@@ -203,6 +204,33 @@ collision, plus a 500-seed planner fuzz run ad hoc during development.
 ```bash
 node --test
 ```
+
+---
+
+## sakura-sanctuary.html
+
+An interactive voxel-art garden in one self-contained HTML file. Three.js
+r158 is embedded; no network connection, server, or build step is needed.
+A WebGL-capable browser is required.
+
+```bash
+open -a "Google Chrome" sakura-sanctuary.html
+```
+
+### Features
+
+- **21,350 colored blocks** rendered using color-batched instanced meshes.
+- **Five-tier pagoda** with stepped jade roofs, golden trim, lattice windows,
+  balconies, and a stacked finial.
+- **Cherry-blossom garden** with drifting petals, cloud-pruned pine, bamboo,
+  flower patches, winding stone paths, lanterns, a torii gate, and tea pavilion.
+- **Koi pond** with animated fish, lotus flowers, and a vermilion arched bridge.
+- **Floating island** exposing layered earth and stone, with soft shadows.
+- **Presentation controls** for slow orbit, golden-hour lighting, home view,
+  and PNG capture. Drag to orbit; scroll to zoom.
+
+Verified in Chrome at desktop and mobile viewport sizes, with control
+interaction checks and no JavaScript errors.
 
 ---
 

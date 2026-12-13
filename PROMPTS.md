@@ -10,7 +10,8 @@ the instructions Pi inserts when a skill runs are omitted.
 | [Solar System](#solar-system) | Two local Pi runs with the same prompt |
 | [City Explorer](#city-explorer) | Three attempts, including the run that produced tickets #1–#5 |
 | [AFTERGLOW](#afterglow) | The original 2D game and the 3D rewrite |
-| [Sakura Sanctuary](#sakura-sanctuary) | The first voxel garden |
+| [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
+| [Voxel Pagoda Garden](#voxel-pagoda-garden) | Two local Qwen4 runs using the same garden prompt |
 | [Pac-Man](#pac-man) | An attempt with no game file in this repo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
 
@@ -88,9 +89,22 @@ analyze @breakout.html and make it better, use three.js and actual 3d models mad
 
 **2026-10-04 12:40** · Pi · OpenAI `gpt-6.1-sol` · [Voxel garden](sakura-sanctuary--pi--gpt-6.1-sol.html)
 
+All three Pi sessions for Sakura Sanctuary and [Voxel Pagoda Garden](#voxel-pagoda-garden)
+started with this exact request.
+
 ```text
 Design and create a very creative, elaborate, and detailed voxel art scene of a pagoda in a beautiful garden with trees, including some cherry blossoms. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure you write it all into a single HTML file and open it in Chrome.
 ```
+
+## Voxel Pagoda Garden
+
+Pi used the [Sakura Sanctuary prompt](#sakura-sanctuary) verbatim in two
+local llama.cpp sessions with `Qwen4-35B-A3B-Q4_K_M` via `qwen4-local`.
+
+| Session start (UTC) | Thinking | Result |
+| --- | --- | --- |
+| 2026-12-13 16:58 | Off | First version, overwritten by the next run |
+| 2026-12-13 17:43 | High | [Voxel Pagoda Garden](voxel-pagoda-garden--pi--qwen4-35b-a3b.html) |
 
 ## Pac-Man
 

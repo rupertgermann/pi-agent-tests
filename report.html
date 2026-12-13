@@ -1203,7 +1203,7 @@ async function unpack(){
    const html=sources[id]
      .replaceAll('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',three160)
      .replace('"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"',
-       '"three/addons/controls/OrbitControls.js": "'+controls+'"')
+       '$&, "three/addons/controls/OrbitControls.js": "'+controls+'"')
      .replaceAll('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',three128);
    urls[id]=htmlURL(html)+({city:'#s=12345',sakura:'#night'}[id]||'');
  }

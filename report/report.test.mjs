@@ -1,8 +1,23 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { lexer } from 'marked';
 import { chromium } from 'playwright-core';
 import { generate, inputs } from './build.mjs';
+
+function changeElapsedTime(markdown) {
+  let heading;
+  const table = lexer(markdown).find(token => {
+    if (token.type === 'heading') heading = token.text;
+    return heading === 'From prompt to finished HTML' && token.type === 'table' &&
+      token.header.some(cell => cell.text === 'HTML bytes');
+  });
+  const column = name => table.header.findIndex(cell => cell.text === name);
+  const off = table.rows.find(row => row[column('Version')].text === 'Off');
+  const elapsed = off[column('Elapsed')].text;
+  return markdown.replace(table.raw, () => table.raw.replace(elapsed, '99.123 s'));
+}
+
 test('the published page and a rebuild with new results work offline', async t => {
   const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
   t.after(() => browser.close());
@@ -26,9 +41,10 @@ test('the published page and a rebuild with new results work offline', async t =
     [fixture]: '<title>Orbit study</title><style>body{background:teal;color:white}</style><h1>Live fixture</h1>',
     'benchmarks/throughput.csv': 'Provider,Tokens/s\n"One, Inc.",123.5',
     'results/timings.json': '[{"runtime":"Fast","ms":42}]',
+    'README.md': readSource('README.md') + '\n\n## Animation speed\n\n| Demo | FPS | Duration |\n| --- | --- | --- |\n| Orbit | 60 | 2 s |\n',
     'PROMPTS.md': readSource('PROMPTS.md') + '\n\n## Orbit study\n\n```text\nDraw the orbit.\n```\n',
     'llama.cpp.md': '## New series\n\n| Test | Score |\n| --- | ---: |\n| </script> | 654 |\n\n' +
-      readSource('llama.cpp.md').replace(/(\| Off \| )[\d.]+( s \|)/, '$1' + '99.123$2'),
+      changeElapsedTime(readSource('llama.cpp.md')),
   };
   const html = await generate({...base, browser, files:[...new Set([...files,...Object.keys(docs)])],
     readSource: file => docs[file] ?? readSource(file)});
@@ -45,7 +61,7 @@ test('the published page and a rebuild with new results work offline', async t =
   await page.getByRole('button',{name:'Close',exact:true}).click();
   await page.getByRole('link',{name:'Metrics',exact:true}).click();
   const more = await page.locator('#additional').innerText();
-  for (const text of ['New series','</script>','654','One, Inc.','123.5','Fast','42']) assert(more.includes(text), text);
+  for (const text of ['New series','</script>','654','One, Inc.','123.5','Fast','42','Animation speed','FPS']) assert(more.includes(text), text);
   assert.match(await page.locator('#garden-times table').first().innerText(),/99\.123 s/);
   await page.getByRole('link',{name:'Prompts',exact:true}).click();
   assert.match(await page.locator('#briefs').innerText(),/Draw the orbit\./);

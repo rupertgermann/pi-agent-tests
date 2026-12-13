@@ -42,6 +42,9 @@ following inputs without a manual gallery or workflow edit.
   file or under `benchmarks/` or `results/`. Those directories also accept
   CSV files with a header row and JSON arrays of records. New tables appear
   under **Metrics**. The existing charts use named tables in `llama.cpp.md`.
+  Keep their headings, column names and row labels when updating values.
+  If a required chart source is missing, the build fails and the last
+  working report stays online.
 - **Prompts** · Add a heading and a fenced `text` block in [PROMPTS.md](PROMPTS.md).
 
 Pull requests build and test the report without publishing. On `main`, a

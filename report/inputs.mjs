@@ -81,7 +81,7 @@ function readMarkdown(file, text, data, remaining) {
       } else if (headers.includes('Why this setting') || ['Component', 'Launcher option'].includes(headers[0])) continue;
     }
     if (file === 'README.md') {
-      if (headers[0] === 'Demo') {
+      if (headers.slice(0, 3).join('|') === 'Demo|Agent or app|Model') {
         for (const [link, agent, model, provider, date] of token.rows) {
           const path = link.tokens.find(t => t.type === 'link')?.href;
           if (path && agent && model) data.metadata[path.replace(/^\.\//, '')] = {
@@ -91,8 +91,12 @@ function readMarkdown(file, text, data, remaining) {
         }
         continue;
       }
-      if (headers[0] === 'Scene detail') {
-        data.scene = Object.fromEntries(rows.map(([label, ...cells]) => [label, cells]));
+      if (heading === 'Voxel Pagoda Garden Ultra' && headers.includes('Scene detail') &&
+          headers.includes('Thinking High') && headers.includes('Ultra')) {
+        const label = headers.indexOf('Scene detail');
+        const high = headers.indexOf('Thinking High');
+        const ultra = headers.indexOf('Ultra');
+        data.scene = Object.fromEntries(rows.map(row => [row[label], [row[high], row[ultra]]]));
         if (rows.length === 5 && headers.length === 3) continue;
       }
       if (heading === 'Controls' || (!headers[0] && ['Comparing the solar demos','Voxel Pagoda Garden'].includes(heading))) continue;

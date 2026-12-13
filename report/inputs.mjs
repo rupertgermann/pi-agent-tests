@@ -54,6 +54,12 @@ function readMarkdown(file, text, data, remaining) {
   let heading = basename(file, extname(file));
   const prompts = new Map();
   if (file === 'llama.cpp.md') {
+    // The later audit is a single check in the budget notes, outside the MTP tables.
+    const note = text.split(/\n\s*\n/).find(p => p.includes('160-row TypeScript audit') && p.includes('max_tokens')) ?? '';
+    const limit = note.match(/max_tokens:\s*([\d,]+)/)?.[1];
+    const context = note.match(/With (\d+k) and High/)?.[1];
+    const output = note.match(/([\d,]+) output tokens/)?.[1];
+    data.auditFollowUp = limit && context && output ? {context, limit:number(limit), output:number(output)} : null;
     const tasks = [...text.matchAll(/^\d+\. \*\*(.+?)\*\* — (.+)$/gm)];
     if (tasks.length) {
       data.taskNames = tasks.map(([, title]) => title);

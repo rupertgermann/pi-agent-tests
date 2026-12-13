@@ -100,11 +100,10 @@ select:focus-visible{outline-offset:-3px}
 .pill.warn,.cut{background:var(--warm);color:var(--amber)}
 .desc,.explain,.caption,.notes,.log-copy{color:var(--muted);font-size:14px;line-height:1.55}
 .desc{text-wrap:pretty;margin-top:6px;margin-bottom:17px}
-.card,.caption,.brief,.panel h2,.panel .kicker{overflow-wrap:anywhere}
+.card,.caption,.brief,.panel h2{overflow-wrap:anywhere}
 .new-series .scroll td,.new-series .scroll th{white-space:normal;overflow-wrap:anywhere;min-width:110px}
 .new-series .scroll td{max-width:60ch}
 .new-series .value:before{inset-block:26%}
-.new-series .scroll{margin-bottom:20px}
 #download{font-weight:550}
 #download:hover{color:var(--blue)}
 .factrow{display:flex;gap:clamp(14px,2.4vw,36px);margin-top:auto;margin-bottom:16px}
@@ -127,14 +126,25 @@ footer{border-top:1px solid var(--line);margin-top:32px;padding:20px 0 26px;colo
 footer>div{flex-wrap:wrap}
 footer .actions{gap:22px}
 footer button{font-weight:550}
-.subnav{overflow:auto;gap:7px;padding:2px 2px 6px;margin-bottom:20px;scrollbar-width:thin}
-.subnav a{font-size:13px;padding:7px 13px;background:var(--soft);border-radius:8px;color:var(--muted);font-weight:570;white-space:nowrap}
-.subnav a:hover{color:var(--blue);background:var(--light)}
-.panel{padding:clamp(18px,2.3vw,34px);margin-bottom:24px;scroll-margin-top:90px}
-.panel h2,.panel h3{margin-bottom:8px}
-.panel h3{margin-top:28px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#benchmarks{--nav-top:68px;--anchor:147px}
+#benchmarks .hero{padding-block:30px 16px}
+#benchmarks .meta{margin-top:7px;font-size:14px}
+#toggle-details{margin-left:auto}
+.subnav{position:sticky;top:var(--nav-top);z-index:3;gap:clamp(16px,2.4vw,36px);background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:22px}
+.subnav a{display:flex;gap:7px;align-items:center;font-size:14px;min-height:50px;color:var(--muted);font-weight:550;white-space:nowrap;position:relative}
+.subnav a:hover,.subnav a[aria-current]{color:var(--blue)}
+.subnav a[aria-current]:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;border-radius:4px 4px 0 0;background:var(--blue2)}
+.subnav a svg{width:17px}
+.section-select{display:none}
+#metrics [id]{scroll-margin-top:var(--anchor)}
+.panel{padding:clamp(18px,2.1vw,30px);margin-bottom:20px;scroll-margin-top:var(--anchor,90px)}
 .panel .kicker{color:var(--blue);margin-bottom:8px;font-size:12px;font-weight:650;letter-spacing:.065em;text-transform:uppercase}
-.panel .explain{max-width:95ch;margin:6px 0 18px;font-size:15px}
+.panel h2,.panel h3{margin-bottom:6px}
+.panel h3{margin-top:20px;font-size:17px}
+.panel .explain{max-width:95ch;margin:6px 0 16px;font-size:15px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.panel-head p,.metric-info{font-size:14px;color:var(--muted)}
 .notes{margin-top:14px;max-width:110ch}
 .notes strong,.explain strong{color:var(--fg)}
 .scroll{overflow:auto;scrollbar-width:thin;margin-top:15px;border:1px solid var(--line);border-radius:10px}
@@ -156,15 +166,61 @@ td small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .key{color:var(--blue);font-weight:650}
 .key.alt{color:var(--teal)}
 .key:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin:0 7px 2px 0}
-.charts{margin:24px 0 0;gap:26px}
-.graph{padding:18px 22px 22px;border:1px solid var(--line);border-radius:12px}
-.graph p{font-size:13px;color:var(--muted);margin:3px 0 18px}
-.bar{display:grid;grid-template-columns:auto 1fr 64px;gap:14px;align-items:center;margin-top:11px;font-size:13px}
-.bar>span{width:70px;color:var(--muted)}
-.bar i{background:var(--soft);height:11px;border-radius:3px}
-.bar i:before{display:block;content:"";height:100%;width:var(--pct);border-radius:inherit;background:var(--blue2)}
-.graph.alt .bar i:before{background:var(--teal)}
-.bar b{text-align:right;font-size:14px;font-weight:620}
+.legend{display:flex;gap:20px;font-size:14px}
+.charts{margin:21px 0 14px;gap:18px}
+.graph{padding:20px;border:1px solid var(--line);border-radius:11px}
+.graph h3{margin:0 0 4px;font-size:19px}
+.graph .flex{flex-wrap:wrap;gap:10px}
+.graph select{height:34px;padding-left:10px;padding-right:28px;font-size:13px;font-weight:580}
+.graph .select{border-radius:7px}
+.graph .select svg{right:8px}
+.graph p{font-size:13px;color:var(--muted);margin-top:5px}
+.paired-bars{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:5px 13px;font-size:13px;margin:17px 0}
+.paired-bars b{grid-row:span 2;font-weight:570}
+.paired-bars i{height:10px;background:var(--soft);border-radius:3px}
+.paired-bars i:before{display:block;content:"";height:100%;width:var(--pct);border-radius:inherit;background:var(--blue2)}
+.paired-bars i.alt:before{background:var(--teal)}
+.paired-bars strong{display:flex;justify-content:flex-end;align-items:center;line-height:1.2;font-size:14px;font-weight:660;min-width:34px}
+.difference{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+.difference>span:first-child{color:var(--muted);margin-right:auto}
+.metric-info{line-height:1.55;margin-bottom:16px}
+.metric-info a{white-space:nowrap}
+#metrics details{margin:0;border-top:1px solid var(--line)}
+#metrics details[open]{padding-bottom:18px}
+#metrics details:last-child:not([open]){margin-bottom:-10px}
+#metrics summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0;color:var(--fg);font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#metrics summary::-webkit-details-marker{display:none}
+#metrics summary:hover{color:var(--blue)}
+#metrics summary:after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 auto;flex-shrink:0;color:var(--muted)}
+#metrics details[open]>summary:after{transform:rotate(225deg);margin-top:4px}
+#metrics details[open]>summary{color:var(--blue)}
+#metrics summary+.notes,#metrics summary+.scroll,#metrics summary+h3,#metrics summary+.split h3{margin-top:0}
+#metrics details .bare{margin-top:10px}
+#metrics details .split{gap:16px}
+#metrics .scroll:focus-visible{outline-offset:1px}
+#metrics .split td,#metrics .split th{padding:10px 12px}
+#metrics .split .value{min-width:76px}
+.summary-grid,.garden-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0}
+.summary-grid{gap:12px}
+.summary-grid>div{padding:15px 18px;background:var(--bg);border-radius:10px;font-size:14px}
+.summary-grid b{display:block;font-size:23px;letter-spacing:-.03em;line-height:1.2;margin:5px 0;color:var(--fg)}
+.summary-grid span{color:var(--muted);font-size:13px}
+.summary-grid .success b{color:var(--teal)}
+.summary-grid .limit b{color:var(--amber)}
+.garden-grid{gap:18px}
+.garden-item{display:flex;align-items:center;gap:15px;min-width:0}
+.garden-item button{width:41%;max-width:145px;border-radius:9px;overflow:hidden;cursor:zoom-in}
+.garden-item button:hover{outline:2px solid var(--blue);outline-offset:2px}
+.garden-item img{display:block;width:100%;height:auto}
+.garden-item h3{margin:0;font-size:15px}
+.garden-item b{display:block;margin:3px 0;font-size:24px;letter-spacing:-.04em}
+.garden-item span{display:block;font-size:13px;color:var(--muted)}
+#metrics .panel>.scroll{margin-bottom:18px}
+#metrics .panel>.notes{margin-bottom:16px}
+#metrics .panel>.metric-info:last-child{margin-bottom:0}
+#metrics .new-series summary span{font-size:12px;color:var(--muted);font-weight:480}
+#metrics .new-series td:not(.value){text-align:left}
+#metrics #additional h2{margin-bottom:16px}
 summary{font-size:14px;font-weight:580;color:var(--blue);padding-block:10px}
 details{margin-top:12px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 var(--mono);background:var(--bg);border:1px solid var(--line);padding:16px;border-radius:9px}
@@ -213,7 +269,25 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .stamp{gap:12px}.nav{gap:20px}.stamp time{font-size:12px}
  .btn.small{padding:0 10px}.panel{padding:20px}
 }
+@media(max-width:1060px){
+ .subnav{gap:22px}
+ .subnav a svg{display:none}
+ .graph{padding:16px}
+ .garden-item{gap:10px}
+ #metrics details .split{grid-template-columns:1fr}
+}
 @media(max-width:920px){
+ #benchmarks{--anchor:143px}
+ .subnav a{display:none}
+ .subnav{padding:8px 0;border:none;margin-bottom:10px}
+ .section-select{display:flex;width:100%}
+ .section-select>span:first-child{font-size:13px;font-weight:550;color:var(--muted);white-space:nowrap;padding-left:14px}
+ .section-select>span:last-child{pointer-events:none;position:absolute;right:12px}
+ .section-select select{font-weight:640}
+ .summary-grid>div{padding:12px}
+ .garden-item{flex-direction:column;align-items:flex-start}
+ .garden-item button{width:100%;max-width:none}
+
  .nav svg,.stamp time{display:none}.split:not(#display){grid-template-columns:1fr}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding-block:26px}
  .info .flex{align-items:flex-start}.group-head .by{font-size:13px}
@@ -222,6 +296,35 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .desc{font-size:13px}.factrow{gap:20px}
 }
 @media(max-width:710px){
+ #benchmarks{--nav-top:92px;--anchor:164px}
+ #benchmarks .hero{padding:20px 0 6px;gap:8px}
+ #benchmarks .hero>div{display:contents}
+ #benchmarks .hero .meta{width:100%;order:3;margin-top:0;font-size:13px}
+ #toggle-details{height:35px;font-size:12px}
+ .panel-head{gap:12px}
+ .panel-head p,.metric-info,.legend{font-size:13px}
+ .charts{margin:14px 0}
+ .graph{padding:13px}
+ .graph h3{font-size:17px}
+ .paired-bars{margin:13px 0;gap:4px 8px;grid-template-columns:55px 1fr auto}
+ .difference{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px}
+ .difference>span:first-child{grid-column:1/-1}
+ .difference>span:last-child{text-align:right}
+ .summary-grid{grid-template-columns:1fr;gap:7px}
+ .summary-grid>div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 6px;padding:10px 12px}
+ .summary-grid b{font-size:18px;margin:0}
+ .summary-grid span{grid-column:1/-1}
+ .garden-grid{grid-template-columns:1fr;gap:12px}
+ .garden-item{flex-direction:row;align-items:center;gap:14px}
+ .garden-item button{width:39%;max-width:135px}
+ .garden-item b{margin:1px 0;font-size:20px}
+ #metrics .new-series summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px}
+ #metrics .new-series summary span{grid-row:2}
+ #metrics .new-series summary:after{grid-column:2;grid-row:1/3}
+ #metrics .scroll tbody th:first-child{min-width:84px;max-width:110px;overflow-wrap:anywhere}
+ #metrics .scroll thead th:first-child{white-space:normal;max-width:110px}
+ #metrics .scroll td,#metrics .scroll th{padding:9px 10px}
+
  .wrap{width:92%}.topbar .wrap{height:auto;flex-wrap:wrap;gap:0;padding-top:12px}
  .nav{order:3;width:100%;height:44px;gap:24px}.nav a{font-size:13.5px}.nav svg{display:block;width:16px}
  .brand{font-size:17px}.brand svg{width:29px;height:30px}.stamp time{display:block}
@@ -236,7 +339,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  #display{grid-template-columns:1fr}.pane .caption{font-size:12px;margin-top:6px}.pick{margin-bottom:7px}
  .panel,.brief{padding:16px;scroll-margin-top:106px}
  .panel .explain,.notes{font-size:13px}
- .subnav{margin-bottom:10px}td,th{padding:9px 10px}table{font-size:13px}
+ td,th{padding:9px 10px}table{font-size:13px}
  .scroll th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;box-shadow:1px 0 var(--line)}
  .scroll thead th:first-child{background:var(--soft)}.scroll tr.total th{background:var(--light)}
  .card-actions{gap:6px}.footnote{font-size:12px}
@@ -252,7 +355,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .dialog-head h2{font-size:14px;overflow-wrap:anywhere;min-width:0}.switch button{padding:7px}.factrow{gap:16px}
 }
 @media print{
- .topbar,.actions,.card-actions,.bare,.subnav,.stamp,.zoom,footer{display:none!important}
+ #toggle-details,.topbar,.actions,.card-actions,.bare,.subnav,.stamp,.zoom,footer{display:none!important}
  .wrap{width:100%}.grid{gap:10px;grid-template-columns:repeat(var(--columns,3),minmax(0,1fr))}
  .card,.brief,table,.graph,.group-head{break-inside:avoid}.panel{border:0;padding:0}.hero{padding:14px 0}
  .scroll{overflow:visible}.scroll table{font-size:11px;white-space:normal}.scroll th,.scroll td{padding:5px}.info{padding:10px}.factrow{gap:11px}.factrow dd{font-size:12px}
@@ -283,11 +386,19 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
   <div id="gallery"></div>
  </section>
  <section id="benchmarks" hidden>
-  <div class="hero flex between"><div><h1>Metrics</h1>
-   <div class="meta">Recorded performance and experiment results</div></div>
-   <button class="btn primary" data-compare="high,ultra" data-i="split">High vs. Ultra</button>
+  <div class="hero flex between">
+   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>llama.cpp</span></p></div>
+   <button id="toggle-details" class="btn small" aria-controls="metrics" data-i="expand"><span>Expand all details</span></button>
   </div>
-  <nav class="subnav" aria-label="Benchmark sections"><a href="#garden-times">Pi run times</a><a href="#qwen4">Qwen4</a><a href="#response-times">Response times</a><a href="#audit">TypeScript limits</a><a href="#earlier">Earlier runs</a><a href="#qwen38">Qwen 3.8</a><a href="#rendering">Rendering</a></nav>
+  <nav class="subnav" aria-label="Benchmark sections">
+   <a href="#qwen4" data-i="bars">Qwen4</a>
+   <a href="#audit" data-i="code">TypeScript audit</a>
+   <a href="#garden-times" data-i="cube">Garden runs</a>
+   <a href="#rendering" data-i="image">Rendering</a>
+   <a href="#qwen38" data-i="layers">Qwen 3.8</a>
+   <a href="#additional" data-i="grid">Additional tables</a>
+   <label class="section-select select"><span>Jump to</span><select id="jump" aria-label="Jump to benchmark"></select><span data-i="down"></span></label>
+  </nav>
   <div id="metrics"></div>
  </section>
  <section id="prompts" hidden>
@@ -312,6 +423,8 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const shapes={
+ expand:'<path d="M7 8l5-5 5 5M7 16l5 5 5-5"/>',
+ collapse:'<path d="M7 3l5 5 5-5M7 21l5-5 5 5"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/>',
  bars:'<path d="M4 20V10m8 10V4m8 16v-7" stroke-width="2.6"/>',
  terminal:'<path d="m5 6 6 6-6 6m8 0h7" stroke-width="2.1"/>',
@@ -812,7 +925,18 @@ const fmt=(n,f=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:f,max
  "date": "2026-12-13",
  "demos": [],
  "briefs": [],
- "series": [],
+ "auditFollowUp": {"context":"128k","limit":32768,"output":10933},
+ "series": [
+  {
+   "file": "llama.cpp.md",
+   "title": "Output and reasoning budgets",
+   "headers": ["Pi mode", "Total output limit", "Reasoning budget", "Room for the answer and tool calls"],
+   "rows": [
+    ["--thinking off (default)", "32,768", "Disabled", "Up to 32,768 tokens"],
+    ["--thinking high", "32,768", "8,192", "About 24,576 tokens if reasoning uses its full budget, more if it finishes early"]
+   ]
+  }
+ ],
  "scene": {
   "Base voxel edge (world units)": [
    "1",
@@ -946,90 +1070,158 @@ function table(head,rows,label){
  }).join('');
  return `<div class="scroll"><table aria-label="${label}"><thead><tr>${cells(head,true)}</tr></thead><tbody>${rows.map(r=>`<tr class="${r[0]==='Median'?'total':''}">${cells(r)}</tr>`).join('')}</tbody></table></div>`;
 }
-function graph(title,hint,names,values,max,unit,alt=false){
- return `<div class="graph ${alt?'alt':''}"><h4>${title}</h4><p>${hint}</p>${values.map((v,i)=>`<div class="bar"><span>${names[i]}</span><i style="--pct:${v/max*100}%"></i><b>${fmt(v,1)} ${unit}</b></div>`).join('')}</div>`;
-}
 const barCell=(v,max,alt=false)=>({body:fmt(v,1),attr:`class="value ${alt?'alt':''}" style="--n:${v/max}"`});
 const modes=['No MTP','MTP 2','MTP 3'];
-const names=['Off','High','Ultra'];
 const tasks=['JavaScript','Git in German','Python','TypeScript','Median'];
-const dual=(rows,timing=false)=>['Off','High'].map((mode,i)=>{
- const values=rows.filter(r=>r[1]===mode).map((r,j)=>[tasks[j],...r.slice(2).map(v=>timing?`${fmt(v[0],1)} s<small>${fmt(v[1])} tokens</small>`:j===4?fmt(v,1):barCell(v,speedMax,i))]);
- if(timing)values.push(['Median',...[0,1,2].map(n=>fmt(rows.filter(r=>r[1]===mode).map(r=>r[n+2][0]).sort((a,b)=>a-b)[1],1)+' s')]);
- return `<div><h3 class="key ${i?'alt':''}">Thinking ${mode}</h3>${table(['Task',...modes],values,(timing?'Response time':'Throughput')+' '+mode)}</div>`;
-}).join('');
+const thinking=['Off','High'];
+// The TypeScript audit hit the limit in High, so it has its own section.
+function responseMedians(mode){
+ const rows=times.filter(row=>row[1]===mode);
+ return modes.map((_,i)=>rows.map(row=>row[i+2][0]).sort((a,b)=>a-b)[Math.floor(rows.length/2)]);
+}
+function dual(rows){
+ const timing=rows===times;
+ return thinking.map((mode,i)=>{
+   const values=rows.filter(r=>r[1]===mode).map(([task,,...cells])=>[esc(task),...cells.map(v=>
+     timing?`${fmt(v[0],1)} s<small>${fmt(v[1])} tokens</small>`:task==='Median'?fmt(v,1):barCell(v,speedMax,i))]);
+   if(timing)values.push(['Median',...responseMedians(mode).map(v=>fmt(v,1)+' s')]);
+   return `<div><h3 class="key ${i?'alt':''}">Thinking ${mode}</h3>${table(['Task',...modes],values,(timing?'Response time':'Throughput')+' '+mode)}</div>`;
+ }).join('');
+}
+function chart(rows,title,unit){
+ const options=['Median',...rows.filter(r=>r[1]==='Off'&&r[0]!=='Median').map(r=>r[0])];
+ return `<div class="graph" id="${rows===speed?'generation-speed':'response-times'}">
+  <div class="flex between"><h3>${title}</h3>
+   <label class="select"><select aria-label="${title} by task">${options.map(name=>`<option>${esc(name)}</option>`).join('')}</select>${icon('down')}</label>
+  </div>
+  <p>${unit}</p>
+  <div class="plot" aria-live="polite"></div></div>`;
+}
+function drawChart(container,rows){
+ const task=container.querySelector('select').value;
+ const series=thinking.map(mode=>{
+   if(rows===times&&task==='Median')return responseMedians(mode);
+   return rows.find(row=>row[0]===task&&row[1]===mode).slice(2).map(v=>rows===times?v[0]:v);
+ });
+ const max=Math.max(...series.flat(),1);
+ container.querySelector('.plot').innerHTML=modes.map((label,j)=>`
+  <div class="paired-bars"><b>${label}</b>${series.map((values,i)=>`
+   <i class="${i?'alt':''}" aria-hidden="true" style="--pct:${values[j]/max*100}%"></i>
+   <strong><span class="sr-only">Thinking ${thinking[i]} </span>${fmt(values[j],1)}</strong>`).join('')}
+  </div>`).join('')+`<div class="difference"><span>MTP 3 vs. no MTP</span>
+   ${series.map((values,i)=>`<span class="key ${i?'alt':''}">${thinking[i]} ${changePct(values[0],values[2])}</span>`).join('')}
+  </div>`;
+}
 const piTable=(rows,final=false)=>table(['Metric','Off','High','Ultra (High)'],['Elapsed time','New input tokens','Output tokens','Total excluding cache','Cache reads','Output tokens/s','HTML size in bytes'].slice(0,final?5:7).map((name,i)=>[name,...rows.map(row=>fmt(row[i+1],i===0?3:i===5?1:0)+(i===0?' s':''))]),final?'Through final reply':'Through completed HTML');
 const status=(text,cut=true)=>`<span class="pill ${cut?'warn':'more'}">${text}</span>`;
 const {gardens,finalReply,speed,times,audit,higher,early,builds}=data;
- const scene=key=>data.scene[key].map(esc);
- const voxels=scene('Median static voxel count').map(n=>Number(n.replaceAll(',','')));
- const rates=mode=>speed.find(([task,m])=>task==='Median'&&m===mode).slice(2);
- const changePct=(a,b)=>fmt((b/a-1)*100,1)+'%';
- const speedMax=Math.max(90,...speed.flatMap(row=>row.slice(2)));
- const localRates=data.localRates??[11,16,13];
- const durationMax=Math.max(280,...gardens.concat(finalReply).map(row=>row[1]));
-
+const scene=key=>data.scene[key].map(esc);
+const voxels=scene('Median static voxel count').map(n=>Number(n.replaceAll(',','')));
+const changePct=(a,b)=>a?(b>a?'+':'')+fmt((b/a-1)*100,1)+'%':'–';
+const speedMax=Math.max(...speed.flatMap(row=>row.slice(2)));
+const localRates=data.localRates??[11,16,13];
+const completedHigh=higher.filter(row=>row[4]==='Complete').length;
+const followUp=data.auditFollowUp;
+const summary=(label,value,description,tone='')=>`<div class="${tone}">${label}<b>${value}</b><span>${description}</span></div>`;
 
 $('#metrics').innerHTML=`
-<section class="panel" id="garden-times">
- <p class="kicker">Pi · Qwen4 35B-A3B Q4_K_M · Apple M2 Max · 96 GB</p><h2>How long did each garden take?</h2>
- <p class="explain">Given the same prompt, High took <strong>${fmt(gardens[1][1]/gardens[0][1],1)} times as long</strong> as Off to finish the HTML. The first attempt hit the 8,192-token limit after 147.8 seconds. Pi then wrote the file in four parts. Ultra was a follow-up in the same session.</p>
- <div class="split charts">
- ${graph('Time to finished HTML','Measured from the user request',names,gardens.map(r=>r[1]),durationMax,'s')}
- ${graph('Time to final Pi reply','Includes opening Chrome and writing the reply',names,finalReply.map(r=>r[1]),durationMax,'s',true)}</div>
- <div class="split"><div><h3>Through completed HTML</h3>${piTable(gardens)}</div><div><h3>Through final reply</h3>${piTable(finalReply,true)}</div></div>
- <p class="notes">Both totals include retries, reasoning and tool calls. Each cache read counts the tokens retrieved, so the same context can count several times. Ultra reused 21,646 tokens from High on its first call, which explains the small number of new input tokens.</p>
- <h3>Scene details</h3>
- ${table(['Feature','Thinking Off','Thinking High','Ultra (High)'],[
- ['Pagoda tiers','3','5','5'],['Cherry trees','6',...scene('Cherry trees')],['Swimming koi','–',...scene('Swimming koi')],['Falling petals','–',...scene('Falling petals')],['Voxel edge length','Varies',...scene('Base voxel edge (world units)')],['Static voxels · median','Unmeasured',...scene('Median static voxel count')],['Camera','Automatic','Orbit and zoom','Orbit and zoom']
- ],'Pagoda comparison')}
- <p class="notes">Ultra drew <strong>${fmt(voxels[1]/voxels[0],1)} times as many static voxels</strong> as High by median count across five Chrome loads per version. Counts include the main voxel mesh and exclude water, koi, petals and clouds. Random vegetation changes the count on each load.</p>
- <button class="bare blue" data-compare="high,ultra">${icon('split')}Compare High and Ultra</button>
-</section>
 <section class="panel" id="qwen4">
- <p class="kicker">llama.cpp b13171 · Qwen4 35B-A3B Q4_K_M</p><h2>Generation speed over 128 tokens</h2>
- <p class="explain">With multi-token prediction and up to three draft tokens (MTP 3), median throughput changed by <strong>${changePct(rates('Off')[0],rates('Off')[2])}</strong> for Off and <strong>${changePct(rates('High')[0],rates('High')[2])}</strong> for High compared with no MTP. Rates include reasoning tokens.</p>
- <div class="split charts">${graph('Thinking Off','Median tokens per second',modes,rates('Off'),speedMax,'')}${graph('Thinking High','Median tokens per second',modes,rates('High'),speedMax,'',true)}</div>
- <div class="split">${dual(speed)}</div>
- <p class="notes">With High, only the Python task had started returning visible text by token 128. These rates measure generation alone and exclude prompt processing and Pi tool calls.</p>
+ <div class="panel-head"><div><h2>Qwen4 performance</h2><p>35B-A3B Q4_K_M · llama.cpp b13171 · 48 runs</p></div>
+  <div class="legend"><span class="key">Thinking Off</span><span class="key alt">Thinking High</span></div>
+ </div>
+ <div class="split charts">
+  ${chart(speed,'Generation speed','Tokens per second · Higher is better')}
+  ${chart(times,'Response time','Seconds to a complete answer · Lower is better')}
+ </div>
+ <p class="metric-info">Multi-token prediction (MTP) drafts up to 2 or 3 tokens per step. Speed covers four tasks. Response time covers the three that always finished. <a class="source" href="#audit">TypeScript results ↓</a></p>
+ <details><summary>Generation speed by task</summary>
+  <p class="notes">Rates cover the first 128 generated tokens, including reasoning. They exclude prompt processing and Pi tool calls. With High, only Python had started returning answer text by token 128.</p>
+  <div class="split">${dual(speed)}</div>
+ </details>
+ <details><summary>Response times and token counts by task</summary>
+  <p class="notes">Each request had an 8,192-token limit. Timing includes prompt processing, reasoning and decoding the answer. A complete answer requires visible text and <code>finish_reason = stop</code>.</p>
+  <div class="split">${dual(times)}</div>
+ </details>
  <details><summary>Test setup and sampling profiles</summary>
  <p class="notes">The main comparison retained 48 runs across four tasks, three MTP settings, two thinking modes and two output limits (128 and 8,192 tokens). The warm local server used seed 541, no prompt reuse, a 65,536-token context, F16 cache, eight CPU threads and Metal. MTP 2 and 3 used the same Q4_0 draft model. Runs overlapping other Pi activity were discarded.</p>
  ${table(['Mode','Temperature','Top P','Top K','Min P','Presence penalty','Repeat penalty'],data.sampling.map(([mode,t,p,k,m,pp,r])=>[esc(mode),fmt(t,1),fmt(p,2),k,m,fmt(pp,1),r]),'Sampling profiles')}
  <p class="notes">Switching between Off and High also changes sampling parameters. The benchmark did not score answer quality.</p>
- </details><a class="bare blue" href="#tasks">View benchmark prompts →</a>
+ <a class="bare blue" href="#tasks">View benchmark prompts →</a></details>
+ <details id="earlier"><summary>Earlier runs with Thinking Off</summary>
+  <p class="notes">Median generation speed changed by ${changePct(early.at(-1)[2],early.at(-1)[4])} with MTP 3 versus no MTP. Rates are in tokens per second over 128 output tokens.</p>
+  ${table(['Task','Input tokens',...modes],early.map((r,i)=>[tasks[i],r[1]?fmt(r[1]):'–',...r.slice(2).map(n=>fmt(n,1))]),'Earlier Thinking Off runs')}
+ ${table(['Earlier test',...modes],[['Median at temperature 0 · first three tasks','52.8','79.4','85.8']],'Zero-temperature run')}
+ </details>
 </section>
-<section class="panel" id="response-times"><p class="kicker">Qwen4 · 8,192-token limit</p><h2>Time to a complete answer</h2>
- <p class="explain">Each cell shows elapsed time and the number of tokens generated, including reasoning. A faster token rate can still lead to a longer wait when the model generates more text.</p>
- <div class="split">${dual(times,true)}</div>
- <p class="notes">Timing starts when the client sends the request and ends when it decodes the response. It includes prompt processing and reasoning. A complete answer requires visible text and <code>finish_reason = stop</code>. Medians cover the three tasks that finished in every configuration.</p></section>
-<section class="panel" id="audit"><p class="kicker">Qwen4 · TypeScript</p><h2>Auditing a 160-row table</h2>
- <p class="explain">At the standard 8,192-token limit, Off completed all three runs. High reached the limit every time, so its figures show <strong>time to cutoff</strong>.</p>
- ${table(['Mode','Off · complete','Off · tokens','High · cutoff','Text at cutoff'],audit.map(([m,v,limit,text],i)=>[modes[i],fmt(v[0],1)+' s',fmt(v[1]),fmt(limit,1)+' s',status(text==='None'?'None':'Partial answer')]),'TypeScript at 8,192 tokens')}
+<section class="panel" id="audit">
+ <div class="panel-head"><div><h2>TypeScript audit</h2><p>Qwen4 · 160 rows · One run per MTP setting</p></div>
+ <a class="bare blue" href="#tasks">View task prompts →</a></div>
+ <div class="summary-grid">
+  ${summary('Off · 8,192 tokens',audit.length+' of '+audit.length+' complete','All settings returned an answer','success')}
+  ${summary('High · 8,192 tokens','0 of '+audit.length+' complete','All runs hit the output limit','limit')}
+  ${summary('High · 16,384 tokens',completedHigh+' of '+higher.length+' complete',higher.map((row,i)=>row[4]==='Complete'?modes[i]+' finished in '+fmt(row[1],1)+' s':'').filter(Boolean).join(' · ')||'All runs hit the output limit')}
+ </div>
+ ${followUp?`<p class="metric-info">In a separate check with ${esc(followUp.context)} context and a ${fmt(followUp.limit)}-token limit, Thinking High completed the audit using <strong>${fmt(followUp.output)} output tokens</strong>.</p>`:''}
+ <details><summary>Results by output limit</summary>
+  <p class="notes">The original benchmark used an 8,192-token limit. High ran out of tokens on all three attempts, so its times measure the wait until cutoff.</p>
+  ${table(['Mode','Off · complete','Off · tokens','High · cutoff','Text at cutoff'],audit.map(([m,v,limit,text],i)=>[modes[i],fmt(v[0],1)+' s',fmt(v[1]),fmt(limit,1)+' s',status(text==='None'?'None':'Partial answer')]),'TypeScript at 8,192 tokens')}
  <h3>High with a 16,384-token limit</h3><p class="notes">Three fresh requests repeated the same prompt with twice the output budget.</p>
  ${table(['Mode','Elapsed','Tokens','Tokens/s','Result'],higher.map(([m,t,n,rate,result],i)=>[modes[i],fmt(t,1)+' s',fmt(n),fmt(rate,1),status(esc(result),result!=='Complete')]),'High at 16,384 tokens')}
+ </details>
 </section>
-<section class="panel" id="earlier"><p class="kicker">Qwen4 · Earlier runs</p><h2>Thinking Off with 128 output tokens</h2>
- <p class="explain">In the earlier test, the median changed by ${changePct(early.at(-1)[2],early.at(-1)[4])} with MTP 3 compared with no MTP. All rates are in tokens per second.</p>
- ${table(['Task','Input tokens',...modes],early.map((r,i)=>[tasks[i],r[1]?fmt(r[1]):'–',...r.slice(2).map(n=>fmt(n,1))]),'Earlier Thinking Off runs')}
- ${table(['Earlier test',...modes],[['Median at temperature 0 · first three tasks','52.8','79.4','85.8']],'Zero-temperature run')}
+<section class="panel" id="garden-times">
+ <div class="panel-head"><div><h2>Voxel Pagoda Garden</h2><p>Pi · Qwen4 35B-A3B · Time from prompt to finished HTML</p></div>
+  <button class="btn small" data-compare="high,ultra">${icon('split')}Compare High and Ultra</button></div>
+ <div class="garden-grid">${['off','high','ultra'].map((id,i)=>`<div class="garden-item">
+  <button data-still="${id}" aria-label="Preview ${cards[id][4]}"><img loading="lazy" src="${media[id]}" alt=""></button>
+  <div><h3>${cards[id][0]}</h3><b>${fmt(gardens[i][1],1)} s</b><span>${fmt(gardens[i][3])} output tokens</span></div>
+ </div>`).join('')}</div>
+ <p class="metric-info">With the same prompt, High took <strong>${fmt(gardens[1][1]/gardens[0][1],1)}×</strong> as long as Off. Ultra was a follow-up in the High session with <strong>${fmt(voxels[1]/voxels[0],1)}×</strong> as many static voxels.</p>
+ <details><summary>Run times, tokens and cache use</summary>
+  <div class="split"><div><h3>Through completed HTML</h3>${piTable(gardens)}</div><div><h3>Through final Pi reply</h3>${piTable(finalReply,true)}</div></div>
+  <p class="notes">The final reply includes opening Chrome and writing the response. Both totals include retries, reasoning and tool calls. High hit the 8,192-token limit after 147.8 seconds and Pi wrote the file in four parts. Ultra reused 21,646 tokens from High on its first call. Repeated cache reads can count the same context more than once.</p>
+ </details>
+ <details><summary>Scene details and voxel counts</summary>
+  ${table(['Feature','Thinking Off','Thinking High','Ultra (High)'],[
+ ['Pagoda tiers','3','5','5'],['Cherry trees','6',...scene('Cherry trees')],['Swimming koi','–',...scene('Swimming koi')],['Falling petals','–',...scene('Falling petals')],['Voxel edge length','Varies',...scene('Base voxel edge (world units)')],['Static voxels · median','Unmeasured',...scene('Median static voxel count')],['Camera','Automatic','Orbit and zoom','Orbit and zoom']
+ ],'Pagoda comparison')}
+ <p class="notes">Ultra drew <strong>${fmt(voxels[1]/voxels[0],1)} times as many static voxels</strong> as High by median count across five Chrome loads per version. Counts include the main voxel mesh and exclude water, koi, petals and clouds. Random vegetation changes the count on each load.</p>
+ </details>
 </section>
-<section class="panel" id="qwen38"><p class="kicker">Qwen 3.8 27B · UD-IQ3_XXS</p><h2>Build and cache comparison</h2>
- <p class="explain">Generating 128 tokens, build b13171 averaged ${fmt(builds[2][3],1)} tokens per second compared with ${fmt(builds[2][2],1)} for b10964. The final two rows compare cache types after a 4,096-token prompt.</p>
- ${table(['llama-bench · tokens/s','Runs','Homebrew b10964','b13171'],builds.map((r,i)=>[['Process 512 tokens · F16','Generate 64 tokens · F16','Generate 128 tokens · F16¹','Generate 64 after 4,096 · F16','Generate 64 after 4,096 · Q8_0'][i],r[1],barCell(r[2],i===0?180:20),barCell(r[3],i===0?180:20,1)]),'Build comparison')}
- <p class="notes">¹ Reversed build order. The averages use Metal, eight threads, Flash Attention and no MTP. Prompt processing has a separate bar scale.</p>
- <h3>Earlier local runs with the Solar System prompt</h3>
- ${table(['Run','Cache','Draft tokens','Context','Reasoning budget','Tokens/s'],[['1','Q8_0','Default','128,000','–',barCell(localRates[0],Math.max(18,...localRates))],['2','F16','2','131,072','2,048',barCell(localRates[1],Math.max(18,...localRates))],['3','F16','3','131,072','1,024',barCell(localRates[2],Math.max(18,...localRates))]],'Qwen 3.8 local runs')}
- <p class="notes">Several settings changed between runs. The configuration notes also cite roughly 60 tokens/s on a 16 GB RTX 5080 laptop. That external reference uses different hardware and settings.</p>
-</section>
-<section class="panel" id="rendering"><p class="kicker">Browser · Three.js</p><h2>Rendering cost</h2>
- <h3>Sakura Sanctuary</h3>
+<section class="panel" id="rendering">
+ <div class="panel-head"><div><h2>Rendering cost</h2><p>Three.js · Chromium with Metal</p></div>
+ <button class="btn small" data-compare="arcade,blender">${icon('split')}Compare 2D and 3D</button></div>
+ <div class="summary-grid">
+  ${summary('Sakura · Original','145 draw calls','21,350 blocks')}
+  ${summary('Sakura · Expanded','38 draw calls','40,003 blocks in daylight')}
+  ${summary('AFTERGLOW · 3D','16.67 ms','Frame interval on desktop')}
+ </div>
+ <details><summary>Scene geometry and frame intervals</summary>
+  <h3>Sakura Sanctuary</h3>
  ${table(['Scene','Blocks','Draw calls','Triangles'],[['Original','21,350','145','–'],['Expanded · day','40,003','38','485,378'],['Expanded · night','40,003','113','489,032']],'Sakura rendering')}
  <h3>AFTERGLOW · 3D</h3>
  ${table(['Scene','Draw calls','Triangles','Geometries','Textures','Frame interval'],[['Desktop · full field','26','225,120','33','2','16.67 ms'],['Desktop · late game','31','88,520','49','2','–'],['Mobile · emulated','27','187,904','–','–','≈ 19.14 ms']],'AFTERGLOW rendering')}
  <p class="notes">Frame intervals were measured after warmup in Chromium with Metal. The desktop viewport was 1,440 × 1,000 at a device pixel ratio of 1. Mobile emulation capped the ratio at 1.5. Dashes indicate unreported values.</p>
+ </details>
  <details><summary>Explore all ${data.models.length} Blender models</summary>${table(['Model','Meshes','Triangles'],data.models.map(a=>[esc(a.name),esc(a.meshes),fmt(a.triangles)]),'Blender models')}</details>
- <button class="bare blue" data-compare="arcade,blender">${icon('split')}Compare 2D and 3D</button>
+</section>
+<section class="panel" id="qwen38">
+ <div class="panel-head"><div><h2>Qwen 3.8 build comparison</h2><p>27B UD-IQ3_XXS · llama-bench · Metal · 8 threads</p></div></div>
+ <p class="explain">Over 128 tokens, b13171 averaged <strong>${fmt(builds[2][3],1)} tokens/s</strong> and Homebrew b10964 averaged <strong>${fmt(builds[2][2],1)} tokens/s</strong>.</p>
+ <details><summary>Build and cache measurements</summary>
+  ${table(['llama-bench · tokens/s','Runs','Homebrew b10964','b13171'],builds.map((r,i)=>[['Process 512 tokens · F16','Generate 64 tokens · F16','Generate 128 tokens · F16¹','Generate 64 after 4,096 · F16','Generate 64 after 4,096 · Q8_0'][i],r[1],barCell(r[2],i===0?180:20),barCell(r[3],i===0?180:20,1)]),'Build comparison')}
+  <p class="notes">¹ Reversed build order. The averages use Flash Attention without MTP. The first row measures prompt processing on a separate scale. The last two rows compare cache types after a 4,096-token prompt.</p>
+ </details>
+ <details><summary>Earlier runs with the Solar System prompt</summary>
+  ${table(['Run','Cache','Draft tokens','Context','Reasoning budget','Tokens/s'],[['1','Q8_0','Default','128,000','–',barCell(localRates[0],Math.max(18,...localRates))],['2','F16','2','131,072','2,048',barCell(localRates[1],Math.max(18,...localRates))],['3','F16','3','131,072','1,024',barCell(localRates[2],Math.max(18,...localRates))]],'Qwen 3.8 local runs')}
+ <p class="notes">Several settings changed between runs. The configuration notes also cite roughly 60 tokens/s on a 16 GB RTX 5080 laptop. That external reference uses different hardware and settings.</p>
+ </details>
 </section>`;
+for(const [id,rows] of [['generation-speed',speed],['response-times',times]]){
+ const container=document.getElementById(id);
+ container.querySelector('select').onchange=()=>drawChart(container,rows);
+ drawChart(container,rows);
+}
 const briefs={
  garden:[
  ['Voxel gardens · shared starting prompt','GPT-6.1-sol started Sakura Sanctuary on Oct 4 at 12:40. Qwen4 started the Off and High sessions on Dec 13 at 16:58 and 17:43. All three used the same adaptation of Google AI’s pagoda prompt.',data.prompts.garden,['sakura1','sakura','off','high']],
@@ -1057,19 +1249,62 @@ if(data.briefs.length){
    $('#briefs').insertAdjacentHTML('afterbegin',data.briefs.map(({title,body})=>
      `<article class="brief"><h3>${esc(title)}</h3><pre>${esc(body)}</pre></article>`).join(''));
  }
- if(data.series.length){
-   $('.subnav').insertAdjacentHTML('afterbegin','<a href="#additional">More benchmarks</a>');
-   $('#metrics').insertAdjacentHTML('afterbegin',`<div id="additional" style="scroll-margin-top:110px">${data.series.map(seriesPanel).join('')}</div>`);
+if(data.series.length){
+ $('#metrics').insertAdjacentHTML('beforeend',`<section class="panel" id="additional">
+  <h2>Additional tables</h2>${data.series.map(seriesPanel).join('')}</section>`);
+}else $('.subnav a[href="#additional"]').remove();
+
+function seriesPanel({file,title,headers,rows}){
+ const number=text=>/^\d+(?:,\d{3})*(?:\.\d+)?(?:%| ms| s| tokens\/s)?$/.test(text)
+   ? parseFloat(text.replaceAll(',','')) : NaN;
+ const maxima=headers.map((_,i)=>rows.reduce((m,r)=>Math.max(m,number(r[i])),0));
+ const content=rows.map(row=>row.map((v,i)=>i>0&&maxima[i]>0?
+   {body:esc(v),attr:`class="value" style="--n:${number(v)/maxima[i]}"`}:esc(v)));
+ return `<details class="new-series"><summary>${esc(title)} <span>${esc(file)}</span></summary>
+  ${table(headers.map(esc),content,esc(title))}</details>`;
+}
+
+const sections=$$('.subnav a');
+const jump=$('#jump');
+for(const link of sections)jump.add(new Option(link.textContent,link.hash));
+jump.onchange=()=>{
+ if(location.hash===jump.value)route();
+ else location.hash=jump.value;
+};
+function highlightSection(){
+ if($('#benchmarks').hidden)return;
+ const edge=$('.subnav').getBoundingClientRect().bottom+36;
+ const current=sections.findLast(link=>$(link.hash).getBoundingClientRect().top<=edge)||sections[0];
+ const bottom=window.scrollY+innerHeight>=document.documentElement.scrollHeight-2;
+ const selected=bottom?sections.find(link=>link.hash===location.hash&&$(link.hash).getBoundingClientRect().top>=edge-40)||sections.at(-1):current;
+ if(selected.hasAttribute('aria-current'))return;
+ for(const link of sections){
+   if(link===selected)link.setAttribute('aria-current','location');
+   else link.removeAttribute('aria-current');
  }
- function seriesPanel({file,title,headers,rows}){
-   const number=text=>/^\d+(?:,\d{3})*(?:\.\d+)?(?:%| ms| s| tokens\/s)?$/.test(text)
-     ? parseFloat(text.replaceAll(',','')) : NaN;
-   const maxima=headers.map((_,i)=>rows.reduce((m,r)=>Math.max(m,number(r[i])),0));
-   const content=rows.map(row=>row.map((v,i)=>i>0&&maxima[i]>0?
-     {body:esc(v),attr:`class="value" style="--n:${number(v)/maxima[i]}"`}:esc(v)));
-   return `<section class="panel new-series"><p class="kicker">${esc(file)}</p><h2>${esc(title)}</h2>
-   ${table(headers.map(esc),content,esc(title))}</section>`;
- }
+ jump.value=selected.hash;
+}
+window.addEventListener('scroll',highlightSection,{passive:true});
+window.addEventListener('resize',highlightSection);
+
+const disclosures=$$('#metrics details');
+const toggleAll=$('#toggle-details');
+function updateDisclosureButton(){
+ const expanded=disclosures.every(el=>el.open);
+ toggleAll.innerHTML=icon(expanded?'collapse':'expand')+(expanded?'Collapse all details':'Expand all details');
+}
+toggleAll.onclick=()=>{
+ const open=disclosures.some(el=>!el.open);
+ for(const el of disclosures)el.open=open;
+};
+$('#metrics').addEventListener('toggle',updateDisclosureButton,true);
+
+let printClosed=[];
+window.addEventListener('beforeprint',()=>{
+ printClosed=disclosures.filter(el=>!el.open);
+ for(const el of printClosed)el.open=true;
+});
+window.addEventListener('afterprint',()=>{for(const el of printClosed)el.open=false});
 const modal=$('#modal'),display=$('#display');
 let panes=[],live=false,urls={};
 const sizeObserver=new ResizeObserver(entries=>{
@@ -1195,8 +1430,10 @@ function route(){
   if(link.hash==='#'+selected.id)link.setAttribute('aria-current','page');
   else link.removeAttribute('aria-current');
  }
+ if(target?.matches('#metrics details'))target.open=true;
  if(target&&target!==selected&&selected.contains(target))target.scrollIntoView();
  else window.scrollTo(0,0);
+ highlightSection();
 }
 window.addEventListener('hashchange',route);
 route();

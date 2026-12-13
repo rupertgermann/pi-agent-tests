@@ -1,5 +1,8 @@
 # pi-agent-tests
 
+**[Open the interactive benchmark report](https://rupertgermann.github.io/pi-agent-tests/)**
+to compare demos side by side, explore performance metrics and read the original prompts.
+
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
 and [LM Studio](https://lmstudio.ai). Filenames follow

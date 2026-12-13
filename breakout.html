@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f18">
+<title>AFTERGLOW — 3D Breakout</title>
+<style>
+:root { color-scheme:dark; font-family:Arial,Helvetica,sans-serif; color:#eaf3f1; background:#080f18; }
+* { box-sizing:border-box; }
+body { margin:0; background:radial-gradient(ellipse at 20% 0%,#244b4d35,transparent 60%),#080f18; }
+button { font:inherit; cursor:pointer; color:inherit; }
+button:focus-visible,canvas:focus-visible { outline:2px solid #d0fc75; outline-offset:3px; }
+button:disabled { opacity:.5; cursor:wait; }
+.app { width:min(1300px,100%); height:100svh; min-height:360px; margin:auto; display:flex; flex-direction:column; padding:max(22px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left)); }
+header { display:flex; justify-content:space-between; align-items:center; gap:15px; margin-bottom:18px; }
+.brand { display:flex; gap:14px; align-items:center; }
+.mark { width:34px; height:34px; border:2px solid #d0fc75; transform:skew(-15deg); position:relative; }
+.mark::after { content:''; position:absolute; inset:7px -7px 7px 7px; border:2px solid #d0fc75; background:#10212a; }
+h1 { font-size:clamp(22px,3vw,34px); font-style:italic; font-weight:900; letter-spacing:3px; margin:0; line-height:1; }
+.subtitle { margin-top:7px; font:10px monospace; letter-spacing:2.5px; color:#819da7; }
+.edition { color:#d0fc75; border-left:1px solid #394b50; padding-left:10px; margin-left:8px; }
+.toolbar { display:flex; gap:7px; }
+.icon { width:44px; height:44px; background:#111f28; border:1px solid #30444b; border-radius:6px; display:grid; place-items:center; }
+.icon:hover { background:#23353b; }
+.icon:active { transform:translateY(1px); }
+.icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.machine { flex:1; min-height:0; display:flex; flex-direction:column; border:1px solid #33454d; border-radius:10px; overflow:hidden; box-shadow:0 22px 70px #0005; background:#080f18; }
+.hud { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 22px; background:#101d26; border-bottom:1px solid #293b43; flex-shrink:0; }
+.numbers,.status { display:flex; align-items:center; gap:clamp(18px,4vw,46px); }
+.status { text-align:right; }
+.label { font:10px monospace; letter-spacing:2px; color:#96adb4; margin-bottom:5px; }
+.value { font:bold 22px monospace; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+#score { color:#d0fc75; min-width:7ch; } #best { min-width:7ch; color:#b6c9cd; } #level { color:#7cddd7; }
+#lives { font-size:21px; color:#ff8ba5; min-width:4ch; letter-spacing:3px; }
+.arena { flex:1; min-height:0; position:relative; isolation:isolate; }
+canvas { display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; }
+.board-meta { position:absolute; top:13px; left:22px; right:22px; display:flex; justify-content:space-between; font:10px monospace; letter-spacing:1.5px; color:#a9c3cb; pointer-events:none; text-shadow:0 1px 5px #000; }
+.board-meta .sector { color:#7cddd7; }
+.feedback { position:absolute; left:0; right:0; bottom:33%; pointer-events:none; text-align:center; font:bold 12px monospace; text-shadow:0 2px 7px #000; color:#dcf5ca; }
+#combo { color:#d0fc75; letter-spacing:3px; margin-bottom:10px; }
+#notice { min-height:16px; }
+#launch-hint { position:absolute; bottom:26%; width:100%; text-align:center; font:11px monospace; color:#d0fc75; letter-spacing:1.5px; pointer-events:none; text-shadow:0 2px 5px #000; }
+#timers { position:absolute; left:22px; bottom:12px; font:10px monospace; letter-spacing:1px; color:#cee5d6; pointer-events:none; }
+.overlay { position:absolute; inset:0; display:grid; place-items:center; padding:16px; background:#050b1438; }
+[hidden] { display:none!important; }
+.panel { width:min(470px,100%); text-align:center; padding:30px 25px; border:1px solid #76989b66; border-radius:8px; background:linear-gradient(135deg,#122530f2,#0a141ff5); box-shadow:0 15px 80px #0009; }
+.eyebrow { font:10px monospace; letter-spacing:3px; color:#d0fc75; }
+h2 { font-size:clamp(32px,5vw,58px); font-weight:900; font-style:italic; line-height:.96; letter-spacing:1px; margin:17px 0; }
+.panel p { color:#b7ccd1; font-size:14px; line-height:1.7; margin:19px 0 22px; }
+.primary { min-height:48px; border:0; border-radius:4px; background:#d0fc75; color:#122018; padding:14px 28px; font-weight:bold; font-size:14px; letter-spacing:1px; }
+.primary:hover { background:#e2ffab; } .primary:active { transform:translateY(2px); }
+.hint { margin-top:20px; color:#9cb4bc; font:10px monospace; line-height:1.6; }
+.legend { display:flex; align-items:center; justify-content:center; gap:22px; padding:10px; border-top:1px solid #293b43; background:#101d26; font:10px monospace; letter-spacing:1px; color:#aec6cb; flex-shrink:0; }
+.legend span { white-space:nowrap; }
+.chip { display:inline-grid; place-items:center; border:1px solid currentColor; border-radius:3px; width:19px; height:19px; margin-right:5px; font-weight:bold; }
+footer { display:flex; justify-content:space-between; gap:12px; padding-top:12px; font:9px monospace; letter-spacing:1px; color:#91abb4; }
+.online { color:#b7d783; } .online::before { content:'●'; font-size:8px; margin-right:7px; }
+@media(max-width:600px) {
+ .app { padding:max(12px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+ header { margin-bottom:12px; } h1 { font-size:21px; letter-spacing:2px; } .mark { display:none; } .subtitle { font-size:8px; letter-spacing:1px; } .edition { margin-left:3px; padding-left:5px; }
+ .toolbar { gap:4px; } #fullscreen { display:none; }
+ .hud { padding:11px 12px; } .numbers { gap:14px; } .status { gap:12px; }
+ .label { font-size:8px; letter-spacing:1px; } .value { font-size:17px; letter-spacing:0; } #lives { font-size:16px; letter-spacing:0; }
+ .board-meta { left:13px; right:13px; font-size:8px; letter-spacing:.5px; } .legend { gap:10px; font-size:8px; letter-spacing:0; }
+ .chip { margin-right:3px; } footer { font-size:8px; letter-spacing:0; } .online { max-width:38%; text-align:right; }
+ .panel { padding:25px 14px; } .hint { font-size:9px; } #launch-hint { font-size:9px; letter-spacing:0; } #timers { left:13px; font-size:8px; }
+}
+@media(max-height:550px) {
+ .app { padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left)); }
+ header { margin-bottom:7px; } h1 { font-size:22px; } .subtitle,footer,.legend { display:none; }
+ .hud { padding:7px 16px; } .label { margin-bottom:2px; } .value { font-size:17px; }
+ .panel { padding:12px; width:min(440px,100%); } h2 { font-size:32px; margin:10px 0; } .panel p { margin:10px 0; } .hint { margin-top:8px; }
+ .board-meta { top:7px; } #launch-hint { bottom:23%; }
+}
+@media(prefers-reduced-motion:reduce) { * { transition:none!important; } }
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+ <div class="brand"><div class="mark" aria-hidden="true"></div><div><h1>AFTERGLOW</h1><div class="subtitle">THE BRICK-BREAKING FREQUENCY <span class="edition">3D / 01</span></div></div></div>
+ <div class="toolbar">
+  <button class="icon" id="sound" aria-label="Mute sound" title="Sound · M"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="sound-waves" d="M15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg></button>
+  <button class="icon" id="pause" aria-label="Pause game" title="Pause · P / Esc"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button class="icon" id="restart" aria-label="Restart game" title="Restart · R"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg></button>
+  <button class="icon" id="fullscreen" aria-label="Toggle fullscreen" title="Fullscreen · F"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+ </div>
+</header>
+<section class="machine" aria-label="3D Breakout arcade game">
+ <div class="hud">
+  <div class="numbers"><div><div class="label">SCORE</div><div class="value" id="score">000000</div></div><div><div class="label">PERSONAL BEST</div><div class="value" id="best">000000</div></div></div>
+  <div class="status"><div><div class="label">SECTOR</div><div class="value" id="level">01 / 05</div></div><div><div class="label">LIVES</div><div id="lives" aria-label="3 lives">♥♥♥</div></div></div>
+ </div>
+ <div class="arena">
+  <canvas id="game" aria-label="Move mouse, drag finger, or use arrow keys to control paddle. Break all bricks. Space to launch." tabindex="0"></canvas>
+  <div class="board-meta"><span class="sector" id="sector-name">FIRST CONTACT</span><span id="remaining">60 MODULES</span></div>
+  <div class="feedback"><div id="combo"></div><div id="notice" role="status" aria-live="polite"></div></div>
+  <div id="launch-hint" hidden>CLICK / TAP / SPACE TO LAUNCH</div>
+  <div id="timers"></div>
+  <div class="overlay" id="overlay"><div class="panel">
+   <div class="eyebrow" id="eyebrow">ASSEMBLING THE ARCADE</div>
+   <h2 id="title">A NEW<br>DIMENSION.</h2>
+   <p id="description">Loading the Blender-built 3D machine…</p>
+   <button class="primary" id="action" aria-label="Start game" disabled>LOADING…</button>
+   <div class="hint" id="hint">REAL MODELS. SAME ARCADE SOUL.</div>
+  </div></div>
+ </div>
+ <div class="legend" aria-label="Power-ups"><span><b class="chip" style="color:#d0fc75">W</b>WIDE</span><span><b class="chip" style="color:#ff92cc">3</b>MULTIBALL</span><span><b class="chip" style="color:#80dbe9">S</b>SLOW</span><span><b class="chip" style="color:#ffce7c">◇</b>SHIELD</span></div>
+</section>
+<footer><span id="control-hint">MOVE: MOUSE / ← → &nbsp; LAUNCH: SPACE / CLICK</span><span class="online">BLENDER-BUILT · THREE.JS</span></footer>
+</main>
+<script>
+if (location.protocol === 'file:') {
+ document.getElementById('description').textContent = '3D models need a local web server. Run: cd breakout && npm install && npm run dev';
+ document.getElementById('hint').textContent = 'Then open http://127.0.0.1:5188/breakout.html';
+}
+</script>
+<script type="module" src="./breakout/game.js"></script>
+</body>
+</html>

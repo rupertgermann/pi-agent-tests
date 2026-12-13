@@ -9,8 +9,9 @@ against **Qwen 3.8 27B** in two deployment modes:
 - **cloud** — Hetzner Inference API, 262k context (iterative, test-driven
   work; pi's configured default model).
 
-Each file is an artifact or test case from a run; nothing to build, install,
-or configure.
+Each top-level file/directory is an artifact or test case from a run. Most
+HTML demos open directly; the Blender/Three.js Breakout upgrade has its own
+local server and build instructions in [`breakout/README.md`](breakout/README.md).
 
 ## Contents
 
@@ -19,6 +20,8 @@ or configure.
 | [`solar-system.html`](solar-system.html) | Attempt 1 — top-down 2D sim with real J2000 ephemerides (~665 lines). |
 | [`solar-system2.html`](solar-system2.html) | Attempt 2 — orbit-camera perspective 3D sim with simplified orbits (~486 lines). |
 | [`city-explorer.html`](city-explorer.html) | Seeded procedural city explorer — pointer-lock flight over a zoned skyline, day/night, R to regenerate (tickets #1–#5). |
+| [`breakout.html`](breakout.html) / [`breakout/`](breakout/README.md) | AFTERGLOW — playable Three.js Breakout with original Blender-authored models, editable `.blend` source, five sectors, and four power-ups. |
+| [`sakura-sanctuary.html`](sakura-sanctuary.html) | Sakura Sanctuary — 40,003-block floating garden, five-tier pagoda, twin cascades, cherry blossoms, koi, lantern festival night mode, and cinematic camera tours; one offline HTML file. |
 | [`llama.cpp.md`](llama.cpp.md) | `llama serve` recipes for Qwen3.8-27B-GGUF (MTP draft decoding, hardware variants), the prompt used to generate the sims, and per-config throughput notes. |
 
 ## How the artifacts were made
@@ -201,6 +204,73 @@ collision, plus a 500-seed planner fuzz run ad hoc during development.
 ```bash
 node --test
 ```
+
+---
+
+## sakura-sanctuary.html
+
+An interactive voxel-art garden in one self-contained HTML file. Three.js
+r158 is embedded; no network connection, server, or build step is needed.
+A WebGL-capable browser is required.
+
+```bash
+open -a "Google Chrome" sakura-sanctuary.html
+```
+
+### Features
+
+- **40,003 colored blocks**, batched into just four instanced meshes by material
+  role, with individual block colors and separate gold, window, and lamp materials.
+- **Five-tier pagoda** with jade tile courses, gilded diagonal ridges, layered
+  roof brackets, suspended bells, warm lattice windows, balconies, and a finial.
+- **Botanical variety** — sculpted cherry-blossom crowns and exposed roots,
+  drifting petals, autumn maple, pine, bamboo, hydrangeas, irises, ferns,
+  mixed flower borders, and a hanging wisteria pergola.
+- **Garden stories** — concentric raked-sand ripples and three standing stones,
+  incense bowl, bronze bell, bamboo water basin, tea pavilion, parasol, bench,
+  and two tiny red-crowned cranes beside the pond.
+- **Water garden** — animated koi, lotus flowers, votive boats, an arched bridge,
+  a rocky spring cascade, and a long waterfall dropping into a separate lower pool.
+- **Floating island** with tapered basalt strata, ochre seams, trailing vines,
+  and cached soft shadows.
+- **Three lighting moods** — morning jade, amber afternoon, and lantern night.
+  At night, windows and lanterns glow, fireflies flicker, sky lanterns drift,
+  and a voxel crescent moon appears against pixel stars.
+- **Four smooth camera tours** — the whole island, gilded roofs, koi pond,
+  and quiet stone garden. Desktop orbit/zoom and touch orbit/pinch controls.
+- **PNG export** from the current camera, with the current lighting mood in
+  the filename. The exported image contains the scene, not the HTML interface.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| Drag / one finger | Orbit the current subject |
+| Scroll / two-finger pinch | Zoom |
+| Discover / `1`–`4` | Cycle tours / select a camera composition |
+| Lantern night / `N` | Toggle lantern night |
+| Golden hour / `G` | Toggle amber afternoon |
+| Home view / `R` | Smoothly return to the whole island |
+| Slow orbit | Toggle automatic orbit (pauses after manual input) |
+| Save image | Download a PNG |
+
+Append `#night` or `#golden` to the file URL to start in that mood.
+
+### Rendering and verification
+
+The original 21,350-block scene is preserved in commit `ed3c3f4`; the expanded
+scene nearly doubles its detail while reducing daytime draw calls from 145 to
+38. Chrome measurements at the default composition: **38 calls / 485,378
+triangles by day**, **113 calls / 489,032 triangles at night**. Device pixel
+ratio is capped at 2; static shadow maps are refreshed only on lighting changes.
+All geometry, animation, and the shared glow texture are generated locally;
+there are no external asset or API requests.
+
+Verified in Chrome at desktop (1440×1000 and 1600×1100) and mobile (390×844)
+viewport sizes. Browser checks covered all four camera tours, lighting-mode
+exclusivity, drag, native two-finger pinch, reset, PNG download, mobile layout,
+URL-hash lighting presets, and offline loading:
+**zero JavaScript errors and zero external network requests**.
 
 ---
 

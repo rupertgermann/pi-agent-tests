@@ -6,28 +6,96 @@
 multi-token prediction (MTP) with up to three draft tokens. MTP 3 had the
 highest median generation speed in both modes, **74.0 tokens/s** with
 Thinking Off and **70.5 tokens/s** with High. For the long TypeScript
-audit, Off finished in **28.5 s** with MTP 3. High reached Pi's output
-limit before finishing with every MTP setting.
+audit, Off finished in **28.5 s** with MTP 3. High reached the original
+8,192-token output limit with every MTP setting. The [current limits](#output-and-reasoning-budgets)
+give High more room to finish the answer.
 
 ### Start a local session
 
-Run either command in the project directory on the configured Mac.
+Run one of these commands in the project directory on the configured Mac.
 
 ```bash
-pi-qwen4                   # Fast default, thinking off
-pi-qwen4 --thinking high   # Enable reasoning
+pi-qwen4                              # 64k, Thinking Off
+pi-qwen4 --ctx-size 128k              # 128k, Thinking Off
+pi-qwen4 --ctx-size 256k              # 256k, Thinking Off
+pi-qwen4 --ctx-size 256k --thinking high
 ```
 
+Use `--thinking high` with any size. To change the context window, exit
+the current Pi session and start a new one. Only one launcher can use
+port 18084 at a time. Larger windows need more memory for the KV cache.
+The window covers the entire conversation, tools and response together.
+All three profiles allow up to **32,768 output tokens per response**.
+Thinking High can spend up to **8,192 of those tokens** on reasoning.
+
+| Launcher option | Tokens | Pi model ID and server alias |
+| --- | ---: | --- |
+| `--ctx-size 64k` (default) | 65,536 | `Qwen4-35B-A3B-Q4_K_M` |
+| `--ctx-size 128k` | 131,072 | `Qwen4-35B-A3B-Q4_K_M-128k` |
+| `--ctx-size 256k` | 262,144 | `Qwen4-35B-A3B-Q4_K_M-256k` |
+
 The local launcher at `~/.local/bin/pi-qwen4` starts a private server on
-`127.0.0.1:18084`, checks the model ID, starts Pi and stops the server
-when Pi exits. It generates a fresh API key for each session. The launcher
+`127.0.0.1:18084` with a fresh API key. It checks the selected Pi profile's
+`contextWindow` before loading the weights, waits for `/health`, verifies
+the alias at `/v1/models` and starts Pi. Exiting Pi stops the server.
+The three profiles share one set of GGUF files. The launcher, profiles
 and weights live outside this repository. Running plain `pi` still uses
-the existing default, `openai/gpt-6.1-sol`.
+`openai/gpt-6.1-sol`.
+
+See [what each parameter does](#launcher-and-server-parameters) or
+[start the server manually](#start-the-qwen4-server-with-128k-context).
+
+**Context check.** On a separate local test port (18085), each size
+answered a short prompt. The server's `n_ctx_slot` and Pi's
+`contextUsage.contextWindow` matched the table after each request.
+The 256k run used Thinking High. These checks cover allocation and a
+short exchange. They did not fill the context windows.
 
 **Verified with Pi 1.0.2.** In the default mode, Pi called its `read` tool
 and returned a random value from a test file exactly. With `--thinking high`,
 Pi returned a reasoning block and the correct arithmetic result. Both tests
 used the local provider. Port 18084 was free again after exit.
+
+### Output and reasoning budgets
+
+The context window limits the conversation as a whole. Pi also limits
+each model response, including reasoning, visible text and tool calls.
+Both limits apply on every request.
+
+| Pi mode | Total output limit | Reasoning budget | Room for the answer and tool calls |
+| --- | ---: | ---: | --- |
+| `--thinking off` (default) | 32,768 | Disabled | Up to 32,768 tokens |
+| `--thinking high` | 32,768 | 8,192 | About 24,576 tokens if reasoning uses its full budget, more if it finishes early |
+
+These figures assume enough free context. Pi 1.0.2 subtracts the estimated
+input and a 4,096-token safety margin from the context window. If less
+than 32,768 tokens remain, Pi reduces the requested output limit.
+
+At the reasoning limit, llama.cpp closes the thinking block so the model
+can continue with an answer or a tool call. Reaching the **total** output
+limit can still trigger
+`Response was truncated before completion.` even with free context.
+
+The settings live in all three `qwen4-local` profiles in
+`~/.pi/agent/models.json`. Pi sends `max_tokens: 32768` for a fresh
+conversation and adds `reasoning_budget_tokens: 8192` only for High.
+The [manual server command](#start-the-qwen4-server-with-128k-context)
+uses the same budgets when you connect through Pi.
+
+If Pi was already running when you changed the profiles, exit it and
+resume the last session in the same project directory. For example,
+to continue with 128k context and Thinking High, run
+
+```bash
+pi-qwen4 --ctx-size 128k --thinking high -c
+```
+
+**Verified with Pi 1.0.2 on port 18085.** All three profiles sent
+`max_tokens: 32768`. The 128k and 256k High requests also sent
+`reasoning_budget_tokens: 8192`. The 64k Off request omitted it.
+With 128k and High, the [160-row TypeScript audit](#typescript-audit-and-the-output-limit)
+finished with **10,933 output tokens** and `stopReason: "stop"`.
+The response included a visible answer and a code block.
 
 ### Installed configuration
 
@@ -39,20 +107,19 @@ used the local provider. Port 18084 was free again after exit.
 | Model | [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), Q4_K_M, text only |
 | Weights | `~/llama-models/Qwen4-35B-A3B-Q4_K_M/`, three GGUF shards (32.9 GB) plus the Q4_0 MTP file (1.1 GB) |
 | Pi provider | `qwen4-local` in `~/.pi/agent/models.json`, OpenAI completions at `http://127.0.0.1:18084/v1` |
-| Limits | 65,536 tokens of context, 8,192 maximum output tokens, one slot, eight CPU threads |
+| Limits | 64k (default), 128k or 256k context, 32,768 output tokens including up to 8,192 for reasoning in High, one slot, eight CPU threads |
 | GPU and cache | Metal, all layers requested on GPU, F16 keys and values, 1,024 MiB prompt cache |
 | Speculative decoding | `draft-mtp`, up to three draft tokens, draft layers on GPU |
 
 **Runtime check after the benchmark.** The server managed by `pi-qwen4`
 returned `{"status":"ok"}` from `http://127.0.0.1:18084/health`. Its launch
-arguments already matched the MTP 3 setup below, including
+arguments already matched the MTP 3 benchmark settings, including
 `--spec-draft-n-max 3`, `-ctk f16 -ctv f16` and `-c 65536`. No restart
-was needed.
+was needed. The server automatically disabled the unsupported **Flash
+Attention over K/V rows** operation on this Mac. Metal remained active.
 
 Pi selects Thinking Off or High per request. Both use the same server.
-The 65,536-token context covers input and output together. Pi's
-`qwen4-local` profile sets `maxTokens` to 8,192 for each response, including
-reasoning. The [16,384-token tests](#typescript-audit-and-the-output-limit)
+The [16,384-token tests](#typescript-audit-and-the-output-limit)
 overrode the request limit only for those three API calls.
 
 [Stable v1.1.1](https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.1)
@@ -66,34 +133,138 @@ The existing Homebrew build b10964 (0.4.1) and standalone `llama` b11046
 The download used [ggml-org's pinned GGUF revision](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06).
 After switching VPNs, the two large transfers ran at about 112 and 108 MB/s.
 SHA-256 checks passed for all three shards, the MTP file and the llama.cpp archive.
-
 The launcher points `-m` at the first shard and keeps all three in the same
-directory. Pi supplies the tools. For a manual server launch, set the same
-private `PI_QWEN4_KEY` in the server and Pi shells before running the commands.
+directory. Pi supplies the tools.
+
+### Launcher and server parameters
+
+#### `pi-qwen4` and Pi
+
+| Parameter | What it does | Why this setting |
+| --- | --- | --- |
+| `--ctx-size 64k`, `128k` or `256k` | Selects the server window and the matching Pi model ID. Also accepts `65536`, `131072`, `262144`, uppercase `K` and the `--ctx-size=128k` form. | Keeps Pi's context accounting and automatic compaction aligned with the server. The 64k default preserves the original memory footprint. |
+| `-h`, `--help` | Prints launcher usage and exits before loading the model. | Check the available sizes quickly. Use `pi --help` for Pi's full option list. |
+| `--` | Ends option parsing. Following arguments go to Pi as prompt text or file arguments. | Lets a prompt start with a flag such as `--ctx-size`. |
+| `-c`, `--continue` | Pi resumes the previous session. | The launcher leaves Pi's shortcut intact. For example, `pi-qwen4 --ctx-size 128k -c` resumes with a 128k server. |
+| `--offline` | Pi skips startup network operations. | Keeps startup local while allowing requests to the loopback server. |
+| `--provider qwen4-local` | Selects the OpenAI-compatible provider in `~/.pi/agent/models.json`. | Routes requests to `http://127.0.0.1:18084/v1` and loads the Qwen sampling settings. |
+| `--model <id>` | Selects the model ID from the size table. | Pi reads the correct context limit and sends the alias the server advertises. |
+| `--thinking off` or `--thinking high` | Sets Qwen's chat-template thinking mode and selects the corresponding sampling settings. | Off is the faster default in the local tests. High enables reasoning, which shares the response budget. |
+| `PI_QWEN4_KEY` | Supplies Pi with the server's session key through the provider's `apiKey` entry. | Both processes use the same random key without storing it in the profile. |
+| `PI_CODING_AGENT_DIR` | Overrides Pi's configuration directory, normally `~/.pi/agent`. | The launcher checks the same `models.json` that Pi will read. |
+
+Other Pi arguments pass through unchanged. The launcher handles the
+provider and model selection, so leave those two options to it.
+
+#### `llama-server`
+
+| Parameter | What it does | Why this setting |
+| --- | --- | --- |
+| `-m <first shard>` | Loads the split Q4_K_M model, starting at `00001-of-00003.gguf`. | llama.cpp finds the other two shards in the same directory. |
+| `--alias <id>` | Sets the model name exposed by the API. | Each context size has a matching Pi profile for the same weights. |
+| `--host 127.0.0.1` | Binds to IPv4 loopback. | Only clients on this Mac need access. |
+| `--port 18084` | Sets the HTTP listener port. | Matches the Pi provider URL and launcher health checks. |
+| `LLAMA_API_KEY` | Sets the API key for authenticated requests. | The launcher generates a new key with `openssl rand -hex 32` for each session to limit access by other local clients. |
+| `--offline` | Uses local model files and disables remote downloads. | All GGUF shards and the MTP module are already on disk. |
+| `--no-agent` | Keeps the server's built-in agent tools and CORS proxy disabled. | Pi supplies and runs the tools. |
+| `--no-ui` | Disables the built-in Llama Chat web app. | Pi only needs the API. |
+| `--no-mmproj` | Skips automatic loading of a multimodal projector. | This profile accepts text only. |
+| `--jinja` | Renders messages and tool definitions with the model's Jinja chat template. | Qwen uses that template for tool calls and the thinking switch. |
+| `--reasoning-format deepseek` | Separates reasoning into `message.reasoning_content`. | Pi can display reasoning separately from the answer in High mode. |
+| `--parallel 1` | Creates one request slot. | A single Pi session can use the full window. |
+| `--ctx-size N` (server shorthand `-c`) | Sets the context in tokens at startup. | The launcher expands the selected size into an exact token count instead of using the model's larger native window. |
+| `-t 8` | Uses eight CPU threads for generation. Prompt processing inherits this count. | Matches the M2 Max's eight performance cores and the benchmark configuration. |
+| `-ngl all` | Requests GPU offload for every model layer. | Uses the M2 Max's Metal GPU for the main model. |
+| `--flash-attn on` | Requests Flash Attention where supported. | Reduces intermediate memory use during attention. This build skips the unsupported K/V row operation on this Mac. |
+| `-ctk f16` | Stores attention keys in half precision. | Keeps the benchmark's key precision and avoids quantizing the keys. |
+| `-ctv f16` | Stores attention values in half precision. | Keeps the same precision for values. Both F16 caches use more memory than Q8_0. |
+| `--cache-ram 1024` | Limits the RAM prompt cache to 1,024 MiB. | Bounds memory for reusing previous prompts. The active context has its own KV cache. |
+| `--spec-type draft-mtp` | Enables speculative decoding with multi-token prediction. | The main model can verify several proposed tokens in one pass. |
+| `--spec-draft-model <file>` | Loads `mtp-Qwen4-35B-A3B-Q4_0.gguf`. | This companion module proposes tokens for the Qwen4 model. |
+| `--spec-draft-ngl all` | Requests GPU offload for all draft layers. | Keeps drafting on Metal alongside the main model. |
+| `--spec-draft-n-max 3` | Proposes up to three tokens per draft step. | Three gave the [highest median generation speed](#generation-speed-over-128-tokens) among the tested settings in both modes. |
+
+#### Pi model profiles
+
+In `~/.pi/agent/models.json`, `providers.qwen4-local` uses
+`baseUrl: "http://127.0.0.1:18084/v1"` and `api: "openai-completions"`
+to send requests to llama.cpp's Chat Completions endpoint.
+`apiKey: "$PI_QWEN4_KEY"` reads the launcher's temporary key.
+
+The three entries in `models` differ only in `id` (the API alias),
+`name` (the display label) and `contextWindow`. Keep the other settings
+in sync when tuning them.
+
+| Setting | What it does | Why this setting |
+| --- | --- | --- |
+| `contextWindow` | Gives Pi the total token budget for the selected model. | Must match the server's slot size so Pi can decide when to compact the conversation. |
+| `maxTokens: 32768` | Caps total output per model call, including reasoning and tool calls. | Gives long answers and code generation four times the original output budget. |
+| `samplingParamsByThinkingLevel.high.reasoning_budget_tokens: 8192` | Sends a separate reasoning limit to llama.cpp when High is selected. | Limits reasoning to one quarter of a full response so the model has room to answer or call a tool. |
+| `input: ["text"]` | Declares the supported input type. | Matches the server's text-only configuration. |
+| `reasoning: true`, `thinkingLevelMap` | Advertises reasoning and maps Off and High to Qwen's two modes. Other levels are disabled. | Pi offers the modes configured for this model. |
+| `compat.thinkingFormat: "qwen-chat-template"`, `supportsReasoningEffort: false` | Pi sets `enable_thinking` and `preserve_thinking: true` in `chat_template_kwargs`. | Qwen's template uses a boolean switch for reasoning. Pi also asks it to retain earlier reasoning when rendering the conversation. |
+| `compat.maxTokensField: "max_tokens"` | Names the output limit in the HTTP request. | Matches the local Chat Completions endpoint. |
+| `compat.supportsStore: false`, `supportsDeveloperRole: false`, `supportsStrictMode: false` | Omits the store flag, uses the system role for instructions and omits strict tool schema mode. | Keeps requests compatible with the local chat template and tool parser. |
+
+The [sampling table](#thinking-off-and-high) lists the exact values.
+`samplingParams` sets the common defaults. High adds the reasoning budget
+and Off overrides three sampling values through `samplingParamsByThinkingLevel.off`.
+
+| Sampling parameter | What it does | Why this setting |
+| --- | --- | --- |
+| `temperature` | Scales how strongly sampling favors likely tokens. | Off uses 0.7 for more predictable output. High uses 1.0 to retain the model's original distribution before filtering. |
+| `top_p` | Keeps the most likely tokens up to a cumulative probability threshold. | Off uses 0.80 for a narrower choice. High allows 0.95 for more variety. |
+| `top_k` | Limits the candidate pool to the 20 most likely tokens. | Filters the long tail in both modes. |
+| `min_p` | Filters candidates relative to the most likely token. | Zero leaves this extra filter disabled alongside top-p and top-k. |
+| `presence_penalty` | Penalizes tokens that have already appeared. | Off uses 1.5 to discourage repetition. High leaves this penalty at zero. |
+| `repeat_penalty` | Applies a multiplicative repetition penalty. | 1.0 is neutral, avoiding a second penalty on top of the presence setting. |
+
+### Start the Qwen4 server with 128k context
+
+For normal use, run `pi-qwen4 --ctx-size 128k`. The manual equivalent
+below is useful for watching the startup log or connecting a separate
+client. Exit any running `pi-qwen4` session to free port 18084.
+
+Generate a private key once with `openssl rand -hex 32`. Paste it at the
+`Session key` prompt in both terminals. Start the server in the first one.
 
 ```bash
+printf 'Session key: '
+read -rs PI_QWEN4_KEY
+echo
 model=Qwen4-35B-A3B-Q4_K_M
 dir="$HOME/llama-models/$model"
 LLAMA_API_KEY="${PI_QWEN4_KEY:?Set a private session key first}" \
   "$HOME/.local/share/llama.cpp/llama-b13171/llama-server" \
-  -m "$dir/$model-00001-of-00003.gguf" --alias "$model" \
+  -m "$dir/$model-00001-of-00003.gguf" --alias "$model-128k" \
   --host 127.0.0.1 --port 18084 --offline --no-agent --no-ui --no-mmproj \
-  --jinja --reasoning-format deepseek --parallel 1 -c 65536 -t 8 \
+  --jinja --reasoning-format deepseek --ctx-size 131072 --parallel 1 -t 8 \
   -ngl all --flash-attn on -ctk f16 -ctv f16 --cache-ram 1024 \
   --spec-type draft-mtp --spec-draft-model "$dir/mtp-Qwen4-35B-A3B-Q4_0.gguf" \
   --spec-draft-ngl all --spec-draft-n-max 3
 ```
 
-Once the server is ready, run Pi in the second shell with the key exported.
+Check the startup log for `n_ctx_slot = 131072`. Leave the server running
+while you work and stop it with Ctrl+C when finished.
+
+Start Pi in a second terminal with the matching 128k profile.
 
 ```bash
-pi --offline --provider qwen4-local --model Qwen4-35B-A3B-Q4_K_M --thinking off
+printf 'Session key: '
+read -rs PI_QWEN4_KEY
+echo
+export PI_QWEN4_KEY
+pi --offline --provider qwen4-local --model Qwen4-35B-A3B-Q4_K_M-128k --thinking off
 ```
 
-The server automatically disabled the unsupported **Flash Attention over
-K/V rows** operation on this Mac. Metal remained active.
+For a manual **256k** start, use `--ctx-size 262144` and change the
+`-128k` suffix to `-256k` in both `--alias` and Pi's `--model`.
 
 ### Qwen4 throughput
+
+These benchmarks predate the [current budgets](#output-and-reasoning-budgets).
+They used the original 8,192-token response limit unless another limit is
+given, with no separate reasoning cap.
 
 #### Thinking Off and High
 
@@ -143,7 +314,7 @@ in High mode. The other three were still generating reasoning.
 Each cell gives elapsed seconds and the number of generated tokens in
 parentheses, including reasoning. A complete response required both
 `finish_reason: stop` and visible answer text. These three tasks finished
-in every configuration within Pi's 8,192-token output limit. MTP 3 had the
+in every configuration within the original 8,192-token output limit. MTP 3 had the
 lowest median time in both modes, **7.6 s** with Off and **17.7 s** with High.
 
 | Task | Thinking | No MTP | MTP 2 | MTP 3 |
@@ -163,7 +334,7 @@ other. The benchmark did not score answer quality.
 #### TypeScript audit and the output limit
 
 The 160-row audit finished with Thinking Off in every configuration. With
-High, all three requests hit Pi's 8,192-token output limit
+High, all three requests hit the original 8,192-token output limit
 (`finish_reason: length`). The High column records **time to cutoff**.
 The benchmark excludes this task from the completion-time medians above.
 
@@ -175,7 +346,7 @@ The benchmark excludes this task from the completion-time medians above.
 
 **Higher-limit check.** Three fresh High requests repeated the same
 TypeScript prompt with a 16,384-token output limit. Each started from
-scratch. The local Pi configuration still caps output at 8,192 tokens.
+scratch. The local Pi profiles still used 8,192 tokens at the time.
 
 | Configuration | Elapsed | Generated tokens | Tokens/s | Result |
 | --- | ---: | ---: | ---: | --- |

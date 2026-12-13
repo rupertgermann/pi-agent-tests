@@ -1,0 +1,24 @@
+/* Fullscreen canvas layout. Cursor hidden during gameplay, no text selection. */
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #0D1117;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+canvas#game {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Hide the OS cursor while actually playing (game hides/shows body class) */
+body.playing {
+  cursor: none;
+}

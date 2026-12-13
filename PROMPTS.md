@@ -90,8 +90,12 @@ analyze @breakout.html and make it better, use three.js and actual 3d models mad
 
 **2026-10-04 12:40** · Pi · OpenAI `gpt-6.1-sol` · [Voxel garden](sakura-sanctuary--pi--gpt-6.1-sol.html)
 
+Google’s Deep Think team published the [original voxel pagoda prompt](https://x.com/GoogleAI/status/1951284436739260452)
+on 2025-08-01 in the [Gemini 2.5 Deep Think announcement](https://blog.google/products-and-platforms/products/gemini/gemini-2-5-deep-think/).
+
 All three Pi sessions for Sakura Sanctuary and [Voxel Pagoda Garden](#voxel-pagoda-garden)
-started with this exact request.
+used the version below. The only change was replacing “I can paste” with
+“you write” in the final sentence.
 
 ```text
 Design and create a very creative, elaborate, and detailed voxel art scene of a pagoda in a beautiful garden with trees, including some cherry blossoms. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure you write it all into a single HTML file and open it in Chrome.
@@ -99,7 +103,7 @@ Design and create a very creative, elaborate, and detailed voxel art scene of a 
 
 ## Voxel Pagoda Garden
 
-Pi used the [Sakura Sanctuary prompt](#sakura-sanctuary) verbatim in two
+Pi used the same [adapted Google AI prompt](#sakura-sanctuary) in two
 local llama.cpp sessions with `Qwen4-35B-A3B-Q4_K_M` via `qwen4-local`.
 
 | Session start (UTC) | Thinking | Result |

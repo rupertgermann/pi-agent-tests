@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,6 +147,7 @@ async function main() {
     const dir = join(root, 'report/_site');
     mkdirSync(dir, {recursive:true});
     writeFileSync(join(dir,'index.html'), html);
+    copyFileSync(join(root, 'report/og.jpg'), join(dir, 'og.jpg'));
   } finally {
     await browser.close();
   }

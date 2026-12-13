@@ -354,11 +354,41 @@ ten times the detail. Across five Chrome loads per version, Ultra drew
 instances in the main voxel mesh, excluding water, koi, petals and clouds.
 Random vegetation changes the count on each load.
 
+### Garden generation time and token usage
+
+With the same prompt, **Thinking High took 3.8 times as long as Off** to
+produce the HTML. High hit the 8,192-token response limit after 147.8
+seconds, before Pi could write the file. Pi retried in chunks. Ultra
+reused the High session and took about the same time as High.
+
+| From prompt to finished HTML | Thinking Off | Thinking High | Ultra (High) |
+| --- | ---: | ---: | ---: |
+| Elapsed (m:ss.s) | 1:07.6 | 4:17.5 | 4:16.7 |
+| New input tokens | 3,921 | 4,073 | 95 |
+| Output tokens | 4,541 | 17,068 | 16,420 |
+| Total tokens excluding cache | 8,462 | 21,141 | 16,515 |
+| Tokens read from cache | 0 | 104,284 | 120,824 |
+| Output tokens per elapsed second | 67.2 | 66.3 | 64.0 |
+| HTML size (kB) | 15.7 | 17.6 | 26.0 |
+
+| From prompt through Pi's final reply | Thinking Off | Thinking High | Ultra (High) |
+| --- | ---: | ---: | ---: |
+| Elapsed (m:ss.s) | 1:13.5 | 4:25.7 | 4:27.8 |
+| Output tokens | 4,846 | 17,526 | 16,998 |
+| Total tokens excluding cache | 8,817 | 21,652 | 17,121 |
+
+The second table includes opening Chrome and sending the final reply.
+Both tables include retries and reasoning. Pi's logs give no separate
+reasoning token count. See [the Pi log analysis](llama.cpp.md#voxel-pagoda-garden-in-pi)
+for the timing boundaries and how Pi counted cached context.
+
 ---
 
 ## llama.cpp.md
 
-Reference sheet for serving **`ggml-org/Qwen3.8-27B-GGUF`** locally with MTP
+See [llama.cpp.md](llama.cpp.md) for the local Qwen4 launcher, Thinking
+Off and High benchmarks, and the three garden runs on an M2 Max.
+It also documents serving **`ggml-org/Qwen3.8-27B-GGUF`** locally with MTP
 draft speculative decoding (`--spec-default --spec-type draft-mtp`), including:
 
 - simple / advanced / 32 GB VRAM (RTX 5090) / DGX Spark / 16 GB laptop (RTX

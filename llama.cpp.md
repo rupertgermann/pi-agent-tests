@@ -223,6 +223,56 @@ An earlier temperature-zero run used only the first three tasks. Median
 throughput was **52.8** tokens/s without MTP, **79.4** with MTP 2 and
 **85.8** with MTP 3.
 
+### Voxel Pagoda Garden in Pi
+
+Pi built [three gardens](README.md#voxel-pagoda-garden) with the local
+`Qwen4-35B-A3B-Q4_K_M` model on December 13. Off and High started separate
+sessions with the [same prompt](PROMPTS.md#voxel-pagoda-garden). Ultra was
+a [follow-up](PROMPTS.md#voxel-pagoda-garden-ultra) in the High session.
+Each row represents one request from the user, including all model calls
+and tool executions up to the stated endpoint.
+
+#### From prompt to finished HTML
+
+| Version | Elapsed | New input | Output | Total excluding cache | Cache reads | Output tokens/s | HTML bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 67.567 s | 3,921 | 4,541 | 8,462 | 0 | 67.2 | 15,654 |
+| High | 257.544 s | 4,073 | 17,068 | 21,141 | 104,284 | 66.3 | 17,570 |
+| Ultra (High) | 256.672 s | 95 | 16,420 | 16,515 | 120,824 | 64.0 | 25,961 |
+
+High took **3.8 times as long as Off** at a similar output rate. Its first
+response hit the 8,192-token limit after 147.8 seconds. Pi rejected the
+incomplete `write` call, then wrote the HTML in four chunks and fixed a
+lantern coordinate. The measurements include the failed attempt. Ultra
+used four chunks on its first attempt.
+
+#### From prompt through Pi's final reply
+
+These cumulative figures include opening Chrome and generating the final reply.
+
+| Version | Elapsed | New input | Output | Total excluding cache | Cache reads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 73.540 s | 3,971 | 4,846 | 8,817 | 17,011 |
+| High | 265.711 s | 4,126 | 17,526 | 21,652 | 146,654 |
+| Ultra (High) | 267.835 s | 123 | 16,998 | 17,121 | 197,213 |
+
+#### Reading the Pi logs
+
+- **Time** starts at each user message's `message.timestamp` (Off 17:10:41,
+  High 17:45:14, Ultra 18:34:56 UTC). This excludes session startup and
+  the pause before Ultra. The first table ends at the
+  successful tool result for Off's write, High's final edit or Ultra's last
+  append and syntax check. The second ends at the log entry's `timestamp`
+  for Pi's completed reply.
+- **Token totals** sum `usage.input` and `usage.output` across assistant messages.
+  Output includes reasoning and tool calls. The logs give no separate
+  reasoning count. The cache column sums `usage.cacheRead` in tokens, so the
+  same context can count many times. Ultra's first call reused 21,646 tokens
+  from High, which explains the small amount of new input.
+- **Output tokens/s** divides generated tokens by elapsed wall time,
+  including prompt processing and tools. The [128-token benchmark](#generation-speed-over-128-tokens)
+  measures decoding alone.
+
 ### Qwen3.8 build and cache comparison
 
 Both builds ran `llama-bench` on the same cached

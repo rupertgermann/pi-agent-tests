@@ -13,9 +13,11 @@ agent's place.
 | [City Explorer](city-explorer--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B | Hetzner | 2026-08-23 11:51 |
 | [AFTERGLOW · 3D Breakout](breakout--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-03 13:33 |
 | [Sakura Sanctuary](sakura-sanctuary--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-04 12:40 |
+| [Voxel Pagoda Garden](voxel-pagoda-garden--pi--qwen4-35b-a3b.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
 
-Open the solar demos and Sakura Sanctuary directly. City Explorer loads
-Three.js from a CDN. Breakout needs a [local server](breakout/README.md).
+The solar demos and Sakura Sanctuary work offline. City Explorer and
+Voxel Pagoda Garden load Three.js from a CDN. Breakout needs a
+[local server](breakout/README.md).
 
 ## How the artifacts were made
 
@@ -47,6 +49,11 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   in `45f5968`.
 - **Sakura Sanctuary** — Pi built the first garden (`ed3c3f4`) and added
   waterfalls, lantern nights and camera tours (`003ae5b`) in the same run.
+- **Voxel Pagoda Garden** — Pi ran the [same garden prompt](PROMPTS.md#sakura-sanctuary)
+  twice with local Qwen4 on December 13. The 16:58 UTC run used Thinking Off.
+  The 17:43 UTC run switched to High before the prompt. Replaying its
+  successful write, three appends and final edit reproduces the current
+  HTML byte for byte.
 
 The [space-shooter test draft](space-shooter.test.mjs) matches a Pi write
 using Hetzner's `Qwen3.8-27B` on August 30, 2026. The game itself is absent.
@@ -289,6 +296,26 @@ viewport sizes. Browser checks covered all four camera tours, lighting-mode
 exclusivity, drag, native two-finger pinch, reset, PNG download, mobile layout,
 URL-hash lighting presets, and offline loading:
 **zero JavaScript errors and zero external network requests**.
+
+---
+
+## Voxel Pagoda Garden
+
+The [Qwen4 garden](voxel-pagoda-garden--pi--qwen4-35b-a3b.html) places a
+five-tier pagoda behind a red torii gate. A footbridge crosses the stream
+beside the koi pond. Cherry petals fall from eight trees as clouds drift
+overhead. The trees and flowers vary on each reload.
+
+```bash
+open -a "Google Chrome" voxel-pagoda-garden--pi--qwen4-35b-a3b.html
+```
+
+The camera circles the garden automatically. Drag to orbit and scroll to
+zoom. The HTML file loads Three.js r160 and OrbitControls from jsDelivr,
+so it needs internet access and a WebGL-capable browser.
+
+See the [Pi runs and original prompt](PROMPTS.md#voxel-pagoda-garden)
+to compare this scene with [Sakura Sanctuary](#sakura-sanctuary).
 
 ---
 

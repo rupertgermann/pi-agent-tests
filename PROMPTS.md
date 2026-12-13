@@ -1,8 +1,8 @@
 # Original project prompts
 
 These are the first requests to build each demo, copied from the user
-messages in Pi's session logs. Dates and times refer to **session starts
-in UTC**. Identical prompts appear once. Greetings, follow-up fixes and
+messages in Pi's session logs. Times are **session starts in UTC** unless
+labeled as request times. Identical prompts appear once. Greetings, follow-up fixes and
 the instructions Pi inserts when a skill runs are omitted.
 
 | Project | What the prompt started |
@@ -12,6 +12,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | [AFTERGLOW](#afterglow) | The original 2D game and the 3D rewrite |
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Two local Qwen4 runs using the same garden prompt |
+| [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
 | [Pac-Man](#pac-man) | An attempt with no game file in this repo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
 
@@ -103,8 +104,28 @@ local llama.cpp sessions with `Qwen4-35B-A3B-Q4_K_M` via `qwen4-local`.
 
 | Session start (UTC) | Thinking | Result |
 | --- | --- | --- |
-| 2026-12-13 16:58 | Off | First version, overwritten by the next run |
-| 2026-12-13 17:43 | High | [Voxel Pagoda Garden](voxel-pagoda-garden--pi--qwen4-35b-a3b.html) |
+| 2026-12-13 16:58 | Off | [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) |
+| 2026-12-13 17:43 | High | [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
+
+The second run overwrote the first file. The first session's successful
+write contained the complete HTML, so the [side-by-side comparison](README.md#voxel-pagoda-garden)
+uses both original versions.
+
+## Voxel Pagoda Garden Ultra
+
+**Request time (UTC)** · 2026-12-13 18:34 · Pi · `Qwen4-35B-A3B-Q4_K_M` · Thinking High
+
+This follow-up continued the [17:43 session](#voxel-pagoda-garden) on
+local llama.cpp (`qwen4-local`). Pi kept the original High version and
+wrote [Ultra](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html)
+to a separate file.
+
+```text
+make the voxel smaller and the result 10 times more detailed (use a new html file for this)
+```
+
+See the [High and Ultra comparison](README.md#voxel-pagoda-garden-ultra)
+for the measured voxel counts and changes to the garden.
 
 ## Pac-Man
 
@@ -117,6 +138,10 @@ create a pacman clone in one html file with no dependencies
 ```
 
 ## Space Shooter
+
+[@sudoingX](https://github.com/sudoingX) published the
+[original Octopus Invaders prompt](https://gist.github.com/sudoingX/d2df91b5efa8f21c315501133fe22d33)
+as a coding benchmark on 2026-03-14.
 
 Pi received the same Octopus Invaders brief on **2026-08-28 16:16** and
 **2026-08-29 13:29**, both times with Qwen 3.8 27B via Hetzner. The second

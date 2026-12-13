@@ -2,9 +2,10 @@
 
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
-and [LM Studio](https://lmstudio.ai). Each HTML filename follows
-`demo--agent--model.html`. For a direct LM Studio run, the app takes the
-agent's place.
+and [LM Studio](https://lmstudio.ai). Filenames follow
+`demo--agent--model.html`. The three Qwen4 gardens add `--thinking-off`
+or `--thinking-high` before `.html`. For a direct LM Studio run, the app
+takes the agent's place.
 
 | Demo | Agent or app | Model | Provider | Session start (UTC) |
 | --- | --- | --- | --- | --- |
@@ -13,10 +14,12 @@ agent's place.
 | [City Explorer](city-explorer--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B | Hetzner | 2026-08-23 11:51 |
 | [AFTERGLOW · 3D Breakout](breakout--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-03 13:33 |
 | [Sakura Sanctuary](sakura-sanctuary--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-04 12:40 |
-| [Voxel Pagoda Garden](voxel-pagoda-garden--pi--qwen4-35b-a3b.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
+| [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 16:58 |
+| [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
+| [Voxel Pagoda Garden Ultra · Thinking High](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
 
 The solar demos and Sakura Sanctuary work offline. City Explorer and
-Voxel Pagoda Garden load Three.js from a CDN. Breakout needs a
+all three Qwen4 gardens load Three.js from a CDN. Breakout needs a
 [local server](breakout/README.md).
 
 ## How the artifacts were made
@@ -49,11 +52,14 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   in `45f5968`.
 - **Sakura Sanctuary** — Pi built the first garden (`ed3c3f4`) and added
   waterfalls, lantern nights and camera tours (`003ae5b`) in the same run.
-- **Voxel Pagoda Garden** — Pi ran the [same garden prompt](PROMPTS.md#sakura-sanctuary)
-  twice with local Qwen4 on December 13. The 16:58 UTC run used Thinking Off.
-  The 17:43 UTC run switched to High before the prompt. Replaying its
-  successful write, three appends and final edit reproduces the current
-  HTML byte for byte.
+- **Voxel Pagoda Garden** — The first two versions shared a path on December 13.
+  The 16:58 UTC session's successful write preserved the entire Thinking Off
+  file. Replaying the 17:43 UTC session's write, three appends and final edit
+  reproduces the Thinking High file. Both copies match the logs byte for byte.
+- **Voxel Pagoda Garden Ultra** — At 18:34 UTC, a [follow-up request](PROMPTS.md#voxel-pagoda-garden-ultra)
+  in the 17:43 session asked for a separate, more detailed scene. Pi kept
+  Thinking High enabled. Its write and three appends reproduce the Ultra
+  file byte for byte.
 
 The [space-shooter test draft](space-shooter.test.mjs) matches a Pi write
 using Hetzner's `Qwen3.8-27B` on August 30, 2026. The game itself is absent.
@@ -301,21 +307,52 @@ URL-hash lighting presets, and offline loading:
 
 ## Voxel Pagoda Garden
 
-The [Qwen4 garden](voxel-pagoda-garden--pi--qwen4-35b-a3b.html) places a
-five-tier pagoda behind a red torii gate. A footbridge crosses the stream
-beside the koi pond. Cherry petals fall from eight trees as clouds drift
-overhead. The trees and flowers vary on each reload.
+Pi used the [same prompt](PROMPTS.md#sakura-sanctuary) and local Qwen4
+model for the Off and High gardens. [Ultra](#voxel-pagoda-garden-ultra)
+extends the High version with a second prompt.
+
+| | [Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
+| --- | --- | --- |
+| Pagoda | Three tiers, rounded roofs | Five tiers, gold trim and upturned eaves |
+| Garden | Six cherry trees, winding path, bamboo and stone lanterns | Eight cherry trees, torii gate, stream and arched bridge |
+| Motion | Camera circles the scene and changes height | Automatic orbit, swimming koi, falling petals and drifting clouds |
+| Controls | Automatic camera only | Drag to orbit, scroll to zoom |
+| Rendering | Three.js r128 from cdnjs, individual voxel meshes | Three.js r160 and OrbitControls from jsDelivr, instanced voxels |
+
+Both files open directly in a WebGL-capable browser with internet access.
+The trees and flowers vary on each reload.
 
 ```bash
-open -a "Google Chrome" voxel-pagoda-garden--pi--qwen4-35b-a3b.html
+open -a "Google Chrome" voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html
+open -a "Google Chrome" voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html
 ```
 
-The camera circles the garden automatically. Drag to orbit and scroll to
-zoom. The HTML file loads Three.js r160 and OrbitControls from jsDelivr,
-so it needs internet access and a WebGL-capable browser.
+### Voxel Pagoda Garden Ultra
 
-See the [Pi runs and original prompt](PROMPTS.md#voxel-pagoda-garden)
-to compare this scene with [Sakura Sanctuary](#sakura-sanctuary).
+Open [Ultra](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) alongside
+[Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html)
+to compare the same five-tier pagoda on a finer grid. Look for the striped
+roof tiles and rings on the spire, the tea house, the raked gravel garden,
+and the rowboat among the lily pads. Drag to orbit and scroll to zoom.
+Both versions load Three.js r160 and OrbitControls from jsDelivr.
+
+```bash
+open -a "Google Chrome" voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html
+```
+
+| Scene detail | Thinking High | Ultra |
+| --- | ---: | ---: |
+| Base voxel edge (world units) | 1 | 0.5 |
+| Cherry trees | 8 | 11 |
+| Swimming koi | 6 | 12 |
+| Falling petals | 260 | 700 |
+| Median static voxel count | 14,883 | 93,848 |
+
+The [follow-up prompt](PROMPTS.md#voxel-pagoda-garden-ultra) asked for
+ten times the detail. Across five Chrome loads per version, Ultra drew
+**6.3 times as many static voxels** by median count. This measures the
+instances in the main voxel mesh, excluding water, koi, petals and clouds.
+Random vegetation changes the count on each load.
 
 ---
 

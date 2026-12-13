@@ -36,9 +36,12 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.deepEqual(errors, []);
 
   // Additions exist only in the test build, never in the published directory.
-  const fixture = 'orbit-study--pi--test-model.html';
+  const project = 'orbit-study--pi--test-model';
+  const fixture = project + '/index.html';
   const docs = {
-    [fixture]: '<title>Orbit study</title><style>body{background:teal;color:white}</style><h1>Live fixture</h1>',
+    [fixture]: '<title>Orbit study</title><link rel="stylesheet" href="style.css"><h1></h1><script src="./app.js"></script>',
+    [project + '/style.css']: 'h1{color:teal}',
+    [project + '/app.js']: 'document.querySelector("h1").textContent="Live fixture";',
     'benchmarks/throughput.csv': 'Provider,Tokens/s\n"One, Inc.",123.5',
     'results/timings.json': '[{"runtime":"Fast","ms":42}]',
     'README.md': readSource('README.md') + '\n\n## Animation speed\n\n| Demo | FPS | Duration |\n| --- | --- | --- |\n| Orbit | 60 | 2 s |\n',
@@ -57,7 +60,8 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.match(await card.textContent(), /Orbit study/);
   await card.getByRole('button',{name:/Compare/}).click();
   await page.getByRole('button',{name:'Live',exact:true}).click();
-  assert.equal(await page.frameLocator('iframe').first().locator('h1').innerText(),'Live fixture');
+  const title = page.frameLocator('iframe').first().getByRole('heading', {name:'Live fixture'});
+  assert.equal(await title.evaluate(el => getComputedStyle(el).color),'rgb(0, 128, 128)');
   await page.getByRole('button',{name:'Close',exact:true}).click();
   await page.getByRole('link',{name:'Metrics',exact:true}).click();
   const more = await page.locator('#additional').innerText();

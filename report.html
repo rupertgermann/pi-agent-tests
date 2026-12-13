@@ -873,7 +873,7 @@ const cards={
  blender:['Breakout · 3D','Ten Blender models bring the cabinet, bricks, paddle, ball and power-ups into 3D.',[['Renderer','Three.js'],['Physics','240 Hz'],['Models','10']],'arcade','AFTERGLOW · 3D','Pi · GPT-6.1-sol · Oct 3, 2026','Move with the mouse or arrow keys. Press Space to launch and P to pause.'],
  city:['City Explorer','Fly through a procedural city by day or night. Seed 12345 reproduces the layout in the preview.',[['Model','Qwen 3.8 27B'],['Provider','Hetzner']],'high','City Explorer','Pi · Qwen 3.8 27B · Hetzner','Click to look around. Use WASD to fly, Space to climb and N for night.'],
  pac:['Pac-Man','The December run produced this maze game locally. An earlier attempt in August produced no game file.',[['Model','Qwen4 35B-A3B'],['Thinking','High']],'arcade','Pac-Man','Pi · Qwen4 35B-A3B · Local · High','Move with the arrow keys or WASD. Press P to pause and Enter to restart after game over.'],
- shooter:['Octopus Invaders','Two attempts produced a draft with four configuration tests. The game files are missing.',[['Model','Qwen 3.8 27B'],['Provider','Hetzner']]]
+ shooter:['Octopus Invaders','The August sessions produced a draft with four configuration tests.',[['Model','Qwen 3.8 27B'],['Provider','Hetzner']]]
 };
 const tag={off:'Same prompt',high:'Same prompt',ultra:'High · Follow-up',sakura1:'Archive',sakura:'Expanded',arcade:'Archive',blender:'Follow-up',shooter:'Test draft'};
 
@@ -1034,7 +1034,7 @@ const briefs={
  other:[
  ['City Explorer','Qwen 3.8 27B on Hetzner. Sessions started on Aug 22 at 13:10 and Aug 23 at 11:50 and 11:51. The third request followed the launch of the to-tickets skill and led to the demo.',data.prompts.city.join('\n\n'),['city']],
  ['Pac-Man','The Aug 20 session at 16:02 with Qwen 3.8 27B on Hetzner produced no game file. The Dec 13 session at 18:44 with Qwen4 35B-A3B and Thinking High produced this version.',data.prompts.pac,['pac']]],
- shoot:[['Space Shooter · Octopus Invaders','Brief by sudoingX. Two attempts with Qwen 3.8 27B on Hetzner, on Aug 28 at 16:16 and Aug 29 at 13:29. The second used to-tickets. Only the test draft is available.',data.prompts.shooter,[]]]
+ shoot:[['Space Shooter · Octopus Invaders','Brief by sudoingX. Two attempts with Qwen 3.8 27B on Hetzner, on Aug 28 at 16:16 and Aug 29 at 13:29. The second used to-tickets and produced the test draft.',data.prompts.shooter,[]]]
 };
 function briefMarkup([name,copy,body,items],fold=false){
  const text=`<p class="log-copy">${copy}</p><pre>${esc(body)}</pre>`;
@@ -1138,7 +1138,7 @@ function showText(key){
  if(key==='test'){
   title='space-shooter.test.mjs';
 
-  content=`<article><p class="log-copy">Test draft for a missing game. All four tests expect <code>space-shooter/js/config.js</code>.</p><pre>${esc(data.test)}</pre></article>`;
+  content=`<article><p class="log-copy">The original tests target <code>space-shooter/js/config.js</code>.</p><pre>${esc(data.test)}</pre></article>`;
  }else if(key==='credits'){
   title='Sources and licenses';
   content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, llama.cpp.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
@@ -38,12 +38,27 @@ async function buildBreakout() {
 
 function describe(file, html, metadata) {
   const id = 'demo-' + createHash('sha256').update(file).digest('hex').slice(0, 16);
-  const [project, agent, model, ...variants] = basename(file, extname(file)).split('--');
+  const stem = basename(file, extname(file));
+  const nameFromPath = stem === 'index' && file.includes('/') ? basename(dirname(file)) : stem;
+  const [project, agent, model, ...variants] = nameFromPath.split('--');
   const name = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
   return {
     id, file, project, title: name || project.replace(/[-_]/g, ' '),
     agent, model, variant: variants.join(' · ').replace(/-/g, ' '), ...metadata,
   };
+}
+
+// Keep the load order and attributes of plain script and stylesheet tags in folder demos.
+function bundlePage(file, files, readSource) {
+  const localAsset = /(<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)\s*=\s*)(["'])([^"'?#:]+?\.(js|css))(?:[?#][^"']*)?\2/gi;
+  return readSource(file).replace(localAsset, (tag, start, quote, src, ext) => {
+    if (src.startsWith('/')) return tag;
+    const path = join(dirname(file), src);
+    if (!files.includes(path)) return tag;
+    const mime = ext.toLowerCase() === 'css' ? 'text/css' : 'text/javascript';
+    const encoded = Buffer.from(readSource(path)).toString('base64');
+    return start + quote + 'data:' + mime + ';charset=utf-8;base64,' + encoded + quote;
+  });
 }
 
 function imageDemo(file) {
@@ -98,7 +113,7 @@ async function generate({files, readSource, date, template, browser}) {
     if (!image && !/\.html?$/i.test(file)) continue;
     if (file === 'report.html') continue;
     let id = existing.get(file);
-    const source = image ? imageDemo(file) : id === 'blender' ? await buildBreakout() : readSource(file);
+    const source = image ? imageDemo(file) : id === 'blender' ? await buildBreakout() : bundlePage(file, files, readSource);
     if (!id) {
       const demo = describe(file, source, data.metadata[file]);
       data.demos.push(demo);

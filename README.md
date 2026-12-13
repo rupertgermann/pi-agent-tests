@@ -35,7 +35,9 @@ following inputs without a manual gallery or workflow edit.
 - **Demos** · Add a standalone HTML file. Use `demo--agent--model.html` for
   automatic labels. An entry in the README demo table can supply a display
   name, model, provider and session date. New or changed demos get a Chrome
-  screenshot. Keep dependencies inline so the preview works offline.
+  screenshot. A folder with an `index.html` also works. The builder embeds
+  tracked CSS and classic scripts linked directly by relative paths. Bundle
+  module imports and other assets into the HTML for offline use.
 - **Images** · Put PNG, JPEG, WebP or GIF results in `results/` or
   `benchmarks/` to include them in the comparison view.
 - **Benchmarks** · Use a Markdown table under a heading in a root Markdown

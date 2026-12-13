@@ -92,7 +92,7 @@
     <h1>NEON BREAKOUT</h1>
     <p class="big" id="msg">Smash all the bricks!</p>
     <p>Move: mouse &nbsp;•&nbsp; or ← → keys</p>
-    <p>Launch: click or space &nbsp;•&nbsp; P: pause</p>
+    <p>Launch: click or space &nbsp;•&nbsp; P: pause &nbsp;•&nbsp; M: mute</p>
     <button id="startBtn">START</button>
   </div>
 </div>
@@ -112,6 +112,67 @@
   const COLORS = [
     '#ff3860', '#ff9f43', '#ffe600', '#2ed573', '#1e90ff', '#a55eea', '#ff6bd6'
   ];
+
+  // ---- sound engine (Web Audio, no files needed) ----
+  let actx = null;
+  let muted = false;
+
+  function audio() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function tone({ freq = 440, end = freq, type = 'square', dur = 0.1, vol = 0.15, delay = 0 }) {
+    if (muted) return;
+    try {
+      const a = audio();
+      const t = a.currentTime + delay;
+      const osc = a.createOscillator();
+      const gain = a.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(end, 1), t + dur);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain).connect(a.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    } catch (e) { /* audio not available */ }
+  }
+
+  const sfx = {
+    paddle()   { tone({ freq: 220, end: 330, type: 'square', dur: 0.08, vol: 0.12 }); },
+    wall()     { tone({ freq: 180, end: 150, type: 'triangle', dur: 0.06, vol: 0.08 }); },
+    brick(combo) {
+      // pitch rises with combo for a satisfying ramp
+      const f = 400 * Math.pow(1.06, Math.min(combo, 16));
+      tone({ freq: f, end: f * 1.5, type: 'square', dur: 0.09, vol: 0.12 });
+      tone({ freq: f * 2, end: f * 2.4, type: 'sine', dur: 0.07, vol: 0.06 });
+    },
+    crack()    { tone({ freq: 300, end: 200, type: 'sawtooth', dur: 0.06, vol: 0.08 }); },
+    launch()   { tone({ freq: 300, end: 800, type: 'sawtooth', dur: 0.18, vol: 0.1 }); },
+    lose()     {
+      tone({ freq: 300, end: 80, type: 'sawtooth', dur: 0.5, vol: 0.15 });
+      tone({ freq: 200, end: 60, type: 'square', dur: 0.6, vol: 0.1, delay: 0.1 });
+    },
+    levelup()  {
+      [523, 659, 784, 1047].forEach((f, i) =>
+        tone({ freq: f, type: 'square', dur: 0.14, vol: 0.1, delay: i * 0.11 }));
+    },
+    gameover() {
+      [392, 330, 262, 196].forEach((f, i) =>
+        tone({ freq: f, type: 'sawtooth', dur: 0.3, vol: 0.12, delay: i * 0.22 }));
+    },
+    win()      {
+      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) =>
+        tone({ freq: f, type: 'square', dur: 0.18, vol: 0.1, delay: i * 0.1 }));
+    },
+    multiball() {
+      tone({ freq: 600, end: 1200, type: 'sine', dur: 0.15, vol: 0.12 });
+      tone({ freq: 900, end: 1800, type: 'sine', dur: 0.15, vol: 0.1, delay: 0.08 });
+    }
+  };
 
   let state = 'menu'; // menu | playing | paused | over | won | levelup
   let score = 0, lives = 3, level = 1;
@@ -167,6 +228,7 @@
         const a = (-Math.PI / 2) + (Math.random() * 0.6 - 0.3);
         b.vx = Math.cos(a) * b.speed;
         b.vy = Math.sin(a) * b.speed;
+        sfx.launch();
       }
     }
   }
@@ -213,11 +275,13 @@
     combo = 0;
     updateHud();
     if (lives <= 0) {
+      sfx.gameover();
       state = 'over';
       msg.textContent = `GAME OVER — final score ${score}`;
       startBtn.textContent = 'RETRY';
       overlay.classList.remove('hidden');
     } else {
+      sfx.lose();
       resetBall();
     }
   }
@@ -253,9 +317,9 @@
       b.y += b.vy;
 
       // walls
-      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
-      if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
-      if (b.y < b.r + 30) { b.y = b.r + 30; b.vy = Math.abs(b.vy); }
+      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); sfx.wall(); }
+      if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); sfx.wall(); }
+      if (b.y < b.r + 30) { b.y = b.r + 30; b.vy = Math.abs(b.vy); sfx.wall(); }
 
       // paddle
       if (b.vy > 0 &&
@@ -268,6 +332,7 @@
         b.y = paddle.y - b.r - 1;
         combo = 0;
         burst(b.x, paddle.y, '#0ff', 6);
+        sfx.paddle();
       }
 
       // bricks
@@ -296,11 +361,15 @@
                 x: b.x, y: b.y, r: 7, stuck: false, speed: b.speed,
                 vx: (Math.random() - .5) * b.speed, vy: (Math.random() > .5 ? 1 : -1) * b.speed * .8
               });
+              sfx.multiball();
+            } else {
+              sfx.brick(combo);
             }
           } else {
             burst(b.x, b.y, br.color, 5);
             score += 5;
             updateHud();
+            sfx.crack();
           }
           break;
         }
@@ -320,11 +389,13 @@
       state = 'playing';
       overlay.innerHTML = '';
       if (level >= 6) {
+        sfx.win();
         state = 'won';
         msg.textContent = `YOU WIN! final score ${score}`;
         startBtn.textContent = 'PLAY AGAIN';
         overlay.classList.remove('hidden');
       } else {
+        sfx.levelup();
         // quick flash then next level
         flashNextLevel();
       }
@@ -501,7 +572,7 @@
       <p>Move: mouse &nbsp;•&nbsp; or ← → keys</p>
       <p>Launch: click or space &nbsp;•&nbsp; P: pause</p>
       <button id="startBtn">START</button>`;
-    document.getElementById('startBtn').addEventListener('click', start);
+    document.getElementById('startBtn').addEventListener('click', () => { audio(); start(); });
     start();
   });
 
@@ -510,6 +581,10 @@
     if (e.key === ' ') {
       e.preventDefault();
       if (state === 'playing') launch();
+    }
+    if (e.key.toLowerCase() === 'm') {
+      muted = !muted;
+      floatText(W / 2, H / 2, muted ? '🔇 MUTED' : '🔊 SOUND ON', '#fff');
     }
     if (e.key.toLowerCase() === 'p' && (state === 'playing' || state === 'paused')) {
       state = state === 'playing' ? 'paused' : 'playing';
@@ -529,7 +604,7 @@
     mouseX = (e.clientX - rect.left) * (W / rect.width);
   });
   cvs.addEventListener('mouseleave', () => mouseX = null);
-  cvs.addEventListener('click', () => { if (state === 'playing') launch(); });
+  cvs.addEventListener('click', () => { audio(); if (state === 'playing') launch(); });
 
   // resume from pause button
   const origStartHandler = startBtn;

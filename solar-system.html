@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar System Simulation</title>
+<style>
+  :root {
+    --bg: #05070f;
+    --panel: rgba(13, 18, 34, 0.85);
+    --text: #cdd6f4;
+    --accent: #89b4fa;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+
+  #hud {
+    position: fixed; top: 12px; left: 12px;
+    background: var(--panel); color: var(--text);
+    border: 1px solid rgba(137,180,250,.25); border-radius: 10px;
+    padding: 12px 14px; min-width: 230px;
+    backdrop-filter: blur(6px);
+    user-select: none;
+  }
+  #hud h1 { font-size: 14px; letter-spacing: .5px; color: var(--accent); margin-bottom: 8px; font-weight: 600; }
+  #hud label { font-size: 12px; display: block; margin-top: 8px; }
+  #hud .row { display: flex; align-items: center; gap: 8px; }
+  #hud input[type=range] { flex: 1; accent-color: var(--accent); }
+  #hud .value { font-variant-numeric: tabular-nums; font-size: 12px; min-width: 64px; text-align: right; }
+  #hud button {
+    background: rgba(137,180,250,.15); color: var(--text);
+    border: 1px solid rgba(137,180,250,.35); border-radius: 6px;
+    padding: 4px 10px; font-size: 12px; cursor: pointer; margin: 10px 6px 0 0;
+  }
+  #hud button:hover { background: rgba(137,180,250,.3); }
+  #hud .hint { font-size: 11px; opacity: .6; margin-top: 10px; line-height: 1.5; }
+  #tooltip {
+    position: fixed; pointer-events: none; display: none;
+    background: var(--panel); color: var(--text);
+    border: 1px solid rgba(137,180,250,.35); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; z-index: 10; white-space: nowrap;
+  }
+  #tooltip .name { color: var(--accent); font-weight: 600; font-size: 13px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <h1>SOLAR SYSTEM</h1>
+  <label>Simulation speed</label>
+  <div class="row">
+    <input type="range" id="speed" min="0" max="100" value="40">
+    <span class="value" id="speedVal">30 d/s</span>
+  </div>
+  <label>Zoom</label>
+  <div class="row">
+    <input type="range" id="zoom" min="0" max="100" value="45">
+    <span class="value" id="zoomVal">1.0×</span>
+  </div>
+  <div>
+    <button id="pauseBtn">Pause</button>
+    <button id="resetBtn">Reset view</button>
+  </div>
+  <div class="hint">
+    Scroll to zoom · drag to pan · hover a planet for info<br>
+    <span id="date"></span>
+  </div>
+</div>
+<div id="tooltip"></div>
+
+<script>
+"use strict";
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const tooltip = document.getElementById("tooltip");
+
+let W, H, DPR;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// --- Planet data -------------------------------------------------------
+// au: semi-major axis (AU), periodDays: orbital period, days from J2000 epoch
+// radius drawn in px at zoom 1 (not to scale, real radii would be invisible)
+const PLANETS = [
+  { name: "Mercury", au: 0.387, periodDays: 87.97,   radius: 3,  color: "#b5a99a", info: "0.39 AU · 88 day year" },
+  { name: "Venus",   au: 0.723, periodDays: 224.7,   radius: 5,  color: "#e8cda2", info: "0.72 AU · 225 day year" },
+  { name: "Earth",   au: 1.000, periodDays: 365.25,  radius: 5.5,color: "#5f9ee8", info: "1.00 AU · 365 day year", moon: true },
+  { name: "Mars",    au: 1.524, periodDays: 686.98,  radius: 4,  color: "#e07a5f", info: "1.52 AU · 687 day year" },
+  { name: "Jupiter", au: 5.203, periodDays: 4332.6,  radius: 12, color: "#d8b98a", info: "5.20 AU · 11.9 year year", bands: true },
+  { name: "Saturn",  au: 9.537, periodDays: 10759,   radius: 10, color: "#e6d3a3", info: "9.54 AU · 29.5 year year", rings: true },
+  { name: "Uranus",  au: 19.19, periodDays: 30687,   radius: 7.5,color: "#9ad6d6", info: "19.2 AU · 84 year year" },
+  { name: "Neptune", au: 30.07, periodDays: 60190,   radius: 7,  color: "#5a7de0", info: "30.1 AU · 165 year year" },
+];
+
+// Simple elliptical flavor: give each planet a small eccentricity + phase
+PLANETS.forEach((p, i) => {
+  p.ecc = [0.206, 0.007, 0.017, 0.093, 0.049, 0.054, 0.047, 0.009][i];
+  p.phase = i * 1.9 + 0.7;
+  p.angle = p.phase;
+});
+
+// --- State -------------------------------------------------------------
+const state = {
+  tDays: 0,           // simulated days since epoch
+  epochDate: new Date(), // maps tDays=0 to "now"
+  paused: false,
+  speed: 30,          // days per real second
+  zoom: 1,
+  panX: 0, panY: 0,
+  showOrbits: true,
+  showLabels: true,
+};
+
+const PX_PER_AU = 26; // pixels per AU at zoom 1
+
+// Background stars
+const stars = [];
+for (let i = 0; i < 350; i++) {
+  stars.push({
+    x: Math.random(), y: Math.random(),
+    r: Math.random() * 1.2 + 0.2,
+    a: Math.random() * 0.7 + 0.15,
+    tw: Math.random() * Math.PI * 2,
+  });
+}
+
+// --- Physics -----------------------------------------------------------
+function planetPos(p, tDays) {
+  // Mean anomaly -> solve Kepler cheaply with 3 iterations
+  const M = p.phase + (2 * Math.PI * tDays) / p.periodDays;
+  let E = M;
+  for (let k = 0; k < 3; k++) E = M + p.ecc * Math.sin(E);
+  const x = p.au * (Math.cos(E) - p.ecc);
+  const y = p.au * Math.sqrt(1 - p.ecc * p.ecc) * Math.sin(E);
+  return { x, y };
+}
+
+function worldToScreen(wx, wy) {
+  return {
+    x: W / 2 + (wx * PX_PER_AU * state.zoom) + state.panX,
+    y: H / 2 + (wy * PX_PER_AU * state.zoom) + state.panY,
+  };
+}
+
+// --- Drawing -----------------------------------------------------------
+function drawSun() {
+  const { x, y } = worldToScreen(0, 0);
+  const r = 16 * Math.max(0.6, Math.min(state.zoom, 3));
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+  g.addColorStop(0, "rgba(255, 220, 120, 1)");
+  g.addColorStop(0.25, "rgba(255, 180, 60, 0.5)");
+  g.addColorStop(1, "rgba(255, 150, 30, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r * 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffd76e";
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  return { x, y, r };
+}
+
+function drawOrbit(p) {
+  ctx.beginPath();
+  const steps = 180;
+  for (let i = 0; i <= steps; i++) {
+    const E = (i / steps) * Math.PI * 2;
+    const wx = p.au * (Math.cos(E) - p.ecc);
+    const wy = p.au * Math.sqrt(1 - p.ecc * p.ecc) * Math.sin(E);
+    const s = worldToScreen(wx, wy);
+    i === 0 ? ctx.moveTo(s.x, s.y) : ctx.lineTo(s.x, s.y);
+  }
+  ctx.strokeStyle = "rgba(140, 160, 210, 0.18)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawPlanet(p, screenPos) {
+  const { x, y } = screenPos;
+  const r = Math.max(1.5, p.radius * Math.min(Math.max(state.zoom, 0.5), 2.5));
+
+  // Saturn rings behind body
+  if (p.rings) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.35);
+    ctx.strokeStyle = "rgba(210, 190, 140, 0.55)";
+    ctx.lineWidth = Math.max(1.5, r * 0.35);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.9, r * 0.75, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, lighten(p.color, 40));
+  g.addColorStop(1, p.color);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+
+  // Jupiter bands
+  if (p.bands && r > 4) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = "rgba(160, 110, 70, 0.45)";
+    ctx.lineWidth = r * 0.18;
+    for (let b = -1; b <= 1; b++) {
+      ctx.beginPath();
+      ctx.moveTo(x - r, y + b * r * 0.45);
+      ctx.lineTo(x + r, y + b * r * 0.45);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Earth's moon
+  if (p.moon) {
+    const ma = state.tDays * (2 * Math.PI / 27.3);
+    const md = r * 2.2 + 4;
+    ctx.fillStyle = "#c8c8c8";
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(ma) * md, y + Math.sin(ma) * md, Math.max(1, r * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (state.showLabels && state.zoom > 0.4) {
+    ctx.fillStyle = "rgba(205, 214, 244, 0.75)";
+    ctx.font = "11px -apple-system, 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(p.name, x, y - r - 7);
+  }
+}
+
+function lighten(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, (n >> 16) + amt);
+  const g = Math.min(255, ((n >> 8) & 255) + amt);
+  const b = Math.min(255, (n & 255) + amt);
+  return `rgb(${r},${g},${b})`;
+}
+
+// --- Main loop ---------------------------------------------------------
+let lastT = performance.now();
+
+function frame(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.1);
+  lastT = now;
+
+  if (!state.paused) state.tDays += state.speed * dt;
+
+  // Background
+  ctx.fillStyle = "#05070f";
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars (twinkle)
+  for (const s of stars) {
+    const tw = 0.6 + 0.4 * Math.sin(now / 900 + s.tw);
+    ctx.fillStyle = `rgba(220, 228, 255, ${(s.a * tw).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (state.showOrbits) for (const p of PLANETS) drawOrbit(p);
+  drawSun();
+
+  for (const p of PLANETS) {
+    const w = planetPos(p, state.tDays);
+    p._screen = worldToScreen(w.x, w.y);
+    drawPlanet(p, p._screen);
+  }
+
+  // Simulated date
+  const d = new Date(state.epochDate.getTime() + state.tDays * 86400000);
+  document.getElementById("date").textContent =
+    "Simulated date: " + d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// --- Controls ----------------------------------------------------------
+const speedSlider = document.getElementById("speed");
+const zoomSlider = document.getElementById("zoom");
+const pauseBtn = document.getElementById("pauseBtn");
+
+// Logarithmic mapping: slider 0-100 -> speed 0.1 to ~2000 days/sec
+function sliderToSpeed(v) {
+  return +(0.1 * Math.pow(20000, v / 100)).toPrecision(3);
+}
+function speedToSlider(s) {
+  return 100 * Math.log(s / 0.1) / Math.log(20000);
+}
+function sliderToZoom(v) {
+  // 0-100 -> 0.15 to ~40
+  return 0.15 * Math.pow(270, v / 100);
+}
+function zoomToSlider(z) {
+  return 100 * Math.log(z / 0.15) / Math.log(270);
+}
+
+speedSlider.oninput = () => {
+  state.speed = sliderToSpeed(+speedSlider.value);
+  document.getElementById("speedVal").textContent =
+    state.speed < 1 ? state.speed.toFixed(2) + " d/s"
+    : state.speed < 400 ? Math.round(state.speed) + " d/s"
+    : (state.speed / 365.25).toFixed(1) + " y/s";
+};
+zoomSlider.oninput = () => {
+  state.zoom = sliderToZoom(+zoomSlider.value);
+  document.getElementById("zoomVal").textContent =
+    state.zoom < 1 ? state.zoom.toFixed(2) + "×" : state.zoom.toFixed(1) + "×";
+};
+
+pauseBtn.onclick = () => {
+  state.paused = !state.paused;
+  pauseBtn.textContent = state.paused ? "Play" : "Pause";
+};
+
+document.getElementById("resetBtn").onclick = () => {
+  state.panX = 0; state.panY = 0;
+  state.zoom = 1;
+  zoomSlider.value = zoomToSlider(1);
+  zoomSlider.oninput();
+};
+
+// Wheel zoom centered on cursor
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const factor = Math.exp(-e.deltaY * 0.0012);
+  const newZoom = Math.min(60, Math.max(0.1, state.zoom * factor));
+
+  // Keep the point under the cursor fixed
+  const mx = e.clientX - W / 2 - state.panX;
+  const my = e.clientY - H / 2 - state.panY;
+  const k = newZoom / state.zoom;
+  state.panX -= mx * (k - 1);
+  state.panY -= my * (k - 1);
+  state.zoom = newZoom;
+
+  zoomSlider.value = zoomToSlider(state.zoom);
+  document.getElementById("zoomVal").textContent =
+    state.zoom < 1 ? state.zoom.toFixed(2) + "×" : state.zoom.toFixed(1) + "×";
+}, { passive: false });
+
+// Drag to pan
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener("mousedown", (e) => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  canvas.classList.add("dragging");
+});
+window.addEventListener("mousemove", (e) => {
+  if (dragging) {
+    state.panX += e.clientX - lastX;
+    state.panY += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+  }
+  updateTooltip(e.clientX, e.clientY);
+});
+window.addEventListener("mouseup", () => {
+  dragging = false;
+  canvas.classList.remove("dragging");
+});
+
+// Hover tooltip
+function updateTooltip(mx, my) {
+  let hit = null, best = 22;
+  for (const p of PLANETS) {
+    if (!p._screen) continue;
+    const d = Math.hypot(p._screen.x - mx, p._screen.y - my);
+    if (d < best) { best = d; hit = p; }
+  }
+  // Sun too
+  const sun = worldToScreen(0, 0);
+  if (Math.hypot(sun.x - mx, sun.y - my) < 24) {
+    tooltip.style.display = "block";
+    tooltip.innerHTML = `<div class="name">Sun</div>G-type main-sequence star · 99.86% of system mass`;
+    tooltip.style.left = (mx + 16) + "px";
+    tooltip.style.top = (my + 16) + "px";
+    return;
+  }
+  if (hit) {
+    tooltip.style.display = "block";
+    tooltip.innerHTML = `<div class="name">${hit.name}</div>${hit.info}`;
+    tooltip.style.left = (mx + 16) + "px";
+    tooltip.style.top = (my + 16) + "px";
+  } else {
+    tooltip.style.display = "none";
+  }
+}
+
+// Keyboard shortcuts
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") { e.preventDefault(); pauseBtn.onclick(); }
+  if (e.key === "r") document.getElementById("resetBtn").onclick();
+  if (e.key === "o") state.showOrbits = !state.showOrbits;
+  if (e.key === "l") state.showLabels = !state.showLabels;
+});
+
+// Touch support (pan + pinch zoom)
+let touches = new Map();
+canvas.addEventListener("touchstart", (e) => {
+  for (const t of e.changedTouches) touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+}, { passive: true });
+canvas.addEventListener("touchmove", (e) => {
+  e.preventDefault();
+  const list = [...e.touches];
+  if (list.length === 1 && touches.size >= 1) {
+    const t = list[0], prev = touches.get(t.identifier);
+    if (prev) { state.panX += t.clientX - prev.x; state.panY += t.clientY - prev.y; }
+    touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+  } else if (list.length === 2) {
+    const [a, b] = list;
+    const pa = touches.get(a.identifier), pb = touches.get(b.identifier);
+    if (pa && pb) {
+      const d0 = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+      const d1 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      state.zoom = Math.min(60, Math.max(0.1, state.zoom * (d1 / d0)));
+      zoomSlider.value = zoomToSlider(state.zoom);
+      document.getElementById("zoomVal").textContent = state.zoom.toFixed(1) + "×";
+    }
+    touches.set(a.identifier, { x: a.clientX, y: a.clientY });
+    touches.set(b.identifier, { x: b.clientX, y: b.clientY });
+  }
+}, { passive: false });
+canvas.addEventListener("touchend", (e) => {
+  for (const t of e.changedTouches) touches.delete(t.identifier);
+});
+
+// Init slider displays
+speedSlider.oninput();
+zoomSlider.oninput();
+</script>
+</body>
+</html>

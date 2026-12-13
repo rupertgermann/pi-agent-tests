@@ -1,0 +1,156 @@
+import { parse } from 'csv-parse/sync';
+import { lexer } from 'marked';
+import { basename, extname } from 'node:path';
+
+// Each custom chart has a named source. Unrecognized tables need no chart definition.
+const charts = [
+  ['sampling', 'Thinking Off and High', 'Pi mode|Temperature|Top P|Top K|Min P|Presence penalty|Repeat penalty'],
+  ['speed', 'Generation speed over 128 tokens', 'Task|Thinking|No MTP|MTP 2|MTP 3'],
+  ['times', 'Time to a complete answer', 'Task|Thinking|No MTP|MTP 2|MTP 3'],
+  ['audit', 'TypeScript audit and the output limit', 'Configuration|Off, complete (tokens)|High, cutoff at 8,192|Visible answer at cutoff'],
+  ['higher', 'TypeScript audit and the output limit', 'Configuration|Elapsed|Generated tokens|Tokens/s|Result'],
+  ['early', 'Earlier measurements with Thinking Off', 'Task|Input tokens|No MTP|MTP 2|MTP 3'],
+  ['gardens', 'From prompt to finished HTML', 'Version|Elapsed|New input|Output|Total excluding cache|Cache reads|Output tokens/s|HTML bytes'],
+  ['finalReply', "From prompt through Pi's final reply", 'Version|Elapsed|New input|Output|Total excluding cache|Cache reads'],
+  ['builds', 'Qwen3.8 build and cache comparison', 'Mean tokens/s|Runs|Homebrew b10964|b13171'],
+];
+
+const projects = new Map([
+  ['Solar System', ['solar']], ['Solar System 2', ['orbit']], ['AFTERGLOW', ['arcade', 'blender']],
+  ['Sakura Sanctuary', ['garden']], ['Voxel Pagoda Garden Ultra', ['ultra']],
+  ['Pac-Man', ['pac']], ['Space Shooter', ['shooter']],
+]);
+
+const plain = cell => cell.text.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+const number = text => Number(text.replaceAll(',', '').replace(/ s$/, ''));
+
+function value(text, sample) {
+  if (typeof sample === 'string') return text;
+  if (Array.isArray(sample)) {
+    const match = text.match(/^([\d.]+) s \(([\d,]+)\)$/);
+    if (match) return match.slice(1).map(number);
+  } else if (text && Number.isFinite(number(text))) return number(text);
+  throw new Error(`Unexpected measurement "${text}"`);
+}
+
+// Keep the original chart order even when someone sorts a table or adds a new column.
+function updateChart(data, chart, table) {
+  const [key, title, schema] = chart;
+  const columns = schema.split('|').map(name => table.headers.indexOf(name));
+  const rows = table.rows.map(row => columns.map(i => row[i]));
+  const labels = ['speed', 'times'].includes(key) ? 2 : 1;
+  const keyOf = row => row.slice(0, labels).join('|').replace(/(?<=\d),(?=\d)/g, '');
+  const index = new Map(rows.map(row => [keyOf(row), row]));
+  data[key] = data[key].map(sample => {
+    const row = index.get(keyOf(sample));
+    if (!row) throw new Error(`${title}: missing ${keyOf(sample)}`);
+    return row.map((text, i) => value(text, sample[i]));
+  });
+  // Expose the entire extended table alongside the focused chart.
+  return rows.length !== data[key].length || columns.length !== table.headers.length;
+}
+
+function readMarkdown(file, text, data, remaining) {
+  let heading = basename(file, extname(file));
+  const prompts = new Map();
+  if (file === 'llama.cpp.md') {
+    const tasks = [...text.matchAll(/^\d+\. \*\*(.+?)\*\* — (.+)$/gm)];
+    if (tasks.length) {
+      data.taskNames = tasks.map(([, title]) => title);
+      data.taskPrompts = tasks.map(([, title, prompt]) =>
+        title === 'Git in German' ? data.taskPrompts[1] : prompt);
+    }
+    data.localRates = [...text.matchAll(/^--> ([\d.]+) tokens\/s/gm)].map(m => Number(m[1]));
+  }
+  for (const token of lexer(text)) {
+    if (token.type === 'heading') heading = plain(token);
+    if (file === 'PROMPTS.md' && token.type === 'code' && ['text', 'plaintext', ''].includes(token.lang ?? '')) {
+      if (!prompts.has(heading)) prompts.set(heading, []);
+      prompts.get(heading).push(token.text);
+    }
+    if (token.type !== 'table') continue;
+    const headers = token.header.map(plain);
+    const rows = token.rows.map(row => row.map(plain));
+    const table = {file, title: heading, headers, rows};
+    if (file === 'llama.cpp.md') {
+      const chart = [...remaining].find(([, title, schema]) =>
+        title === heading && schema.split('|').every(name => headers.includes(name)));
+      if (chart) {
+        remaining.delete(chart);
+        if (!updateChart(data, chart, table)) continue;
+      } else if (headers.includes('Why this setting') || ['Component', 'Launcher option'].includes(headers[0])) continue;
+    }
+    if (file === 'README.md') {
+      if (headers.slice(0, 3).join('|') === 'Demo|Agent or app|Model') {
+        for (const [link, agent, model, provider, date] of token.rows) {
+          const path = link.tokens.find(t => t.type === 'link')?.href;
+          if (path && agent && model) data.metadata[path.replace(/^\.\//, '')] = {
+            title: plain(link), agent: plain(agent), model: plain(model),
+            provider: provider && plain(provider), date: date && plain(date),
+          };
+        }
+        continue;
+      }
+      if (heading === 'Voxel Pagoda Garden Ultra' && headers.includes('Scene detail') &&
+          headers.includes('Thinking High') && headers.includes('Ultra')) {
+        const label = headers.indexOf('Scene detail');
+        const high = headers.indexOf('Thinking High');
+        const ultra = headers.indexOf('Ultra');
+        data.scene = Object.fromEntries(rows.map(row => [row[label], [row[high], row[ultra]]]));
+        if (rows.length === 5 && headers.length === 3) continue;
+      }
+      if (heading === 'Controls' || (!headers[0] && ['Comparing the solar demos','Voxel Pagoda Garden'].includes(heading))) continue;
+      if (heading === 'Garden generation time and token usage' && headers[0].startsWith('From prompt ')) continue;
+    }
+    if (file === 'PROMPTS.md' && ['Project', 'Session start (UTC)'].includes(headers[0])) continue;
+    data.series.push(table);
+  }
+  for (const [title, blocks] of prompts) {
+    if (title === 'City Explorer') {
+      data.prompts.city = blocks;
+      continue;
+    }
+    const ids = projects.get(title) ?? [];
+    for (const [i, body] of blocks.entries()) {
+      if (ids[i]) data.prompts[ids[i]] = body;
+      else data.briefs.push({title, body});
+    }
+  }
+}
+
+function readRecords(file, text) {
+  const title = basename(file, extname(file)).replace(/[-_]/g, ' ');
+  if (/\.csv$/i.test(file)) {
+    const [headers, ...rows] = parse(text, {bom: true, skip_empty_lines: true});
+    if (!headers?.length) throw new Error(`Empty CSV: ${file}`);
+    return {file, title, headers, rows};
+  }
+  const json = JSON.parse(text);
+  const records = Array.isArray(json) ? json : json.results ?? json.benchmarks ?? [json];
+  if (!Array.isArray(records) || records.some(r => !r || Array.isArray(r) || typeof r !== 'object')) {
+    throw new Error(`Expected an array of benchmark records in ${file}`);
+  }
+  const headers = [...new Set(records.flatMap(Object.keys))];
+  const rows = records.map(record => headers.map(key => {
+    const v = Object.hasOwn(record, key) ? record[key] : null;
+    return v == null ? '–' : typeof v === 'string' ? v : JSON.stringify(v);
+  }));
+  return {file, title, headers, rows};
+}
+
+export function refreshInputs(data, files, read) {
+  data.series = [];
+  data.briefs = [];
+  data.metadata = Object.create(null);
+  const remaining = new Set(charts);
+  for (const file of files) {
+    if (/^(?:[^/]+|(?:benchmarks?|results?)\/.+)\.md$/i.test(file) && file !== 'AGENTS.md') {
+      readMarkdown(file, read(file), data, remaining);
+    } else if (/^(?:(?:benchmarks?|results?)\/.+|[^/]*(?:benchmark|result)[^/]*)\.(csv|json)$/i.test(file)) {
+      data.series.push(readRecords(file, read(file)));
+    }
+  }
+  if (remaining.size) throw new Error(`Missing chart sources in llama.cpp.md: ${[...remaining].map(c => c[1]).join(', ')}`);
+  data.models = JSON.parse(read('breakout/assets/models.json')).assets;
+  data.test = read('space-shooter.test.mjs');
+}

@@ -3,32 +3,49 @@ name: Publish benchmark report
 on:
   push:
     branches: [main]
-    paths:
-      - report.html
-      - .github/workflows/pages.yml
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-concurrency: pages
+concurrency: pages-${{ github.ref }}
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Publish only the standalone report
-        run: install -Dm644 report.html _site/index.html
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/setup-node@v7
         with:
-          path: _site
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked report and 3D demo dependencies
+        run: |
+          npm ci --prefix report --ignore-scripts
+          npm ci --prefix breakout --ignore-scripts
+      - name: Build and verify the standalone report
+        run: |
+          npm run build --prefix report
+          npm test --prefix report
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: report/_site
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v5
         id: deploy

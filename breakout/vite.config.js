@@ -9,6 +9,6 @@ export default defineConfig({
   preview: { port: 5188, strictPort: true },
   build: {
     outDir: 'breakout/dist', emptyOutDir: true,
-    rollupOptions: { input: fileURLToPath(new URL('../breakout.html', import.meta.url)) }
+    rollupOptions: { input: fileURLToPath(new URL('../breakout--pi--gpt-6.1-sol.html', import.meta.url)) }
   }
 });

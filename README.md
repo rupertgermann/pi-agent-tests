@@ -19,6 +19,9 @@ Three.js from a CDN. Breakout needs a [local server](breakout/README.md).
 
 ## How the artifacts were made
 
+See the [original project prompts](PROMPTS.md) for each demo, including
+both Breakout versions and the two solar simulations.
+
 The filenames credit the runs that produced the current demos. To verify a
 Pi attribution, find the session by its UTC start time in
 `~/.pi/agent/sessions/` and check the provider and model on the turns that
@@ -37,10 +40,11 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   confirms the local Q4_K_M quantization.
 - **City Explorer** — Pi used Hetzner's `Qwen3.8-27B` across tickets #1–#5.
   Replaying the successful edits after the first write reproduces `a8d4a05`.
-- **AFTERGLOW** — The October 3 session started with an existing 2D game
-  (`44e4462`). Pi wrote the current Three.js entry point, game modules and
-  Blender model generator in that session. The attribution covers the 3D
-  rewrite in `45f5968`. The original 2D author is unverified.
+- **AFTERGLOW** — Pi used `gpt-6.1-sol` for both versions. Replaying the
+  October 2 session's write and edit in another project directory reproduces
+  the 2D game in `44e4462` byte for byte. On October 3, Pi wrote the Three.js
+  entry point, game modules and Blender model generator for the 3D rewrite
+  in `45f5968`.
 - **Sakura Sanctuary** — Pi built the first garden (`ed3c3f4`) and added
   waterfalls, lantern nights and camera tours (`003ae5b`) in the same run.
 

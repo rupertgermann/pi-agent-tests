@@ -1,0 +1,141 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { chromium } from 'playwright-core';
+import { refreshInputs } from './inputs.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const requireFromGame = createRequire(new URL('../breakout/package.json', import.meta.url));
+const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'});
+const read = file => readFileSync(join(root, file), 'utf8');
+const readJSON = (html, id) => JSON.parse(block(html, id));
+const marker = id => new RegExp(`(<script id="${id}" type="[^"]+">)([\\s\\S]*?)(</script>)`);
+const block = (html, id) => html.match(marker(id))[2];
+const replace = (html, id, value) => html.replace(marker(id), (_, start, old, end) => start + value + end);
+const json = value => JSON.stringify(value, null, 1).replaceAll('<', '\\u003c');
+
+async function buildBreakout() {
+  const { build } = requireFromGame('vite');
+  const { output } = await build({
+    configFile: join(root, 'breakout/vite.config.js'),
+    build: { write: false },
+    logLevel: 'error',
+  });
+  const html = output.find(asset => asset.fileName.endsWith('.html')).source;
+  const js = output.find(asset => asset.type === 'chunk' && asset.isEntry);
+  const model = output.find(asset => asset.fileName.endsWith('.glb'));
+  const modelURL = 'data:model/gltf-binary;base64,' + Buffer.from(model.source).toString('base64');
+  const bundle = js.code.replace(basename(model.fileName), modelURL).replaceAll('</script', '<\\/script');
+  const page = html.replace(/<script type="module"[^>]+src="[^"]+"><\/script>/,
+    () => `<script type="module">${bundle}</script>`);
+  if (!page.includes(modelURL)) throw new Error('Failed to inline the AFTERGLOW bundle and GLB');
+  return page;
+}
+
+function describe(file, html, metadata) {
+  const id = 'demo-' + createHash('sha256').update(file).digest('hex').slice(0, 16);
+  const [project, agent, model, ...variants] = basename(file, extname(file)).split('--');
+  const name = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
+  return {
+    id, file, project, title: name || project.replace(/[-_]/g, ' '),
+    agent, model, variant: variants.join(' · ').replace(/-/g, ' '), ...metadata,
+  };
+}
+
+function imageDemo(file) {
+  const format = extname(file).slice(1).toLowerCase().replace(/^jpg$/, 'jpeg');
+  const url = `data:image/${format};base64,${readFileSync(join(root,file)).toString('base64')}`;
+  return `<!doctype html><style>body{margin:0;background:#101522}img{width:100%;height:100vh;object-fit:contain;display:block}</style><img alt="Result" src="${url}">`;
+}
+
+// Only the supplied document is reachable. No file:// access, outbound requests or shared browser state.
+async function preview(browser, html, id, archive) {
+  const context = await browser.newContext({viewport:{width:1280,height:840}, serviceWorkers:'block'});
+  try {
+    const origin = 'https://preview.invalid/';
+    const assets = new Map([
+      ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', archive.three128],
+      ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', archive.three160],
+      ['https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js', archive.controls],
+    ]);
+    await context.routeWebSocket('**/*', socket => socket.close());
+    await context.route('**/*', route => {
+      const url = route.request().url();
+      if (url === origin) return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+      const asset = assets.get(url);
+      if (!asset) return route.abort();
+      return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},
+        body:Buffer.from(asset.split(',')[1],'base64')});
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', err => console.warn(`Preview ${id}: ${err.message.slice(0, 150)}`));
+    await page.goto(origin + ({city:'#s=12345',sakura:'#night'}[id] || ''));
+    if (id === 'blender') await page.locator('#action').click();
+    await page.waitForTimeout(id === 'sakura' ? 1600 : 750);
+    const bytes = await page.screenshot({type:'jpeg',quality:90});
+    return 'data:image/jpeg;base64,' + bytes.toString('base64');
+  } finally {
+    await context.close();
+  }
+}
+
+async function generate({files, readSource, date, template, browser}) {
+  const data = readJSON(template, 'report-data');
+  const media = readJSON(template, 'previews');
+  const archive = JSON.parse(gunzipSync(Buffer.from(block(template,'archive'),'base64')));
+  const { sources } = archive;
+  refreshInputs(data, files, readSource);
+  data.date = date;
+  data.demos = [];
+  const existing = new Map(Object.entries(data.entries).map(([id,path]) => [path,id]));
+  for (const file of files) {
+    const image = /^(?:results?|benchmarks?)\/.+\.(?:png|webp|jpe?g|gif)$/i.test(file);
+    if (!image && !/\.html?$/i.test(file)) continue;
+    if (file === 'report.html') continue;
+    let id = existing.get(file);
+    const source = image ? imageDemo(file) : id === 'blender' ? await buildBreakout() : readSource(file);
+    if (!id) {
+      const demo = describe(file, source, data.metadata[file]);
+      data.demos.push(demo);
+      id = demo.id;
+    }
+    if (sources[id] === source && media[id]) continue;
+    console.log(`Capturing ${file}`);
+    media[id] = await preview(browser, source, id, archive);
+    sources[id] = source;
+  }
+  delete data.metadata;
+  data.manifest = [...Object.values(data.entries), ...data.demos.map(d => d.file), 'space-shooter.test.mjs'];
+  let html = replace(template, 'report-data', json(data));
+  html = replace(html, 'previews', json(media));
+  html = replace(html, 'archive', gzipSync(JSON.stringify(archive),{level:9}).toString('base64'));
+  console.log(`${Object.keys(media).length} previews, ${data.series.length} additional tables, ${data.briefs.length} additional prompts`);
+  return html;
+}
+
+function inputs() {
+  const files = git('ls-files', '-z').split('\0').filter(file =>
+    file && !/^(?:report|docs\/agents)\//.test(file) &&
+    !/(?:^|\/)(?:\.[^/]+|node_modules|dist|artifacts)\//.test(file) && lstatSync(join(root,file)).isFile());
+  return {files, readSource:read, template:read('report.html'), date:git('log','-1','--format=%cs').trim()};
+}
+
+async function main() {
+  const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
+  try {
+    const html = await generate({...inputs(), browser});
+    const dir = join(root, 'report/_site');
+    mkdirSync(dir, {recursive:true});
+    writeFileSync(join(dir,'index.html'), html);
+  } finally {
+    await browser.close();
+  }
+}
+
+export { generate, inputs };
+if (import.meta.main) await main();

@@ -2,6 +2,8 @@
 
 **[Open the interactive benchmark report](https://rupertgermann.github.io/pi-agent-tests/)**
 to compare demos side by side, explore performance metrics and read the original prompts.
+The [Pages workflow](.github/workflows/pages.yml) rebuilds the report on each
+push to `main`. See [how to add a result](#updating-the-report).
 
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
@@ -24,6 +26,40 @@ takes the agent's place.
 The solar demos and Sakura Sanctuary work offline. City Explorer and
 all three Qwen4 gardens load Three.js from a CDN. Breakout needs a
 [local server](breakout/README.md).
+
+## Updating the report
+
+Commit the source files and merge them into `main`. The report picks up the
+following inputs without a manual gallery or workflow edit.
+
+- **Demos** · Add a standalone HTML file. Use `demo--agent--model.html` for
+  automatic labels. An entry in the README demo table can supply a display
+  name, model, provider and session date. New or changed demos get a Chrome
+  screenshot. Keep dependencies inline so the preview works offline.
+- **Images** · Put PNG, JPEG, WebP or GIF results in `results/` or
+  `benchmarks/` to include them in the comparison view.
+- **Benchmarks** · Use a Markdown table under a heading in a root Markdown
+  file or under `benchmarks/` or `results/`. Those directories also accept
+  CSV files with a header row and JSON arrays of records. New tables appear
+  under **Metrics**. The existing charts use named tables in `llama.cpp.md`.
+- **Prompts** · Add a heading and a fenced `text` block in [PROMPTS.md](PROMPTS.md).
+
+Pull requests build and test the report without publishing. On `main`, a
+successful build publishes one self-contained page. Use **Download report**
+in its footer for the latest offline copy. The checked-in [report.html](report.html)
+provides the layout, original snapshot, archived demos, libraries and reusable
+previews. The workflow never writes generated files back to the branch.
+
+To reproduce the build locally, use Node.js 24 and Google Chrome. The builder
+reads working copies of files listed by Git, so stage new files first.
+
+```sh
+npm ci --prefix breakout --ignore-scripts
+npm ci --prefix report --ignore-scripts
+npm run build --prefix report
+npm test --prefix report
+# Open report/_site/index.html in a browser.
+```
 
 ## How the artifacts were made
 

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { chromium } from 'playwright-core';
+import { generate, inputs } from './build.mjs';
+test('the published page and a rebuild with new results work offline', async t => {
+  const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
+  t.after(() => browser.close());
+  const page = await browser.newPage({offline:true});
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const built = new URL('_site/index.html',import.meta.url);
+  await page.goto(built.href);
+  await page.waitForSelector('.card [data-open][href]');
+  const {files, readSource, ...base} = inputs();
+  const ids = await page.locator('.card [data-open]').evaluateAll(links => links.map(link => link.dataset.open));
+  const reportData = await page.locator('#report-data').evaluate(e => JSON.parse(e.textContent));
+  assert.equal(ids.length, Object.keys(reportData.entries).length + reportData.demos.length);
+  assert.equal(await page.locator('.card img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth > 0).length), ids.length);
+  assert.deepEqual(errors, []);
+
+  // Additions exist only in the test build, never in the published directory.
+  const fixture = 'orbit-study--pi--test-model.html';
+  const docs = {
+    [fixture]: '<title>Orbit study</title><style>body{background:teal;color:white}</style><h1>Live fixture</h1>',
+    'benchmarks/throughput.csv': 'Provider,Tokens/s\n"One, Inc.",123.5',
+    'results/timings.json': '[{"runtime":"Fast","ms":42}]',
+    'PROMPTS.md': readSource('PROMPTS.md') + '\n\n## Orbit study\n\n```text\nDraw the orbit.\n```\n',
+    'llama.cpp.md': '## New series\n\n| Test | Score |\n| --- | ---: |\n| </script> | 654 |\n\n' +
+      readSource('llama.cpp.md').replace(/(\| Off \| )[\d.]+( s \|)/, '$1' + '99.123$2'),
+  };
+  const html = await generate({...base, browser, files:[...new Set([...files,...Object.keys(docs)])],
+    readSource: file => docs[file] ?? readSource(file)});
+  await page.route('https://report.invalid/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
+  await page.goto('https://report.invalid/');
+  await page.waitForSelector('.card [data-open][href]');
+  assert.equal(await page.locator('.card [data-open]').count(), ids.length+1);
+  const card = page.locator('.card').filter({hasText:fixture});
+  assert.equal(await card.locator('img').evaluate(i => i.naturalWidth),1280);
+  assert.match(await card.textContent(), /Orbit study/);
+  await card.getByRole('button',{name:/Compare/}).click();
+  await page.getByRole('button',{name:'Live',exact:true}).click();
+  assert.equal(await page.frameLocator('iframe').first().locator('h1').innerText(),'Live fixture');
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('link',{name:'Metrics',exact:true}).click();
+  const more = await page.locator('#additional').innerText();
+  for (const text of ['New series','</script>','654','One, Inc.','123.5','Fast','42']) assert(more.includes(text), text);
+  assert.match(await page.locator('#garden-times table').first().innerText(),/99\.123 s/);
+  await page.getByRole('link',{name:'Prompts',exact:true}).click();
+  assert.match(await page.locator('#briefs').innerText(),/Draw the orbit\./);
+  assert.deepEqual(errors,[]);
+  assert.equal(readFileSync(built,'utf8').includes('Live fixture'),false);
+});

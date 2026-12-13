@@ -29,7 +29,7 @@ npm --prefix breakout test
 npm --prefix breakout run build
 npm --prefix breakout run preview -- --port 5189
 cd breakout
-BASE_URL=http://127.0.0.1:5189/breakout.html npm run test:browser
+BASE_URL=http://127.0.0.1:5189/breakout--pi--gpt-6.1-sol.html npm run test:browser
 npm audit
 ```
 
@@ -39,8 +39,8 @@ npm audit
   tunneling, armored health, all powers, loss/retry, five-sector win, resize,
   pause, and named/self-contained GLB library.
 - Dependency audit: **0 vulnerabilities**, including development dependencies.
-- Production URL: `http://127.0.0.1:5189/breakout.html`.
-- Dev URL: `http://127.0.0.1:5188/breakout.html`.
+- Production URL: `http://127.0.0.1:5189/breakout--pi--gpt-6.1-sol.html`.
+- Dev URL: `http://127.0.0.1:5188/breakout--pi--gpt-6.1-sol.html`.
 - Local screenshots and JSON: ignored `breakout/artifacts/` (recreated by QA).
 
 Latest production browser run:

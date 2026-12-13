@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const URL = process.env.BASE_URL || 'http://127.0.0.1:5188/breakout.html';
+const URL = process.env.BASE_URL || 'http://127.0.0.1:5188/breakout--pi--gpt-6.1-sol.html';
 const out = fileURLToPath(new globalThis.URL('../artifacts/', import.meta.url));
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:process.platform==='darwin'?['--use-angle=metal']:[]});

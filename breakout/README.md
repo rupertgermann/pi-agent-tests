@@ -1,6 +1,6 @@
 # AFTERGLOW / 3D
 
-A Three.js upgrade of [`../breakout.html`](../breakout.html). All ten model
+A Three.js upgrade of [`../breakout--pi--gpt-6.1-sol.html`](../breakout--pi--gpt-6.1-sol.html). All ten model
 roots were authored locally with Blender 5.2.1, exported as a GLB library,
 and imported by `GLTFLoader`. No Three.js boxes stand in for the paddle,
 bricks, ball, pickups, or cabinet. The runtime uses small procedural meshes
@@ -14,7 +14,7 @@ Requires Node 20.19+ or 22.12+ and a WebGL2-capable browser.
 cd breakout
 npm ci
 npm run dev
-# http://127.0.0.1:5188/breakout.html
+# http://127.0.0.1:5188/breakout--pi--gpt-6.1-sol.html
 ```
 
 **Do not double-click the HTML.** Browser ES modules and model loading need
@@ -26,7 +26,7 @@ initial `npm ci`, not for playing the installed/built game.
 npm run build
 npm run preview
 # Deploy the contents of breakout/dist/ to any static HTTP host.
-# Entry point: breakout.html (not index.html).
+# Entry point: breakout--pi--gpt-6.1-sol.html (not index.html).
 ```
 
 Relative build URLs support deployment under a subdirectory.
@@ -121,7 +121,7 @@ npx playwright install chromium  # first browser-test setup
 npm run test:browser         # server must already be running
 # To verify the production preview on a separate port:
 npm run preview -- --port 5189
-BASE_URL=http://127.0.0.1:5189/breakout.html npm run test:browser
+BASE_URL=http://127.0.0.1:5189/breakout--pi--gpt-6.1-sol.html npm run test:browser
 ```
 
 Browser QA uses real mouse/touch/keyboard input and read-only diagnostics

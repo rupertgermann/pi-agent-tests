@@ -1,45 +1,59 @@
 # pi-agent-tests
 
-Playground for testing the coding agent [pi](https://pi.dev/)
-([coding-agent source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
-against **Qwen 3.8 27B** in two deployment modes:
+Browser demos made with the [Pi coding agent](https://pi.dev/)
+([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
+and [LM Studio](https://lmstudio.ai). Each HTML filename follows
+`demo--agent--model.html`. For a direct LM Studio run, the app takes the
+agent's place.
 
-- **local** — GGUF quants served by [LM Studio](https://lmstudio.ai) (one-shot
-  generation runs),
-- **cloud** — Hetzner Inference API, 262k context (iterative, test-driven
-  work; pi's configured default model).
+| Demo | Agent or app | Model | Provider | Session start (UTC) |
+| --- | --- | --- | --- | --- |
+| [Solar System · top-down](solar-system--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B Q4_K_M | `llama.cpp` | 2026-08-18 21:54 |
+| [Solar System 2 · orbit camera](solar-system2--lm-studio--qwen3.8-27b.html) | LM Studio | Qwen 3.8 27B Q4_K_M | Local | 2026-08-18 15:39 |
+| [City Explorer](city-explorer--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B | Hetzner | 2026-08-23 11:51 |
+| [AFTERGLOW · 3D Breakout](breakout--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-03 13:33 |
+| [Sakura Sanctuary](sakura-sanctuary--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-04 12:40 |
 
-Each top-level file/directory is an artifact or test case from a run. Most
-HTML demos open directly; the Blender/Three.js Breakout upgrade has its own
-local server and build instructions in [`breakout/README.md`](breakout/README.md).
-
-## Contents
-
-| File | What it is |
-| --- | --- |
-| [`solar-system.html`](solar-system.html) | Attempt 1 — top-down 2D sim with real J2000 ephemerides (~665 lines). |
-| [`solar-system2.html`](solar-system2.html) | Attempt 2 — orbit-camera perspective 3D sim with simplified orbits (~486 lines). |
-| [`city-explorer.html`](city-explorer.html) | Seeded procedural city explorer — pointer-lock flight over a zoned skyline, day/night, R to regenerate (tickets #1–#5). |
-| [`breakout.html`](breakout.html) / [`breakout/`](breakout/README.md) | AFTERGLOW — playable Three.js Breakout with original Blender-authored models, editable `.blend` source, five sectors, and four power-ups. |
-| [`sakura-sanctuary.html`](sakura-sanctuary.html) | Sakura Sanctuary — 40,003-block floating garden, five-tier pagoda, twin cascades, cherry blossoms, koi, lantern festival night mode, and cinematic camera tours; one offline HTML file. |
-| [`llama.cpp.md`](llama.cpp.md) | `llama serve` recipes for Qwen3.8-27B-GGUF (MTP draft decoding, hardware variants), the prompt used to generate the sims, and per-config throughput notes. |
+Open the solar demos and Sakura Sanctuary directly. City Explorer loads
+Three.js from a CDN. Breakout needs a [local server](breakout/README.md).
 
 ## How the artifacts were made
 
-| Artifact | Made with | Model | Process |
-| --- | --- | --- | --- |
-| `solar-system.html` | pi (two local sessions, 2026-08-18) | local Qwen 3.8 27B via LM Studio — `unsloth/Qwen3.8-27B-GGUF:IQ3_XXS` for the one-shot, `ggml-org/Qwen3.8-27B-GGUF:Q4_K_M` for the follow-up | one-shot from the prompt, then a fix pass ("moon is way too big compared to earth") plus an architecture-review skill session; later doc passes on the cloud model |
-| `solar-system2.html` | LM Studio directly — no pi session recorded | local Qwen 3.8 27B, `Q4_K_M` | one-shot from the same prompt |
-| `city-explorer.html` | pi (one session, 2026-08-23, ~200 model turns) | Qwen 3.8 27B via Hetzner Inference API (cloud) | prompt → `/to-tickets` → 5 GitHub issues; per ticket: TDD red→green at user-confirmed seams, tsc-strict typechecked cores, 500-seed fuzz, two-axis code review, commit, in-flight visual verification. Ends at 53 tests. |
+The filenames credit the runs that produced the current demos. To verify a
+Pi attribution, find the session by its UTC start time in
+`~/.pi/agent/sessions/` and check the provider and model on the turns that
+wrote the code. A session can start with a different model. LM Studio stores
+its own generation records in `~/.cache/lm-studio/conversations/`.
 
-The prompt for both solar-system attempts: *"write a solar system simulation
-that i can run in my browser. single html file. no dependencies."* — two
-independent answers to that prompt, useful as a side-by-side of what the model
-does run to run. Session-level model IDs come from the pi session logs in
-`~/.pi/agent/sessions/`; `llama.cpp.md` records the local-serving recipes and
-measured throughput from that phase.
+- **Solar System** — An earlier Pi run at 21:41 UTC used
+  `unsloth/Qwen3.8-27B-GGUF:IQ3_XXS`. The next run rewrote the file with
+  `ggml-org/Qwen3.8-27B-GGUF:Q4_K_M`, adjusted the Moon's size and separated
+  the orbital math from rendering. Its final write matches `4a0b67a`.
+  Pi logged the provider as `llama.cpp`. The log doesn't identify the app
+  serving the model.
+- **Solar System 2** — The HTML and simulation code in the saved LM Studio
+  conversation match `b280058`. The generation record identifies
+  `qwen/qwen3.8-27b`. The project owner's note in the City Explorer session
+  confirms the local Q4_K_M quantization.
+- **City Explorer** — Pi used Hetzner's `Qwen3.8-27B` across tickets #1–#5.
+  Replaying the successful edits after the first write reproduces `a8d4a05`.
+- **AFTERGLOW** — The October 3 session started with an existing 2D game
+  (`44e4462`). Pi wrote the current Three.js entry point, game modules and
+  Blender model generator in that session. The attribution covers the 3D
+  rewrite in `45f5968`. The original 2D author is unverified.
+- **Sakura Sanctuary** — Pi built the first garden (`ed3c3f4`) and added
+  waterfalls, lantern nights and camera tours (`003ae5b`) in the same run.
 
-| | `solar-system.html` | `solar-system2.html` |
+The [space-shooter test draft](space-shooter.test.mjs) matches a Pi write
+using Hetzner's `Qwen3.8-27B` on August 30, 2026. The game itself is absent.
+
+## Comparing the solar demos
+
+Both runs asked for a browser-based solar system simulation. The Pi prompt
+also specified one dependency-free HTML file. [The local serving notes](llama.cpp.md)
+record that prompt, llama.cpp configurations and throughput measurements.
+
+| | `solar-system--pi--qwen3.8-27b.html` | `solar-system2--lm-studio--qwen3.8-27b.html` |
 | --- | --- | --- |
 | View | fixed top-down, pseudo-3D | rotatable 3D (yaw/pitch, perspective projection) |
 | Orbits | Keplerian, eccentric, J2000 phases → real positions for today | circular, hardcoded phases, compressed radii |
@@ -50,7 +64,7 @@ measured throughput from that phase.
 
 ---
 
-## solar-system.html
+## Solar System · top-down
 
 A top-down, pseudo-3D Solar System in one HTML file — Canvas 2D, zero
 dependencies, ~665 lines.
@@ -58,11 +72,11 @@ dependencies, ~665 lines.
 ### Run it
 
 ```bash
-open solar-system.html
+open solar-system--pi--qwen3.8-27b.html
 # or just double-click it
 ```
 
-No build step, no server, works offline. Same for `solar-system2.html`.
+No build step, no server, works offline. Same for `solar-system2--lm-studio--qwen3.8-27b.html`.
 
 ### Features
 
@@ -109,7 +123,7 @@ The script is organized in three layers (see the header comments in the file):
 
 ---
 
-## solar-system2.html
+## Solar System 2 · orbit camera
 
 A rotatable 3D Solar System in one HTML file — Canvas 2D with a hand-rolled
 perspective projection, zero dependencies, ~486 lines.
@@ -147,7 +161,7 @@ lines, labels, and the asteroid belt.
 
 ---
 
-## city-explorer.html
+## City Explorer
 
 A seeded, procedurally generated city you can fly through — three.js r160
 via a CDN import map, in one HTML file (no build step; the only network
@@ -156,13 +170,13 @@ fetch is the three.js module).
 ### Run it
 
 ```bash
-open city-explorer.html
+open city-explorer--pi--qwen3.8-27b.html
 # or just double-click it — needs internet for the three.js CDN
 ```
 
-The URL hash pins the city: `city-explorer.html#s=12345` reproduces that
-exact city on any machine. Without a hash (or after `R`) a random seed is
-chosen and written to the hash, so a shared link is a shared city.
+Open [seed 12345](city-explorer--pi--qwen3.8-27b.html#s=12345) to reproduce
+the same city on any machine. Without a hash (or after `R`), the demo picks
+a random seed and writes it to the URL so you can share the city.
 
 ### Features
 
@@ -202,19 +216,19 @@ grid, the zoned building plan, seed-hash round-trips, flight physics and
 collision, plus a 500-seed planner fuzz run ad hoc during development.
 
 ```bash
-node --test
+node --test city.test.mjs city-explorer.test.mjs
 ```
 
 ---
 
-## sakura-sanctuary.html
+## Sakura Sanctuary
 
 An interactive voxel-art garden in one self-contained HTML file. Three.js
 r158 is embedded; no network connection, server, or build step is needed.
 A WebGL-capable browser is required.
 
 ```bash
-open -a "Google Chrome" sakura-sanctuary.html
+open -a "Google Chrome" sakura-sanctuary--pi--gpt-6.1-sol.html
 ```
 
 ### Features
@@ -282,7 +296,7 @@ draft speculative decoding (`--spec-default --spec-type draft-mtp`), including:
 - simple / advanced / 32 GB VRAM (RTX 5090) / DGX Spark / 16 GB laptop (RTX
   5080, ~60 t/s) command variants,
 - reasoning-budget flags (`--reasoning-budget`, `--reasoning-budget-message`),
-- the three `llama serve` configs used while generating the solar system sims,
+- three `llama serve` configurations tested locally,
   with measured throughput (11 → 16 → 13 tok/s) as knobs were tuned.
 
 Minimal reproduction:

@@ -1,4 +1,4 @@
-// Tests for the city generator embedded in city-explorer.html.
+// Tests for the city generator embedded in city-explorer--pi--qwen3.8-27b.html.
 //
 // The seam under test is CityCore.generateCity(seed) → layout — a pure
 // seed-to-plan function, no DOM, no three.js. This file extracts the
@@ -14,10 +14,10 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 // ---- extract the seam from the artifact ----
-const htmlPath = fileURLToPath(new URL('./city-explorer.html', import.meta.url));
+const htmlPath = fileURLToPath(new URL('./city-explorer--pi--qwen3.8-27b.html', import.meta.url));
 const html = readFileSync(htmlPath, 'utf8');
 const match = html.match(/<script id="city-core">([\s\S]*?)<\/script>/);
-assert.ok(match, 'city-explorer.html contains a <script id="city-core"> block');
+assert.ok(match, 'city-explorer--pi--qwen3.8-27b.html contains a <script id="city-core"> block');
 
 const sandbox = {};
 vm.createContext(sandbox);

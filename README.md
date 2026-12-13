@@ -50,7 +50,8 @@ following inputs without a manual gallery or workflow edit.
 - **Prompts** · Add a heading and a fenced `text` block in [PROMPTS.md](PROMPTS.md).
 
 Pull requests build and test the report without publishing. On `main`, a
-successful build publishes one self-contained page. Use **Download report**
+successful build publishes the self-contained report and its [social preview image](report/og.jpg).
+Use **Download report**
 in its footer for the latest offline copy. The checked-in [report.html](report.html)
 provides the layout, original snapshot, archived demos, libraries and reusable
 previews. The workflow never writes generated files back to the branch.
@@ -449,3 +450,7 @@ llama serve -hf ggml-org/Qwen3.8-27B-GGUF --spec-type draft-mtp
 
 Then point your client at the OpenAI-compatible endpoint and send the prompt
 recorded in the file.
+
+## Support
+
+Support this project on [Patreon](https://patreon.com/rupertgermann) or [Buy Me a Coffee](https://buymeacoffee.com/rupertgermann).

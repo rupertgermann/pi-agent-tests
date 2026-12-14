@@ -226,6 +226,18 @@ td small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 #metrics .new-series summary span{font-size:12px;color:var(--muted);font-weight:480}
 #metrics .new-series td:not(.value){text-align:left}
 #metrics #additional h2{margin-bottom:16px}
+#hetzner .graph h3{margin:0}
+#hetzner .legend{flex-wrap:wrap;gap:6px 20px}
+#hetzner .run{margin-top:16px;font-size:14px}
+#hetzner .run .flex{gap:6px 12px;flex-wrap:wrap}
+#hetzner .run .pill{margin-left:auto}
+#hetzner .track{display:flex;height:10px;border-radius:4px;overflow:hidden;background:var(--soft);margin-top:8px}
+#hetzner .track i{background:var(--blue2)}
+#hetzner .track i+i{background:var(--teal)}
+#hetzner .scroll th,#hetzner .scroll td{padding:10px 12px}
+#hetzner .scroll th:first-child{min-width:145px}
+#hetzner .scroll .bare{display:inline;text-align:left;white-space:normal;min-height:0;font:inherit}
+#hetzner .scroll small{display:block;color:var(--muted);font-size:12px}
 summary{font-size:14px;font-weight:580;color:var(--blue);padding-block:10px}
 details{margin-top:12px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 var(--mono);background:var(--bg);border:1px solid var(--line);padding:16px;border-radius:9px}
@@ -455,13 +467,14 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  </section>
  <section id="benchmarks" hidden>
   <div class="hero flex between">
-   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>llama.cpp</span></p></div>
+   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
    <button id="toggle-details" class="btn small" aria-controls="metrics" data-i="expand"><span>Expand all details</span></button>
   </div>
   <nav class="subnav" aria-label="Benchmark sections">
    <a href="#qwen4" data-i="bars">Qwen4</a>
    <a href="#audit" data-i="code">TypeScript audit</a>
    <a href="#garden-times" data-i="cube">Garden runs</a>
+   <a href="#hetzner" data-i="flower">Hetzner</a>
    <a href="#rendering" data-i="image">Rendering</a>
    <a href="#qwen38" data-i="layers">Qwen 3.8</a>
    <a href="#additional" data-i="grid">Additional tables</a>
@@ -1107,6 +1120,16 @@ const cards={
  shooter:['Octopus Invaders','The August sessions produced a draft with four configuration tests.',[['Model','Qwen 3.8 27B'],['Provider','Hetzner']]]
 };
 const tag={off:'Same prompt',high:'Same prompt',ultra:'High · Follow-up',sakura1:'Archive',sakura:'Expanded',arcade:'Archive',blender:'Follow-up',shooter:'Test draft'};
+const gardenRuns=(data.hetzner?.rows??[]).map((row,i)=>{
+ const [name,limit,result,elapsed,output,reasoning]=row;
+ const file=data.hetzner.demos[i];
+ const id=data.demos.find(d=>d.file===file)?.id??Object.keys(data.entries).find(key=>data.entries[key]===file);
+ return {row,name,limit,result,elapsed,output,reasoning,id,repaired:file?.endsWith('-repaired.html')};
+});
+if(!gardenRuns.length){
+ $('.subnav a[href="#hetzner"]').remove();
+ $('#hosted-label').remove();
+}
 
 // Named projects retain their original ordering. Unfamiliar results are still selectable in both panes.
  const more=[];
@@ -1120,10 +1143,17 @@ const tag={off:'Same prompt',high:'Same prompt',ultra:'High · Follow-up',sakura
    cards[id]=[esc(title),esc(file),[['Agent',esc(agent||'–')],['Model',esc(model||'–')]],mate,
      esc(label),esc(details||title),esc(file)];
    if(variant)tag[id]=esc(variant);
+   const run=gardenRuns.find(r=>r.id===id);
+   if(run){
+     const note=run.repaired?'The original failed in Chrome. This preview shows the corrected file.':'Chrome rendered the original HTML without edits.';
+     tag[id]=run.repaired?'Hetzner · Repaired':'Hetzner';
+     cards[id]=[esc(title),note,[['Elapsed',esc(run.elapsed)],['Output tokens',esc(run.output)],['Limit',esc(run.limit)]],
+       'high',esc(title+' · '+tag[id]),esc(details),note];
+   }
    if(group)group[3]='Multiple runs';
    siblings.push(id);
  }
- if(more.length)groups.unshift(['more','More results','layers','',more,null]);
+ if(more.length)groups.push(['more','More results','layers','',more,null]);
 function openLink(id){
   return `<a class="btn small" data-open="${id}" target="_blank" rel="noopener" aria-label="Open ${cards[id][4]} in a new tab"><span>Open</span>${icon('open')}</a>`;
 }
@@ -1141,7 +1171,7 @@ function card(id){
    </div></article>`;
 }
 const links={
- gardens:'<a class="bare blue" href="#garden-times">See run times and token usage →</a>',
+ gardens:'<a class="bare blue" href="#garden-times">See local run times and token usage →</a>',
  sanctuary:'<button class="bare blue" data-compare="sakura1,high">Compare GPT and Qwen4 on the same prompt →</button>',
  breakout:'<a class="bare blue" href="#rendering">See rendering metrics and model details →</a>'
 };
@@ -1149,6 +1179,7 @@ for(const [id,title,symbol,by,items,prompt] of groups){
   $('#filter').add(new Option(title,id));
   $('#gallery').insertAdjacentHTML('beforeend',`<section class="group" data-group="${id}">
    <div class="group-head flex">${icon(symbol)}<h2>${title}</h2>${by?`<span class="by">${by}</span>`:""}
+   ${id==='gardens'&&gardenRuns.length?'<a class="bare blue" href="#hetzner">Hetzner results →</a>':''}
    ${prompt?`<button class="bare" data-text="${prompt}">${icon('terminal')}Prompts</button>`:""}</div>
    <div class="grid" style="--columns:${Math.min(3,Math.max(2,items.length))}">${items.map(card).join('')}</div>
    ${links[id]?`<p class="footnote">${links[id]}</p>`:''}
@@ -1222,6 +1253,47 @@ const completedHigh=higher.filter(row=>row[4]==='Complete').length;
 const followUp=data.auditFollowUp;
 const summary=(label,value,description,tone='')=>`<div class="${tone}">${label}<b>${value}</b><span>${description}</span></div>`;
 
+function hetznerPanel(){
+ if(!gardenRuns.length)return '';
+ const number=text=>Number(text.replaceAll(',',''));
+ const maxRuns=gardenRuns.filter(r=>r.name.startsWith('GLM')&&r.name.endsWith(' Max'));
+ const scale=Math.max(...maxRuns.map(r=>number(r.output)));
+ const outcome=run=>status(esc(run.result),!run.id||run.repaired);
+ const charts=[...new Set(maxRuns.map(r=>r.name))].map(name=>{
+   const runs=maxRuns.filter(r=>r.name===name);
+   return `<div class="graph"><h3>${esc(name)}</h3>${runs.map(run=>{
+     const reasoning=number(run.reasoning);
+     const other=number(run.output)-reasoning;
+     return `<div class="run">
+      <div class="flex"><strong>${esc(run.limit)} limit</strong><span>${esc(run.elapsed)}</span>${outcome(run)}</div>
+      <div class="track" aria-hidden="true"><i style="width:${100*reasoning/scale}%"></i><i style="width:${100*other/scale}%"></i></div>
+      <p>${fmt(reasoning)} reasoning · ${fmt(other)} other output tokens</p>
+     </div>`;
+   }).join('')}</div>`;
+ }).join('');
+ const rows=gardenRuns.map(run=>{
+   const label=run.id?`<button class="bare blue" data-still="${run.id}">${esc(run.name)}${run.repaired?'<small>Repaired preview</small>':''}</button>`:esc(run.name);
+   return [label,esc(run.limit),outcome(run),...run.row.slice(3).map(esc)];
+ });
+ return `<section class="panel" id="hetzner">
+  <div class="panel-head"><div><h2>Hetzner and local Qwen4</h2><p>Voxel Pagoda Garden · Pi · December 13–14, 2026</p></div>
+    <a class="btn small" href="#prompt-garden">${icon('terminal')}View shared prompt</a></div>
+  <p class="explain"><strong>Flash produced the only working GLM garden.</strong> At Max, both models spent over 99% of their first 32,768 tokens on reasoning and wrote no file. Both Low retries needed repairs. At 65,536 tokens, Flash delivered a rotating island with falling petals. GLM 5.3 left an incomplete file with a syntax error.</p>
+  <div class="legend"><span class="key">Reasoning</span><span class="key alt">Other output including tool calls</span></div>
+  <div class="split charts">${charts}</div>
+  <p class="notes">Flash took 13 min 7 s to finish editing. Local Qwen4 High took 4 min 18 s and Hetzner Qwen4 High took 1 min 12 s. Both Qwen4 gardens make the roofs and paths easier to distinguish than the mottled blue and green voxels in Flash. Kolibri finished first but produced a static scene.</p>
+  <h3>All runs with the same prompt</h3>
+  <p class="metric-info">Select a model name to preview the scene. Chrome results describe the original HTML. Repaired previews are marked separately.</p>
+  ${table(data.hetzner.headers.map(esc),rows,'Hetzner and local garden runs')}
+  <details><summary>Test conditions and repairs</summary>
+   <p class="notes">Each Hetzner run used Pi 1.10.0 in a fresh directory with HTML read, write and edit tools. The two 65,536-token runs ran concurrently. Each row represents one run. The two local Qwen4 Q4_K_M sessions used different tools and a smaller context. Hetzner served Qwen4 in FP8. Ultra used a follow-up prompt.</p>
+   <p class="notes">The new Max runs doubled the response limit and reduced context from 1,048,576 to 262,144 tokens. These samples cannot isolate the effect of the higher limit. Time runs to the last successful file change, or to the end of a run with no file. Counts cover every response up to that point. Reasoning counts toward output. The local logs do not report it separately. Chrome ran separately at 1280 × 840.</p>
+   <p class="notes">At 65,536 tokens, Flash wrote the file in one response and revised it twice. The rotation and petal controls worked in Chrome. GLM 5.3 hit the limit during its first write and continued over several responses. Its <a class="source" href="https://github.com/rupertgermann/pi-agent-tests/blob/main/hetzner/originals/glm-5.3-max-65k.html.txt">partial HTML</a> contains an invalid <code>[-1:1]</code> expression and lacks the scene layout and renderer. Pi reached the harness limit of 16 responses at 805.184 s, after the last edit at 802.192 s.</p>
+   <p class="notes">At Low, GLM 5.3 hit the limit, then wrote the file in five pieces. Pi was stopped after eleven responses while reading it back. A Unicode minus kept the scene on the loading screen. Flash referenced two undefined variables. Codex corrected those errors in separate copies.</p>
+  </details>
+ </section>`;
+}
+
 $('#metrics').innerHTML=`
 <section class="panel" id="qwen4">
  <div class="panel-head"><div><h2>Qwen4 performance</h2><p>35B-A3B Q4_K_M · llama.cpp b13171 · 48 runs</p></div>
@@ -1286,6 +1358,7 @@ $('#metrics').innerHTML=`
  <p class="notes">Ultra drew <strong>${fmt(voxels[1]/voxels[0],1)} times as many static voxels</strong> as High by median count across five Chrome loads per version. Counts include the main voxel mesh and exclude water, koi, petals and clouds. Random vegetation changes the count on each load.</p>
  </details>
 </section>
+${hetznerPanel()}
 <section class="panel" id="rendering">
  <div class="panel-head"><div><h2>Rendering cost</h2><p>Three.js · Chromium with Metal</p></div>
  <button class="btn small" data-compare="arcade,blender">${icon('split')}Compare 2D and 3D</button></div>
@@ -1329,8 +1402,9 @@ const cityAttempts=[
 const shooterDemo=data.demos.find(d=>d.file==='space-shooter/index.html');
 const projects=[
  {id:'prompt-garden',name:'Voxel gardens',icon:'flower',pair:'off,high',compare:'Compare Off and High',entries:[
-  {title:'Shared starting prompt',body:prompts.garden,items:['sakura1','sakura','off','high'],
-   meta:'Sakura Sanctuary · GPT-6.1-sol · Oct 4, 12:40<br>Voxel Pagoda Garden · Qwen4 35B-A3B · Dec 13, 16:58 (Off) and 17:43 (High)',
+  {title:'Shared starting prompt',body:prompts.garden,items:['sakura1','sakura','off','high',...gardenRuns.map(r=>r.id).filter(id=>id&&id!=='off'&&id!=='high')],
+   meta:'Sakura Sanctuary · GPT-6.1-sol · Oct 4, 12:40<br>Voxel Pagoda Garden · Qwen4 35B-A3B · Dec 13, 16:58 (Off) and 17:43 (High)'+
+    (gardenRuns.length?'<br>Dec 14 · <a class="source" href="#hetzner">Hetzner runs with GLM 5.3, GLM 5.3 Flash, Qwen4 and Kolibri 1</a>':''),
    source:'<a class="source" href="https://x.com/GoogleAI/status/1951284436739260452" target="_blank" rel="noopener">Adapted from Google AI</a>'},
   {title:'Voxel Pagoda Garden Ultra',body:prompts.ultra,items:['ultra'],
    meta:'Qwen4 35B-A3B · Thinking High · Follow-up on Dec 13, 18:34'}

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sakura Pagoda — Voxel Garden</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#0b1526;font-family:Georgia,'Times New Roman',serif;}
+  #ui{position:fixed;top:18px;left:20px;z-index:10;color:#fff;pointer-events:none;
+      text-shadow:0 2px 12px rgba(0,0,0,.55);}
+  #ui h1{margin:0;font-size:26px;letter-spacing:2px;font-weight:600;}
+  #ui h1 span{font-size:30px;}
+  #ui .sub{margin-top:6px;font-size:13px;opacity:.85;font-style:italic;letter-spacing:1px;}
+  #panel{position:fixed;left:20px;bottom:20px;z-index:10;display:flex;gap:8px;}
+  #panel button{font-family:inherit;font-size:13px;letter-spacing:1px;padding:8px 14px;border-radius:12px;
+      border:1px solid rgba(255,255,255,.25);cursor:pointer;color:#fff;
+      background:rgba(15,23,42,.55);backdrop-filter:blur(8px);transition:all .2s;}
+  #panel button:hover{background:rgba(239,79,95,.55);border-color:rgba(255,255,255,.5);transform:translateY(-1px);}
+  #hint{position:fixed;right:20px;bottom:20px;z-index:10;color:rgba(255,255,255,.75);
+      font-size:12px;font-style:italic;text-shadow:0 1px 6px rgba(0,0,0,.6);pointer-events:none;}
+  #vignette{position:fixed;inset:0;z-index:5;pointer-events:none;
+      background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(8,10,26,.38) 100%);}
+  #err{position:fixed;inset:0;display:none;place-items:center;color:#fff;font-size:15px;z-index:99;
+      background:rgba(10,15,30,.9);text-align:center;padding:40px;}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1><span>&#127800;</span> SAKURA PAGODA <span>&#127800;</span></h1>
+  <div class="sub">a voxel garden in bloom &mdash; drag to orbit &middot; scroll to zoom</div>
+</div>
+<div id="panel">
+  <button id="btnNight">&#127769; Lantern-lit dusk</button>
+  <button id="btnRot">&#10227; Auto-rotate: on</button>
+  <button id="btnReset">&#8962; Reset view</button>
+</div>
+<div id="hint">left-drag orbit &middot; wheel zoom &middot; right-drag pan</div>
+<div id="vignette"></div>
+<div id="err"></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+try {
+
+/* ============================================================
+   PALETTE / RNG / MATH HELPERS
+============================================================ */
+const P = {
+  grass:[0x67ae3a,0x74bd45,0x5a9c33,0x7cc44f], meadow:[0xfff2b8,0xffd6e4,0xfdfbe8],
+  sand:0xd9cb9f, pebble:0xb6b1a5, gravel1:0xd8c8a4, gravel2:0xcbb995, step1:0xb5ada0, step2:0x9c9488,
+  soil:0x6e4a2e, dirt:0x7c5a37, dirt2:0x6b4b2b, stone:0x76767f, stoneL:0x96969e, stoneD:0x5d5d66, stoneDD:0x47474f,
+  waterT:0x74c4e8, waterT2:0x62b7e6, waterD:0x2a6f9f, foam:0xbfe6f6,
+  verm:0xc03a2a, verm2:0xa92e1f, cream:0xf2e6cf, cream2:0xe9dcc3, woodD:0x54371c, woodL:0x8a5a2c, lattice:0x6b42222, paper:0xf7e8c2,
+  teal:0x2f6e73, tealL:0x3b7d81, tealD:0x245860, gold:0xe9b53c, gold2:0xf7cf5a,
+  brDeck1:0xb5432c, brDeck2:0x9c371f, fence:0x8a6a3d, fenceD:0x6b4f2c,
+  cherryTrunk:0x6e4a30, blossom:[0xffb3c8,0xffc9da,0xff9fbe,0xffe1ea,0xf48fb1],
+  greenTrunk:0x6b4a2f, leaf:[0x4f9d3f,0x62b04e,0x3f8a35,0x7ec95e],
+  pine:[0x2f6b3c,0x245c31,0x3c7a47], pineTrunk:0x5d4024,
+  maple:[0xe8752a,0xf2994a,0xd4552a,0xf7b34a], golden:[0xf6c244,0xffd95e,0xe8a83a],
+  willowLeaf:0x9bd058, willowLeaf2:0x86c14a, willowTrunk:0x7a5a3a,
+  bamboo:0xa9b845, bambooSeg:0x7d8f2e, bambooLeaf:0xc5d95e,
+  flower:[0xe8493a,0xf6c945,0xfdfaf0,0xf27ea9,0x9d6bd8], bushLeaf:0x3e8a3c, bush:0x4f9d3f,
+  moss:0x5c9e46, capRed:0xd8452f, stemWhite:0xf2e6d0,
+  koiO:0xf06a1e, koiW:0xfdf6ec, koiK:0x39251c, koiG:0xf5942e,
+};
+let _seed = 1337;
+function rand(){ _seed|=0; _seed=(_seed+0x6D2B79F5)|0; let t=Math.imul(_seed^(_seed>>>15),1|_seed);
+  t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }
+function hash2(x,z){ const s=Math.sin(x*127.1+z*311.7)*43758.5453; return s-Math.floor(s); }
+function vnoise(x,z){ const xi=Math.floor(x), zi=Math.floor(z), xf=x-xi, zf=z-zi;
+  const u=xf*xf*(3-2*xf), v=zf*zf*(3-2*zf);
+  const a=hash2(xi,zi), b=hash2(xi+1,zi), c=hash2(xi,zi+1), d=hash2(xi+1,zi+1);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; }
+const lerp=(a,b,t)=>a+(b-a)*t;
+const pick=(arr)=>arr[Math.floor(rand()*arr.length)];
+
+/* ============================================================
+   ISLAND / WATER SHAPE  / GRID MASKS
+============================================================ */
+function islandR(a){ return 60 + 5*Math.sin(a*4+1.3) + 3*Math.sin(a*7+4) + 2.5*Math.sin(a*11+2.2); }
+function landAt(x,z){ return Math.hypot(x,z) < islandR(Math.atan2(z,x)); }
+function pondAt(x,z){ // 0 = land, 2 = pond-ish, 1 = stream
+  const e1=((x-22)/16)**2 + ((z-8)/12)**2, c1=((x-12)**2+(z-32)**2) > 49 ? 0 : 1;
+  const neck=(x>=8&&x<=17&&z>=13&&z<=26)?1:0;
+  if(e1<1||c1||neck) return 2;
+  // stream: from (≈37,-38) meandering to pond north edge
+  if(z>-39&&z<5){ const t=z+38, sx=37-0.12*t+1.8*Math.sin(t*0.23+1);
+    if(Math.abs(x-sx)<1.6) return 1; }
+  return 0;
+}
+const isWater=(x,z)=>pondAt(x,z)>0;
+
+// path polylines
+const pathSegs=[
+  {pts:[[-6,58],[-6,30],[-7,12]],w:2.6},
+  {pts:[[-4,34],[-29,32]],w:2.3},
+  {pts:[[-4,24],[4,24]],w:2.3},
+  {pts:[[20,24],[32,22],[41,15]],w:2.3},
+  {pts:[[44,9],[44,-16],[30,-19]],w:2.0},
+];
+function pathDist(x,z){
+  let best=99;
+  for(const s of pathSegs){ const p=s.pts;
+    for(let i=0;i<p.length-1;i++){
+      const x0=p[i][0],z0=p[i][1],x1=p[i+1][0],z1=p[i+1][1];
+      const dx=x1-x0,dz=z1-z0,L=dx*dx+dz*dz;
+      let t=L?((x-x0)*dx+(z-z0)*dz)/L:0; t=Math.max(0,Math.min(1,t));
+      const d=Math.hypot(x-(x0+dx*t), z-(z0+dz*t)) - s.w;
+      if(d<best)best=d;
+    }}
+  return best;
+}
+// no-bump reservation rectangles: [x0,z0,x1,z1]
+const nobumpRects=[
+  [-23,-23,11,13],            // pagoda platform + forecourt
+  [-43,24,-27,40],            // teahouse
+  [40,10,47,17],              // deck
+  [-13,44,1,58],              // torii + gate plaza
+  [2,20,22,28],               // bridge zone
+  [27,-21,41,-18],            // stream planks
+];
+const nobumpSpots=[];
+function reserveNoBump(x,z,r){ nobumpSpots.push([x,z,r]); }
+function noBump(x,z){
+  for(const r of nobumpRects){ if(x>=r[0]-2&&x<=r[2]+2&&z>=r[1]-2&&z<=r[3]+2) return true; }
+  for(const s of nobumpSpots){ if(Math.hypot(x-s[0],z-s[1])<s[2]+3) return true; }
+  return pathDist(x,z)<3.5;
+}
+
+/* ============================================================
+   VOXEL COLLECTIONS + PLACE HELPERS
+============================================================ */
+const mainMap=new Map();
+const glowL=[], miniL=[], padL=[], waterTL=[], waterDL=[], sparkL=[];
+const key=(x,y,z)=>((x+128)<<16)|((y+64)<<8)|(z+128);
+function S(x,y,z,c){ mainMap.set(key(x,y,z),c); }
+function G(x,y,z,c){ glowL.push({x,y,z,c}); }
+function M(x,y,z,sx,sy,sz,c){ miniL.push({x,y,z,sx,sy,sz,c}); }
+function PAD(x,z,c){ padL.push({x,y:0,z,c}); }
+function W(x,z,foam){ waterTL.push({x,y:0,z,c:foam?P.foam:(hash2(x,z)<0.35?P.waterT2:P.waterT)}); }
+function WD(x,z){ waterDL.push({x,y:-1,z,c:hash2(x,z)<0.3?0x2a7fae:P.waterD}); }
+function SPARK(x,z){ sparkL.push({x,y:0.4,z}); }
+// height grid for petals & placement
+const HG=new Uint8Array(129*129);
+const hAt=(x,z)=>HG[(x+64)*129+(z+64)];
+function setH(x,z,h){ HG[(x+64)*129+(z+64)]=h; }
+const heightGrid={ at:(x,z)=>{ if(x<-64||x>64||z<-64||z>64) return 0; return HG[(x+64)*129+(z+64)]; } };
+
+/* ============================================================
+   GROUND / ISLAND
+============================================================ */
+// --- (structures will be placed after; reserve their spots first) ---
+
+function buildGround(){
+  // floating-island underside shells
+  const shells=[[1,0.988,P.dirt],[0.988,0.88,P.dirt2],[0.88,0.74,P.stone],[0.74,0.58,P.stoneD],
+               [0.58,0.44,P.stoneD],[0.44,0.32,P.stoneDD],[0.32,0.22,P.stoneDD],[0.22,0.145,P.stoneDD],[0.145,0.085,P.stoneDD]];
+  for(let x=-64;x<=64;x++)for(let z=-64;z<=64;z++){
+    const a=Math.atan2(z,x), r=islandR(a), d=Math.hypot(x,z);
+    for(let y=0;y<shells.length;y++){
+      const sh=shells[y];
+      if(d<r*sh[0] && d>=r*sh[1]) S(x,-1-y,z,(hash2(x*3+z,z*3-y)<.5?sh[2]:(y<2?P.dirt:sh[2])));
+      if(d<r*sh[1]) break;
+    }
+  }
+  // grass / water surface
+  for(let x=-64;x<=64;x++)for(let z=-64;z<=64;z++){
+    if(!landAt(x,z)) continue;
+    const w=pondAt(x,z);
+    if(w){ // water cell
+      if(w===2) WD(x,z);
+      // foam near land
+      let foam=false;
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) if(landAt(x+dx,z+dz)&&!pondAt(x+dx,z+dz)) foam=true;
+      W(x,z,foam);
+      continue;
+    }
+    // land: gentle bump?
+    let h=0;
+    const n=vnoise(x*0.12,z*0.1)+vnoise(x*0.31+5.2,z*0.27+1.3)*0.55;
+    if(n>0.95 && !noBump(x,z)) h=1;
+    setH(x,z,h);
+    // base color
+    let c=null;
+    const pd=pathDist(x,z);
+    if(pd<0){ // on path: gravel with stepping stones
+      c=((Math.abs(Math.round((x*3.7+z*5.3)))%9)<3)?P.step1:(hash2(x,z)<.5?P.gravel1:P.gravel2);
+      if(pd<-1.8) c=hash2(x+9,z)<.5?P.step2:c;
+    } else if(pd<1.1){ c=hash2(x*2,z)<.6?P.gravel2:P.gravel1; }
+    else {
+      // sand near shore
+      let shore=false;
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])
+        if(isWater(x+dx,z+dz)){shore=true;break;}
+      if(shore) c=hash2(x,z)<.6?P.sand:P.pebble;
+      else {
+        c=pick(P.grass);
+        const me=hash2(x*7.13,z*3.71);
+        if(me>0.965) c=pick(P.meadow);
+        // darker at island edge
+        const a=Math.atan2(z,x);
+        if(Math.hypot(x,z)>islandR(a)-2.2&&me<0.5) c=0x55a030;
+      }
+    }
+    S(x,0,z,c);
+    if(h) S(x,1,z,c);
+  }
+}
+
+/* ============================================================
+   THE PAGODA
+============================================================ */
+const PC={x:-6,z:-6}; // pagoda center
+function fillRect(x0,x1,z0,z1,y,cf){
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++) S(x,y,z,cf(x,z));
+}
+function ringAt(cx,cz,hw,y,cf,step){ // perimeter of square
+  for(let x=-hw;x<=hw;x+=step){
+    S(cx+x,y,cz-hw,cf(x,-hw)); S(cx+x,y,cz+hw,cf(x,hw));
+  }
+  for(let z=-hw+step;z<hw;z+=step){
+    S(cx-hw,y,cz+z,cf(-hw,z)); S(cx+hw,y,cz+z,cf(hw,z));
+  }
+}
+function buildPagoda(){
+  const cx=PC.x, cz=PC.z;
+  // --- stone platform (3 terraced layers) ---
+  for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){
+    const mx=Math.max(Math.abs(x),Math.abs(z));
+    if(mx<=15) S(cx+x,1,cz+z,(x+z)%2?P.stone:P.stoneL);
+    if(mx<=13) S(cx+x,2,cz+z,(x+z)%2?P.stone:P.stoneL);
+    if(mx<=11) S(cx+x,3,cz+z,mx===11?0x9aa0a5:P.stone);
+  }
+  // corner gold finials on platform + forecourt lanterns handled elsewhere
+  // --- tiers ---
+  const bB=[9,8,7,6,5], HT=[8,7,6,6,5], yBase=[4,14,23,31,39];
+  for(let i=0;i<5;i++){
+    const b=bB[i], e=b+4, yb=yBase[i], ht=HT[i], yt=yb+ht-1;
+    // body walls
+    for(let y=yb;y<=yt;y++){
+      for(let t=-b;t<=b;t++){
+        const faces=[[cx+t,y,cz-b],[cx+t,y,cz+b],[cx-b,y,cz+t],[cx+b,y,cz+t]];
+        for(const [x,yy,z] of faces){
+          const mx=Math.max(Math.abs(x-cx),Math.abs(z-cz));
+          if(mx!==b) continue;
+          let c=P.cream;
+          if(Math.abs(x-cx)===b&&Math.abs(z-cz)===b) c=P.verm;            // corner pillars
+          else if(y===yt) c=P.verm;                                        // top band
+          else if(y===yb) c=(i===0)?P.woodL:P.verm;                        // bottom sill
+          else if(i>0&&(x-cx)%4===0&&(z-cz===b||z-cz===-b)) c=P.cream2;    // subtle pilasters
+          S(x,yy,z,c);
+        }
+      }
+    }
+    // door (tier 0, south face) + plaque
+    if(i===0){
+      for(let y=4;y<=7;y++)for(let x=-8;x<=-4;x++) S(cx+x,y,cz+b,P.woodD);
+      for(let y=5;y<=6;y++)for(let x=-8;x<=-4;x++) if(x>=-7&&x<=-5) S(cx+x,y,cz+b,P.paper);
+      for(let x=-7;x<=-5;x++){ S(cx+x,9,cz+b,P.cream2); S(cx+(x-1>0?0:0),9,cz+b,P.cream2); }
+      S(cx+(-7),8,cz+b,P.gold); S(cx+(-4),8,cz+b,P.gold);
+    }
+    // windows  (front=+z back=-z left=-x right=+x)
+    const wr={0:[6,8],1:[16,18],2:[25,26],3:[33,34],4:[41,41]}[i];
+    const wf=Math.abs(wr[0]-wr[1])>=2?2:1;
+    for(let d=-wf;d<=wf;d++) for(let y=wr[0];y<=wr[1];y++){
+      let put=false;
+      if(!(i===0&&d===0&&y>=4&&y<=7)){ // don't carve through door
+        if(i!==0||true){
+          if(!(i===0)){}
+        }
+        const faces=[[cx+d,cz+b],[cx+d,cz-b],[cx-b,cz+d],[cx+b,cz+d]];
+        for(const [x,z] of faces){
+          if(i===0&&z===cz+b) continue; // door wall
+          G(x,y,z,P.paper);
+          if(y===wr[0]) S(x,y,z,P.lattice); else S(x,y,z,P.cream2);
+        }
+      }
+    }
+    // brackets (kumimono) under the eaves
+    ringAt(cx,cz,e,yt,()=>P.woodL,2);
+    // roof: eave band (3 wide) then cap fill, gold rim, corner flares + bells
+    let flip=(x+z)%2;
+    for(let zz=-e;zz<=e;zz++)for(let xx=-e;xx<=e;xx++){
+      const mx=Math.max(Math.abs(xx),Math.abs(zz));
+      if(mx>=b+1&&mx<=e) S(cx+xx,yt+1,cz+zz,((xx+zz)%2)?P.teal:P.tealL); // outer band
+      if(mx<=e-3){
+        let c=((xx+zz)%2)?P.teal:P.tealD;
+        if(mx===e-3) c=((xx+zz)%2)?P.gold:P.gold2; // gold rim around cap
+        S(cx+xx,yt+2,cz+zz,c); // cap/pad
+      }
+    }
+    // upturned corner tips + hanging bells
+    for(const sx of [-1,1]) for(const sz of [-1,1]){
+      S(cx+sx*e,yt+2,cz+sz*e,0xd9a521);           // raised gold tip
+      S(cx+sx*e,yt+1,cz+sz*e,(sx*sz>0)?P.teal:P.tealL);
+      S(cx+sx*e,yt-1,cz+sz*e,P.gold2);             // bell
+      S(cx+sx*e,yt-2,cz+sz*e,P.woodD);             // clapper
+    }
+    // veranda railing posts on next tier pad rim
+    if(i<4){
+      const rim=e-3, postY=yBase[i+1];
+      ringAt(cx,cz,rim,postY,  ()=>P.verm, 1);
+      ringAt(cx,cz,rim,postY+1,()=>P.verm2,1);
+      ringAt(cx,cz,rim,postY+2,()=>P.gold, 2);
+    }
+  }
+  // platform balustrade on y1 tier edge (skip south entrance gap)
+  for(let t=-15;t<=15;t+=3){
+    for(const [x,z] of [[cx+t,cz-15],[cx-15,cz+t],[cx+15,cz+t],[cx+t,cz+15]]){
+      if(z===cz+15&&x>cx+12-6&&x<cx+15-15) {}
+      if(z===cz+15&&(x-cx)>-13&&(x-cx)<7) continue; // entrance gap south
+      S(x,2,z,P.verm); S(x,3,z,P.verm2); if((x+z)%2===0) S(x,4,z,P.gold);
+    }
+  }
+  // --- golden finial (sorin) ---
+  fillRect(cx-2,cx+2,cz-2,cz+2,56,()=>P.gold);
+  for(let y=57;y<=60;y++) S(cx,y,cz,P.gold2);
+  for(const [dx,dz] of [[-2,-2],[2,-2],[-2,2],[2,2],[0,-2],[0,2],[-2,0],[2,0]]){
+    S(cx+dx,61,cz+dz,P.gold); S(cx+dx,62,cz+dz,P.gold2);
+  }
+  fillRect(cx-1,cx+1,cz-1,cz+1,63,()=>P.gold);
+  S(cx,64,cz,P.gold2);
+  G(cx,65,cz,0xfff2b8); // lit tip
+}
+
+/* ============================================================
+   TREES & PLANTS
+============================================================ */
+const petalSpots=[]; // for falling-petal emitters
+function blob(cx,cy,cz,rx,ry,rz,pal,thr){
+  for(let x=-Math.ceil(rx);x<=Math.ceil(rx);x++)
+  for(let y=-Math.ceil(ry);y<=Math.ceil(ry);y++)
+  for(let z=-Math.ceil(rz);z<=Math.ceil(rz);z++){
+    const v=(x*x)/(rx*rx)+(y*y)/(ry*ry)+(z*z)/(rz*rz);
+    if(v+hash2(cx+x+y*7,cz+z)*0.28<thr) S(cx+x,cy+y,cz+z,pick(pal));
+  }
+}
+function fallen(cx,cz,r,col){ // tiny fallen petals/blossom speckles under tree
+  for(let x=-r;x<=r;x++)for(let z=-r;z<=r;z++)
+    if(x*x+z*z<r*r&&hash2(x*11+cx,z*7+cz)<0.16)
+      M(cx+x+(hash2(x,z)-0.5),heightGrid.at(cx+x,cz+z)+0.55,cz+(z+(hash2(z,x)-0.5)),0.4,0.24,0.4,col);
+}
+function tree(x,z){ return {x,z,h:heightGrid.at(x,z)}; }
+
+function cherry(x,z,s){
+  reserveNoBump(x,z,4); const T=tree(x,z), th=Math.round((5.5+2.6*s)*(0.9+rand()*0.25));
+  const cy=T.h+th-1, R=3.2+1.4*s;
+  // canopy clusters
+  const n=2+Math.round(s*2);
+  for(let k=0;k<n;k++){
+    const dx=(k===0)?0:(rand()-0.5)*R*1.4, dz=(k===0)?0:(rand()-0.5)*R*1.4;
+    blob(x+dx,cy+(k===0?1.5:rand()*2-0.2),z+dz,R*(0.75+rand()*0.35),1.6+rand()*0.8,R*(0.75+rand()*0.35),P.blossom,1.12);
+  }
+  // trunk + a few branch stubs
+  for(let y=1;y<=th;y++) S(x,T.h+y,z,P.cherryTrunk);
+  S(x+1,cy,z,P.cherryTrunk); S(x,cy+1,z-1,P.cherryTrunk); S(x-1,T.h+Math.max(2,th-3),z+1,P.cherryTrunk);
+  petalSpots.push({x,z,y:cy+2.2,r:R*1.2});
+  fallen(x,z,Math.round(R*1.3),P.blossom[1]);
+}
+function greenTree(x,z,s){
+  reserveNoBump(x,z,4); const T=tree(x,z), th=Math.round((4.5+2.5*s)*(0.9+rand()*0.2));
+  const cy=T.h+th-1, R=2.8+1.6*s;
+  for(let k=0;k<2+Math.round(s*1.6);k++){
+    const m=(k===0)?0:rand();
+    const dx=(k===0)?0:Math.cos(m*6.28)*R*0.7, dz=(k===0)?0:Math.sin(m*6.28)*R*0.7;
+    blob(x+dx,cy+(k===0?1.5:rand()*1.6),z+dz,R*(0.8+rand()*0.3),1.7+rand(),R*(0.8+rand()*0.3),P.leaf,1.08);
+  }
+  for(let y=1;y<=th;y++) S(x,T.h+y,z,P.greenTrunk);
+  fallen(x,z,Math.round(R*1.1),P.leaf[0]);
+}
+function maple(x,z,s){
+  reserveNoBump(x,z,4); const T=tree(x,z), th=Math.round(5*(0.9+rand()*0.2));
+  const cy=T.h+th-1, R=3+1.5*s;
+  for(let k=0;k<3;k++){ const a=k*2.09+rand();
+    blob(x+Math.cos(a)*R*0.55,cy+(k===0?1.5:rand()*1.4),z+Math.sin(a)*R*0.55,R*0.8,1.7,R*0.8,s>0.7?P.maple:P.golden,1.1); }
+  for(let y=1;y<=th;y++) S(x,T.h+y,z,P.greenTrunk);
+  fallen(x,z,Math.round(R*1.2),s>0.7?0xf2994a:0xffd95e);
+}
+function pine(x,z,s){
+  reserveNoBump(x,z,4); const T=tree(x,z), th=Math.round((6+2*s)*(0.9+rand()*0.15));
+  for(let y=1;y<=th;y++) S(x,T.h+y,z,P.pineTrunk);
+  const tiers=[[3.4,2],[2.6,2],[1.8,2],[1.1,1]];
+  for(let k=0;k<tiers.length;k++){
+    const y=T.h+th-4+k*2.2, r=tiers[k][0]*(0.9+s*0.35);
+    blob(x,y-0.5,z,r+0.4,0.9,r+0.4,[P.pine[k%3],P.pine[(k+1)%3]],1.0);
+    blob(x,y+0.7,z,r*0.4,0.7,r*0.4,[P.pine[0]],1.0);
+  }
+  S(x,T.h+th+4,z,P.pine[1]);
+}
+function willow(x,z){
+  reserveNoBump(x,z,5); const T=tree(x,z), th=6;
+  for(let y=1;y<=th;y++) S(x,T.h+y,z,P.willowTrunk);
+  blob(x,T.h+th+1,z,4.6,1.2,4.6,[P.willowLeaf,P.willowLeaf2,P.leaf[1]],1.0);
+  for(let k=0;k<14;k++){ const a=k/14*6.283, dx=3.6+rand()*0.7, dz=3.6+rand()*0.7;
+    const len=3+Math.floor(rand()*3);
+    for(let s=0;s<len;s++) S(x+Math.cos(a)*dx,T.h+th+1-s,z+Math.sin(a)*dz,s%2?P.willowLeaf:P.willowLeaf2);
+  }
+}
+function bambooGrove(x,z){
+  reserveNoBump(x,z,4);
+  const n=6+Math.floor(rand()*5);
+  for(let k=0;k<n;k++){
+    const bx=x+(rand()-0.5)*6, bz=z+(rand()-0.5)*6, bh=7+Math.floor(rand()*4);
+    if(pondAt(Math.round(bx),Math.round(bz))) continue;
+    for(let y=1;y<=bh;y++) S(bx,heightGrid.at(Math.round(bx),Math.round(bz))+y,bz,(y%3===0)?P.bambooSeg:P.bamboo);
+    for(let l=0;l<3;l++) M(bx+(rand()-0.5)*2+1,heightGrid.at(x,z)+bh+0.7,bz+(rand()-0.5)*2+1,1.0,0.5,0.35,P.bambooLeaf);
+  }
+}
+function bush(x,z,fl){
+  reserveNoBump(x,z,2); const T=heightGrid.at(x,z);
+  blob(x,T+2,z,1.7,1.1,1.7,[P.bush,P.bushLeaf,P.leaf[1]],1.0);
+  if(fl){ for(let k=0;k<6;k++){
+    const dx=(rand()-0.5)*2.6, dz=(rand()-0.5)*2.6;
+    S(x+dx,T+3,z+dz,pick(P.flower));
+  }}
+}
+function flowerBed(x0,z0,x1,z1){ // rows of tulips in soil
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+    if(!landAt(x,z)||pondAt(x,z)) continue;
+    if(hash2(x*3,z*3)<0.25) S(x,0,z,P.soil);
+    if(((x+z)%2)===0&&hash2(x,z)<0.85){
+      S(x,1,z,P.bushLeaf);
+      S(x,2,z,(x+x0)%3===0?P.flower[0]:(z+z0)%3===0?P.flower[1]:pick(P.flower));
+    }
+  }
+}
+function mushrooms(){ for(let k=0;k<16;k++){
+  const x=Math.round((rand()*2-1)*52), z=Math.round((rand()*2-1)*52);
+  if(!landAt(x,z)||pondAt(x,z)||noBump(x,z)) continue;
+  M(x,heightGrid.at(x,z)+0.85,z,0.34,0.42,0.34,P.stemWhite);
+  M(x,heightGrid.at(x,z)+1.12,z,0.62,0.3,0.62,P.capRed);
+  M(x,heightGrid.at(x,z)+1.3,z,0.18,0.14,0.18,0xfdfaf0);
+}}
+
+/* ============================================================
+   GARDEN STRUCTURES
+============================================================ */
+function stoneLantern(x,z){
+  reserveNoBump(x,z,2); const T=heightGrid.at(x,z);
+  fillRect(x-1,x+1,z-1,z+1,T+1,()=>P.stoneD);
+  S(x,T+2,z,P.stone);
+  fillRect(x-1,x+1,z-1,z+1,T+3,()=>P.stoneD);
+  G(x,T+4,z,0xffdf9e);
+  fillRect(x-1,x+1,z-1,z+1,T+5,()=>P.stone);
+  S(x,T+6,z,P.gold2);
+  if(hash2(x,z)<0.4) M(x,T+5.6,z+0.9,0.5,0.2,0.5,P.moss);
+}
+function fence(x0,z0,x1,z1){
+  const dx=Math.sign(x1-x0), dz=Math.sign(z1-z0), L=Math.max(Math.abs(x1-x0),Math.abs(z1-z0));
+  for(let k=0;k<=L;k++){
+    const x=x0+dx*k, z=z0+dz*k, T=heightGrid.at(x,z);
+    for(const ddx of (dz===0?[-1:1]:[0])) for(const ddz of (dx===0?[-1:1]:[0])){}
+    S(x,T+2,z,P.fence);
+  }
+  // posts + top rail
+  const horiz=(dz===0);
+  for(let k=0;k<=L;k++){
+    const x=x0+dx*k, z=z0+dz*k, T=heightGrid.at(x,z);
+    if(k%3===0){ S(x,T+1,z,P.fenceD); S(x,T+2,z,P.fenceD); }
+    if(k%3!==0) S(x,T+2,z,P.fence);
+    if(k%3===0) S(x,T+3,z,P.fence);
+  }
+  for(let k=1;k<=L-1;k+=1) if(horiz){ if(k%3!==0){} } else { if(k%3!==0){} }
+  for(let k=0;k<=L;k+=1){
+    const x=x0+dx*k, z=z0+dz*k, T=heightGrid.at(x,z);
+    S(x,T+3,z,P.fence);
+  }
+}
+function torii(cx,cz){
+  reserveNoBump(cx,cz,8);
+  const T=heightGrid.at(cx,cz);
+  for(let y=1;y<=7;y++){ S(cx-4,y+T,cz,P.verm); S(cx+4,y+T,cz,P.verm); }
+  for(let d=-4;d<=4;d++){ S(cx+d,T+5,cz,(d===0)?P.gold:P.verm); S(cx+d,T+6,cz,P.verm); }
+  for(let d=-6;d<=6;d++) S(cx+d,T+8,cz,0x23232b);
+  for(let d=-4;d<=4;d+=8) S(cx+d,T+9,cz,P.gold2);
+  S(cx,T+6,cz,P.gold2);
+  // pot plants
+  for(const s of [-3,3]){
+    const px=cx+s*2;
+    M(px,T+1.2,cz+2,1.0,1.2,1.0,0xb53426);
+    M(px,T+2.0,cz+2,1.15,0.25,1.15,0xa5291b);
+    S(px,T+3,cz+2,P.bush); S(px,T+4,cz+2,pick(P.flower));
+  }
+}
+function bench(x,z,axis){
+  const T=heightGrid.at(x,z);
+  for(let d=-1;d<=1;d++){
+    const bx=axis==='x'?x+d:x, bz=axis==='x'?z:z+d;
+    S(bx,T+1,bz,0x9a6b3f); S(bx,T+2,bz,0xa8794b); S(bx,T+3,bz,0x8a5a30);
+  }
+}
+function rockCluster(cx,cz,n,r,mossy){
+  reserveNoBump(cx,cz,r+2);
+  for(let k=0;k<n;k++){
+    const x=cx+(rand()-0.5)*r*2, z=cz+(rand()-0.5)*r*2, T=heightGrid.at(Math.round(x),Math.round(z));
+    const a=rand()*6.28;
+    blob(Math.round(x),T+2+rand()*1.5,Math.round(z),1.2+rand()*1.4,1.0+rand()*0.9,1.2+rand()*1.4,[P.stone,P.stoneL,P.stoneD],0.98);
+    if(mossy&&hash2(x,z)<0.6) M(x+Math.cos(a)*1.2,T+2.7,z+Math.sin(a)*1.2,0.7,0.25,0.7,P.moss);
+  }
+}
+
+// PART4-LAYOUT
+
+} catch(e){
+  const d=document.getElementById('err'); d.style.display='grid';
+  d.textContent='Something went wrong: '+e.message;
+  console.error(e);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Voxel Pagoda Garden</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;}
+  #hud{position:fixed;top:14px;left:16px;color:#fff;font-family:Georgia,serif;
+       text-shadow:0 2px 6px rgba(0,0,0,.45);pointer-events:none;z-index:10;}
+  #hud h1{margin:0;font-size:26px;letter-spacing:1px;}
+  #hud p{margin:4px 0 0;font-size:13px;opacity:.85;}
+</style>
+</head>
+<body>
+<div id="hud">
+  <h1>&#127800; Voxel Pagoda Garden</h1>
+  <p>drag to orbit &bull; scroll to zoom &bull; right-drag to pan</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* ============================================================
+   VOXEL PAGODA GARDEN — a fully procedural voxel scene
+   ============================================================ */
+
+// ---------- seeded random so the garden is reproducible ----------
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+  var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296}}
+const rand = mulberry32(20240517);
+function pick(a){return a[Math.floor(rand()*a.length)]}
+function rint(a,b){return Math.floor(a+rand()*(b-a+1))}
+
+// ---------- voxel store (Map dedupes overlapping voxels) ----------
+const map = new Map();
+const key = (x,y,z)=>x+','+y+','+z;
+function setV(x,y,z,c){ map.set(key(x,y,z), c); }
+function box(x1,y1,z1,x2,y2,z2,c){
+  for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)
+    for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)
+      for(let z=Math.min(z1,z2);z<=Math.max(z1,z2);z++)
+        setV(x,y,z,c);
+}
+function blob(cx,cy,cz,r,colors,density){
+  density = density===undefined?1:density;
+  const R=Math.ceil(r);
+  for(let x=-R;x<=R;x++)for(let y=-R;y<=R;y++)for(let z=-R;z<=R;z++){
+    const d=Math.sqrt(x*x + y*y*1.5 + z*z);
+    if(d<=r && rand()<density) setV(cx+x,cy+y,cz+z,pick(colors));
+  }
+}
+
+// ---------- palettes ----------
+const GRASS   = ['#5cb24b','#4ea544','#66bb54','#57ad49','#6fc45e','#52a847'];
+const PINKS   = ['#ffb7c5','#ff9eb5','#ffc9d6','#ff8fab','#ffd3dd','#f7a1c4'];
+const BLOSSOM = ['#ffc2d1','#ff8fab','#ffb3c6','#ff9ebc'];
+const GREENS  = ['#3e9b4f','#2e8b57','#4caf50','#388e3c','#66bb6a','#2f7d32'];
+const AUTUMN  = ['#e07b39','#d95f2b','#e8a33d','#c94f2b','#f0b357'];
+const STONE   = ['#9aa0a6','#b7bcc2','#8d9298'];
+const WATER   = ['#3fa7d6','#4fb3e0','#3699c9','#5bc0eb'];
+
+const SIZE = 40; // ground half-extent
+
+/* ============================================================
+   1. TERRAIN — grassy ground, winding sandy path, pond
+   ============================================================ */
+// pond shape (kept aside so we don't overwrite it)
+const POND = {x:18, z:14, r:8};
+function inPond(x,z){ const dx=x-POND.x, dz=z-POND.z; return dx*dx+dz*dz < POND.r*POND.r; }
+function inPondRim(x,z){ const dx=x-POND.x, dz=z-POND.z, d2=dx*dx+dz*dz;
+  return d2 >= POND.r*POND.r && d2 < (POND.r+1.6)*(POND.r+1.6); }
+
+// main path down the middle + branch east to the pond + bridge landing
+function isPath(x,z){
+  if(Math.abs(x)<=1 && z>=2 && z<=36) return true;                 // main path
+  if(z>=13 && z<=15 && x>=2 && x<=9)  return true;                 // branch to bridge
+  if(z>=13 && z<=15 && x>=28 && x<=32) return true;                // past bridge
+  if(Math.abs(x)<=3 && z>=-12 && z<=2) return true;                // pagoda approach
+  return false;
+}
+
+for(let x=-SIZE;x<=SIZE;x++)for(let z=-SIZE;z<=SIZE;z++){
+  if(inPond(x,z)){
+    setV(x,0,z,pick(WATER));                       // water surface
+    setV(x,-1,z,'#2b6f94');                        // depth beneath
+  } else if(inPondRim(x,z)){
+    setV(x,0,z,pick(['#e5d5a8','#d9c79a','#efe0b5'])); // sandy rim
+  } else if(isPath(x,z)){
+    setV(x,0,z,pick(['#d9c79a','#cdb98a','#e2d2a6']));
+  } else {
+    setV(x,0,z,pick(GRASS));
+  }
+}
+// scattered wildflowers on the grass
+const FLOWERS=['#ff5252','#ffd740','#ffffff','#ba68c8','#ff8a65','#f06292'];
+for(let i=0;i<420;i++){
+  const x=rint(-SIZE+1,SIZE-1), z=rint(-SIZE+1,SIZE-1);
+  if(inPond(x,z)||inPondRim(x,z)||isPath(x,z)||map.has(key(x,1,z))) continue;
+  setV(x,1,z,'#3e8e41');
+  setV(x,2,z,pick(FLOWERS));
+}
+// stepping stones across the grass
+for(let i=0;i<14;i++){
+  const x=rint(-30,30), z=rint(-30,30);
+  if(inPond(x,z)||isPath(x,z)) continue;
+  setV(x,0,z,pick(STONE));
+}
+
+/* ============================================================
+   2. THE PAGODA — five tiers, upturned roofs, golden sōrin spire
+   ============================================================ */
+const PX=0, PZ=-12;
+(function pagoda(){
+  // stone platforms
+  box(PX-14,0,PZ-14,PX+14,1,PZ+14, pick(STONE));
+  box(PX-12,2,PZ-12,PX+12,2,PZ+12, '#c3c8ce');
+  // front stairs
+  box(PX-3,1,PZ+15,PX+3,1,PZ+15, '#b0b5bb');
+  box(PX-3,2,PZ+13,PX+3,2,PZ+13, '#c3c8ce');
+  // stone railing posts around lower platform
+  for(let s=-12;s<=12;s+=4){
+    setV(PX+s,3,PZ+14,'#aab0b6'); setV(PX+s,3,PZ-14,'#aab0b6');
+    setV(PX-14,3,PZ+s,'#aab0b6'); setV(PX+14,3,PZ+s,'#aab0b6');
+  }
+
+  const WALL='#c0392b', WALL_DARK='#96281b', WOOD='#5d4037',
+        ROOF='#2f4356', ROOF2='#3d566e', GOLD='#f4c430',
+        WINDOW='#ffd98a', CREAM='#f5efe0';
+
+  let hw=8, y=3;
+  const heights=[4,4,4,3,3];
+  for(let f=0; f<5; f++){
+    const h=heights[f];
+    // walls
+    box(PX-hw,y,PZ-hw,PX+hw,y+h-1,PZ+hw,WALL);
+    // wooden corner posts + base trim
+    const cs=[[-hw,-hw],[hw,-hw],[-hw,hw],[hw,hw]];
+    for(const [ox,oz] of cs) for(let yy=y;yy<y+h;yy++) setV(PX+ox,yy,PZ+oz,WOOD);
+    for(let s=-hw;s<=hw;s++){ setV(PX+s,y,PZ-hw,WALL_DARK); setV(PX+s,y,PZ+hw,WALL_DARK);
+                              setV(PX-hw,y,PZ+s,WALL_DARK); setV(PX+hw,y,PZ+s,WALL_DARK); }
+    // cream band under the eaves
+    for(let s=-hw;s<=hw;s++){ setV(PX+s,y+h-1,PZ-hw,CREAM); setV(PX+s,y+h-1,PZ+hw,CREAM);
+                              setV(PX-hw,y+h-1,PZ+s,CREAM); setV(PX+hw,y+h-1,PZ+s,CREAM); }
+    // glowing windows on all four faces
+    const offs = hw>=6 ? [-4,0,4] : [-2,0,2];
+    for(const o of offs){
+      for(let wy=1; wy<=2; wy++){
+        setV(PX+o,y+wy,PZ-hw,WINDOW); setV(PX+o,y+wy,PZ+hw,WINDOW);
+        setV(PX-hw,y+wy,PZ+o,WINDOW); setV(PX+hw,y+wy,PZ+o,WINDOW);
+      }
+    }
+    // balcony railing on lower two tiers
+    if(f<2){
+      const bw=hw+1, by=y+h-1;
+      for(let s=-bw;s<=bw;s++){
+        setV(PX+s,by,PZ-bw,WOOD); setV(PX+s,by,PZ+bw,WOOD);
+        setV(PX-bw,by,PZ+s,WOOD); setV(PX+bw,by,PZ+s,WOOD);
+      }
+      box(PX-bw,by+1,PZ-bw,PX+bw,by+1,PZ+bw,'#8a5a3b'); // balcony deck ring fill
+      // re-cut interior so only the ring remains visible (deck ring):
+      for(let ix=-bw+1;ix<=bw-1;ix++)for(let iz=-bw+1;iz<=bw-1;iz++)
+        if(Math.abs(ix)<hw && Math.abs(iz)<hw) map.delete(key(PX+ix,by+1,PZ+iz));
+    }
+    // ---- roof: overhanging slab, second tier, upturned golden corners ----
+    const rw=hw+3, ry=y+h;
+    box(PX-rw,ry,PZ-rw,PX+rw,ry,PZ+rw,ROOF);
+    box(PX-rw+1,ry+1,PZ-rw+1,PX+rw-1,ry+1,PZ+rw-1,ROOF2);
+    // gold tips flicking upward at the four corners
+    setV(PX-rw,ry+1,PZ-rw,GOLD); setV(PX+rw,ry+1,PZ-rw,GOLD);
+    setV(PX-rw,ry+1,PZ+rw,GOLD); setV(PX+rw,ry+1,PZ+rw,GOLD);
+    setV(PX-rw,ry,PZ-rw,GOLD);   setV(PX+rw,ry,PZ-rw,GOLD);
+    setV(PX-rw,ry,PZ+rw,GOLD);   setV(PX+rw,ry,PZ+rw,GOLD);
+    // small golden bells at the middle of each eave
+    setV(PX,ry-1,PZ-rw,GOLD); setV(PX,ry-1,PZ+rw,GOLD);
+    setV(PX-rw,ry-1,PZ,GOLD); setV(PX+rw,ry-1,PZ,GOLD);
+
+    y = ry + 2;
+    hw -= 1;
+  }
+  // ---- sōrin spire ----
+  const top=y-2;
+  for(let i=0;i<7;i++) setV(PX,top+i,PZ,GOLD);
+  for(const [ry2,rr] of [[top+2,2],[top+4,1]]){
+    for(let s=-rr;s<=rr;s++){ setV(PX+s,ry2,PZ,GOLD); setV(PX,ry2,PZ+s,GOLD); }
+  }
+  setV(PX,top+7,PZ,'#e74c3c'); //jewel
+})();
+
+/* ============================================================
+   3. TREES — cherry blossom, green, and one autumn maple
+   ============================================================ */
+function trunk(x,z,h,branchY){
+  for(let yy=0;yy<h;yy++) setV(x,yy,z, yy<h*0.4?'#5d4037':'#6d4c2f');
+  // a couple of branches poking out
+  setV(x+1,branchY,z,'#6d4c2f'); setV(x+2,branchY+1,z,'#6d4c2f');
+  setV(x-1,branchY+1,z,'#6d4c2f'); setV(x,branchY+2,z+1,'#6d4c2f');
+}
+function cherryTree(x,z){
+  const h=rint(5,7);
+  trunk(x,z,h,h-2);
+  const n=rint(4,6);
+  for(let i=0;i<n;i++){
+    const ox=rint(-3,3), oz=rint(-3,3), oy=h-1+rint(0,3);
+    blob(x+ox,oy+1,z+oz, rint(25,40)/10 + 1.6, PINKS, 0.92);
+  }
+  // white blossom highlights
+  for(let i=0;i<26;i++){
+    const ox=rint(-4,4), oz=rint(-4,4);
+    setV(x+ox, h+rint(0,4), z+oz, pick(['#ffffff','#ffe4ec']));
+  }
+  // petals that have fallen on the grass around the tree
+  for(let i=0;i<40;i++){
+    const ox=rint(-6,6), oz=rint(-6,6);
+    if(!inPond(x+ox,z+oz) && !isPath(x+ox,z+oz)) setV(x+ox,0,z+oz,'#ffc9d6');
+  }
+}
+function greenTree(x,z){
+  const h=rint(6,9);
+  trunk(x,z,h,h-2);
+  blob(x,h+1,z, rint(35,50)/10, GREENS, 0.95);
+  blob(x+2,h+3,z-1, 2.2, GREENS, 0.9);
+}
+function mapleTree(x,z){
+  const h=rint(5,7);
+  trunk(x,z,h,h-2);
+  blob(x,h+1,z, rint(32,45)/10, AUTUMN, 0.94);
+}
+// cherry blossoms framing the garden
+cherryTree(-16,  6);  cherryTree(-13, 22); cherryTree( 12, -3);
+cherryTree( 26, 27);  cherryTree(-24, 28); cherryTree( 30,  2);
+// leafy greens and one fiery maple
+greenTree(-32,-28); greenTree( 33,-24); greenTree(-34, 10); greenTree(-20,-34);
+mapleTree( 30, -8); mapleTree(-33,-10);
+
+/* ============================================================
+   4. TORII GATE at the garden entrance
+   ============================================================ */
+(function torii(){
+  const RED='#d32f2f', DARK='#212121';
+  for(const ox of [-4,4]) for(let y=0;y<=7;y++) setV(ox,y,30,RED);
+  for(let x=-6;x<=6;x++){ setV(x,8,30,RED); setV(x,9,30,DARK); }   // curved kasagi
+  setV(-7,9,30,DARK); setV(7,9,30,DARK);                            // lifted ends
+  for(let x=-5;x<=5;x++) setV(x,6,30,RED);                          // nuki beam
+  setV(0,7,30,RED);                                                 // center strut
+})();
+
+/* ============================================================
+   5. STONE LANTERNS lining the path
+   ============================================================ */
+function lantern(x,z){
+  setV(x,0,z,'#8d9298'); setV(x,1,z,'#9aa0a6');
+  setV(x,2,z,'#b7bcc2');
+  setV(x,3,z,'#ffe082'); // warm light
+  box(x-1,4,z-1,x+1,4,z+1,'#9aa0a6');
+  setV(x,5,z,'#7f858b');
+  setV(x,6,z,'#b7bcc2');
+}
+lantern(-4,24); lantern(4,24); lantern(-4,12); lantern(4,12); lantern(-4,3); lantern(4,3);
+
+/* ============================================================
+   6. ARCHED BRIDGE over the pond
+   ============================================================ */
+(function bridge(){
+  const RED='#c0392b', WOOD='#8a3324';
+  for(let i=0;i<=18;i++){
+    const x=9+i;
+    const t=i/18;
+    const y=Math.round(Math.sin(t*Math.PI)*3);      // gentle arch
+    for(let w=-1;w<=1;w++){
+      setV(x,y,POND.z+w,RED);
+      if(i%3===0){ setV(x,y+1,POND.z-1,WOOD); setV(x,y+1,POND.z+1,WOOD); } // posts
+    }
+    for(let w=-1;w<=1;w++){                          // railing
+      const yy=y+2;
+      if(i%6===0){ setV(x,yy,POND.z-1,RED); setV(x,yy,POND.z+1,RED); }
+    }
+  }
+  for(let i=0;i<=18;i+=6){ const x=9+i; setV(x,y0arch(i)+2,POND.z-1,RED); setV(x,y0arch(i)+2,POND.z+1,RED); }
+  function y0arch(i){ return Math.round(Math.sin((i/18)*Math.PI)*3); }
+})();
+
+/* ============================================================
+   7. POND LIFE — koi, lily pads
+   ============================================================ */
+(function pondLife(){
+  // koi schools (visible from above as bright clusters)
+  const KOI=['#ff7f2a','#ff5722','#ffffff','#ffb300'];
+  for(let s=0;s<5;s++){
+    const a=rand()*Math.PI*2, d=rand()*(POND.r-3);
+    const cx=Math.round(POND.x+Math.cos(a)*d), cz=Math.round(POND.z+Math.sin(a)*d);
+    const c=pick(KOI);
+    for(let i=0;i<rint(2,4);i++) setV(cx+rint(-1,1),0,cz+rint(-1,1),c);
+  }
+  // lily pads
+  for(let i=0;i<16;i++){
+    const a=rand()*Math.PI*2, d=rand()*(POND.r-2);
+    const x=Math.round(POND.x+Math.cos(a)*d), z=Math.round(POND.z+Math.sin(a)*d);
+    setV(x,0,z,pick(['#2e7d32','#388e3c','#43a047']));
+    if(rand()<0.3) setV(x,1,z,'#f48fb1'); // lotus flower
+  }
+})();
+
+/* ============================================================
+   8. ROCKS, BAMBOO GROVE, AND A STONE BASIN (tsukubai)
+   ============================================================ */
+for(const [rx,rz,rr] of [[-8,16,2.2],[8,-24,2.6],[-28,-2,2.0],[24,-16,1.8],[-6,-28,1.6],[10,26,1.9]]){
+  blob(rx,1,rz,rr,['#8d9298','#7f858b','#a6abb1','#6e7378'],0.95);
+}
+// bamboo
+(function bamboo(){
+  const BX=-27, BZ=-2;
+  for(let i=0;i<9;i++){
+    const x=BX+rint(-3,3), z=BZ+rint(-3,3), h=rint(8,13);
+    for(let y=0;y<h;y++) setV(x,y,z, y%4===3?'#558b2f':'#7cb342');
+    blob(x,h,z,1.6,['#689f38','#7cb342','#8bc34a'],0.7);
+  }
+})();
+// tsukubai water basin near the pagoda
+(function basin(){
+  blob(-9,0,-1,1.8,['#8d9298','#7f858b'],0.9);
+  setV(-9,1,-1,'#3fa7d6');
+  setV(-7,1,-2,'#6d4c2f'); setV(-7,2,-2,'#6d4c2f'); setV(-8,2,-2,'#6d4c2f'); // bamboo spout
+})();
+
+/* ============================================================
+   9. CLOUDS drifting overhead
+   ============================================================ */
+for(const [cx,cy,cz,s] of [[-20,36,-25,1],[15,40,10,1.3],[-5,38,28,0.9],[28,37,-18,1.1]]){
+  blob(cx,cy,cz,3*s,['#ffffff','#f4f9ff'],0.75);
+  blob(cx+3*s,cy-0.5,cz+1,2*s,['#ffffff','#eef5fc'],0.7);
+}
+
+/* ============================================================
+   RENDER — one InstancedMesh for every voxel
+   ============================================================ */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#a8dcf0');
+scene.fog = new THREE.Fog('#a8dcf0', 70, 170);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 500);
+camera.position.set(46, 30, 58);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 8, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = 1.48;
+controls.minDistance = 15;
+controls.maxDistance = 140;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.6;
+
+// lights
+scene.add(new THREE.HemisphereLight('#cfe8ff', '#77a05a', 0.75));
+const sun = new THREE.DirectionalLight('#fff3d6', 1.0);
+sun.position.set(50, 70, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-70; sun.shadow.camera.right=70;
+sun.shadow.camera.top=70;   sun.shadow.camera.bottom=-70;
+sun.shadow.camera.far=200;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+// build the giant instanced mesh
+const count = map.size;
+const voxGeo = new THREE.BoxGeometry(1,1,1);
+const voxMat = new THREE.MeshLambertMaterial();
+const mesh = new THREE.InstancedMesh(voxGeo, voxMat, count);
+{
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  let i=0;
+  for(const [k,c] of map){
+    const p = k.split(',');
+    m.setPosition(+p[0], +p[1], +p[2]);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, col.set(c));
+    i++;
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if(mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+}
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+scene.add(mesh);
+
+/* ============================================================
+   FALLING CHERRY PETALS — animated drifting voxels
+   ============================================================ */
+const PETALS = 450;
+const petalGeo = new THREE.BoxGeometry(0.45,0.14,0.45);
+const petalMat = new THREE.MeshLambertMaterial();
+const petals = new THREE.InstancedMesh(petalGeo, petalMat, PETALS);
+const pdata = [];
+{
+  const col = new THREE.Color();
+  for(let i=0;i<PETALS;i++){
+    pdata.push({
+      x: rand()*90-45, y: rand()*34+1, z: rand()*90-45,
+      sp: 0.025 + rand()*0.045, ph: rand()*Math.PI*2, rs: rand()*0.05
+    });
+    petals.setColorAt(i, col.set(pick(BLOSSOM).slice()));
+  }
+  if(petals.instanceColor) petals.instanceColor.needsUpdate = true;
+}
+petals.castShadow = false;
+scene.add(petals);
+
+const dummy = new THREE.Object3D();
+function animatePetals(t){
+  for(let i=0;i<PETALS;i++){
+    const p = pdata[i];
+    p.y -= p.sp;
+    p.x += Math.sin(t*0.001 + p.ph)*0.03;
+    p.z += Math.cos(t*0.0013 + p.ph)*0.02;
+    if(p.y < 0.2){ p.y = 32 + rand()*6; p.x = rand()*90-45; p.z = rand()*90-45; }
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(t*0.001 + p.ph, t*p.rs, t*0.0008);
+    dummy.updateMatrix();
+    petals.setMatrixAt(i, dummy.matrix);
+  }
+  petals.instanceMatrix.needsUpdate = true;
+}
+
+/* ============================================================
+   LOOP
+   ============================================================ */
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function animate(t){
+  requestAnimationFrame(animate);
+  animatePetals(t);
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

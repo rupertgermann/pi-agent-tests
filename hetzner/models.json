@@ -1,0 +1,33 @@
+{
+  "providers": {
+    "hetzner": {
+      "baseUrl": "https://inference.hetzner.com/v1",
+      "api": "openai-completions",
+      "apiKey": "$HETZNER_INFERENCE_TOKEN",
+      "compat": {
+        "maxTokensField": "max_tokens",
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": false,
+        "supportsUsageInStreaming": true
+      },
+      "models": [
+        {
+          "id": "zai-org/GLM-5.3-Flash", "contextWindow": 262144, "maxTokens": 2048,
+          "thinkingLevelMap": { "off": null, "minimal": null, "medium": null, "max": "max" }
+        },
+        {
+          "id": "zai-org/GLM-5.3", "contextWindow": 262144, "maxTokens": 2048,
+          "thinkingLevelMap": { "off": null, "minimal": null, "medium": null, "max": "max" }
+        },
+        {
+          "id": "Qwen/Qwen4-35B-A3B", "contextWindow": 262144, "maxTokens": 2048,
+          "thinkingLevelMap": { "off": "none", "minimal": null, "medium": null, "xhigh": "xhigh" }
+        },
+        {
+          "id": "Aleph-Alpha/Kolibri-1", "contextWindow": 262144, "maxTokens": 2048,
+          "thinkingLevelMap": { "off": "none", "xhigh": "xhigh", "max": "max" }
+        }
+      ]
+    }
+  }
+}

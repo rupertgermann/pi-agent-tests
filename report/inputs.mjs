@@ -87,6 +87,11 @@ function readMarkdown(file, text, data, remaining) {
       } else if (headers.includes('Why this setting') || ['Component', 'Launcher option'].includes(headers[0])) continue;
     }
     if (file === 'README.md') {
+      if (heading === 'Hetzner and local Qwen4' && headers[0] === 'Model and run') {
+        const demos = token.rows.map(([model]) => model.tokens.find(t => t.type === 'link')?.href ?? null);
+        data.hetzner = { ...table, demos };
+        continue;
+      }
       if (headers.slice(0, 3).join('|') === 'Demo|Agent or app|Model') {
         for (const [link, agent, model, provider, date] of token.rows) {
           const path = link.tokens.find(t => t.type === 'link')?.href;
@@ -146,6 +151,7 @@ function readRecords(file, text) {
 
 export function refreshInputs(data, files, read) {
   data.series = [];
+  delete data.hetzner;
   data.briefs = [];
   data.metadata = Object.create(null);
   const remaining = new Set(charts);

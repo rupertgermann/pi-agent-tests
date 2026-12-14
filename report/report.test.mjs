@@ -28,6 +28,11 @@ test('the published page and a rebuild with new results work offline', async t =
   const built = new URL('_site/index.html',import.meta.url);
   await page.goto(built.href);
   await page.waitForSelector('.card [data-open][href]');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.getByRole('button',{name:'Dark mode'}).click();
+  await page.reload();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  assert.equal(await page.locator('#theme').getAttribute('aria-pressed'),'false');
   const {files, readSource, ...base} = inputs();
   const ids = await page.locator('.card [data-open]').evaluateAll(links => links.map(link => link.dataset.open));
   const reportData = await page.locator('#report-data').evaluate(e => JSON.parse(e.textContent));
@@ -84,7 +89,24 @@ test('the published page and a rebuild with new results work offline', async t =
   await page.locator('#garden-times table').first().waitFor({state:'visible'});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('link',{name:'Prompts',exact:true}).click();
-  assert.match(await page.locator('#briefs').innerText(),/Draw the orbit\./);
+  const search = page.getByRole('searchbox',{name:'Search all prompts'});
+  await search.fill('draw the ORBIT');
+  assert.equal(await page.locator('#briefs .brief:visible pre').textContent(),'Draw the orbit.');
+  await page.getByRole('button',{name:'Clear search'}).click();
+  const browse = page.getByRole('combobox',{name:'Browse prompts'});
+  await browse.selectOption('prompt-city');
+  await page.locator('#prompt-city').waitFor();
+  assert.deepEqual(await page.locator('#prompt-city pre').allTextContents(),reportData.prompts.city);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
+    writeText:async text=>{window.copied=text}
+  }}));
+  await browse.selectOption('tasks');
+  await page.getByRole('button',{name:'Copy with data'}).click();
+  const lines = await page.evaluate(()=>window.copied.split('\n'));
+  assert.equal(lines.length,161);
+  assert.equal(lines[0],reportData.taskPrompts[reportData.taskNames.indexOf('TypeScript')]);
+  assert.equal(lines.at(-1),'ID 159: index 318');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
   assert.equal(readFileSync(built,'utf8').includes('Live fixture'),false);
 });

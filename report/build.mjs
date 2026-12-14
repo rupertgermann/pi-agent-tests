@@ -48,10 +48,16 @@ function describe(file, html, metadata) {
   };
 }
 
+// Only bundle pinned CDN files that the new gardens use. Reuse the report's r128 build.
+const gardenScripts = new Map([
+  ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js', 'three128/examples/js/controls/OrbitControls.js'],
+  ['https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js', 'three158/build/three.min.js'],
+]);
+
 // Keep the load order and attributes of plain script and stylesheet tags in folder demos.
 function bundlePage(file, files, readSource) {
   const localAsset = /(<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)\s*=\s*)(["'])([^"'?#:]+?\.(js|css))(?:[?#][^"']*)?\2/gi;
-  return readSource(file).replace(localAsset, (tag, start, quote, src, ext) => {
+  let html = readSource(file).replace(localAsset, (tag, start, quote, src, ext) => {
     if (src.startsWith('/')) return tag;
     const path = join(dirname(file), src);
     if (!files.includes(path)) return tag;
@@ -59,6 +65,18 @@ function bundlePage(file, files, readSource) {
     const encoded = Buffer.from(readSource(path)).toString('base64');
     return start + quote + 'data:' + mime + ';charset=utf-8;base64,' + encoded + quote;
   });
+  for (const [url, path] of gardenScripts) {
+    if (!html.includes(url)) continue;
+    const bytes = readFileSync(new URL('./node_modules/' + path, import.meta.url));
+    html = html.replaceAll(url, 'data:text/javascript;base64,' + bytes.toString('base64'));
+  }
+  // Match the exact URLs and import map key used by the offline template.
+  return html
+    .replaceAll('https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js')
+    .replaceAll('https://unpkg.com/three@0.160.0/', 'https://cdn.jsdelivr.net/npm/three@0.160.0/')
+    .replace('"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"',
+      '"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"');
 }
 
 function imageDemo(file) {
@@ -91,7 +109,12 @@ async function preview(browser, html, id, archive) {
     page.on('pageerror', err => console.warn(`Preview ${id}: ${err.message.slice(0, 150)}`));
     await page.goto(origin + ({city:'#s=12345',sakura:'#night'}[id] || ''));
     if (id === 'blender') await page.locator('#action').click();
-    await page.waitForTimeout(id === 'sakura' ? 1600 : 750);
+    if (html.includes('id="btnDay"') && html.includes('id="loader"')) {
+      await page.locator('#loader').waitFor({state:'hidden'});
+    }
+    // Let Flash's opening camera move bring the island into view.
+    const opening = html.includes('id="btnPetals"') && html.includes('camStart');
+    await page.waitForTimeout(opening ? 4200 : id === 'sakura' ? 1600 : 750);
     const bytes = await page.screenshot({type:'jpeg',quality:90});
     return 'data:image/jpeg;base64,' + bytes.toString('base64');
   } finally {

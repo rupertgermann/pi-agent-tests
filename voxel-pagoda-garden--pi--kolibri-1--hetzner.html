@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Voxel Pagoda Garden 3D</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #87CEEB;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+        
+        // Add a ground plane (brown)
+        const groundGeometry = new THREE.PlaneGeometry(100, 100);
+        const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+        
+        // Function to add a voxel (cube) at a position with a color
+        function addVoxel(position, color) {
+            const geometry = new THREE.BoxGeometry(1, 1, 1);
+            const material = new THREE.MeshStandardMaterial({ color: color });
+            const voxel = new THREE.Mesh(geometry, material);
+            voxel.position.copy(position);
+            scene.add(voxel);
+        }
+        
+        // Build pagoda: central tower with three tiers
+        // Base tier: 5x5 gold cubes
+        for (let x = -2; x <= 2; x++) {
+            for (let z = -2; z <= 2; z++) {
+                addVoxel(new THREE.Vector3(x, 0, z), 0xffd700); // gold
+            }
+        }
+        // Second tier: 3x3 orange cubes at height 5
+        for (let x = -1; x <= 1; x++) {
+            for (let z = -1; z <= 1; z++) {
+                addVoxel(new THREE.Vector3(x, 5, z), 0xff8c00); // orange
+            }
+        }
+        // Third tier: 1x1 red cube at height 10
+        addVoxel(new THREE.Vector3(0, 10, 0), 0xff4500); // red
+        // Roof: white cube at height 11
+        addVoxel(new THREE.Vector3(0, 11, 0), 0xffffff); // white
+        
+        // Build trees
+        function buildTree(x, z, trunkHeight, foliageRadius) {
+            // Trunk
+            for (let y = 0; y < trunkHeight; y++) {
+                addVoxel(new THREE.Vector3(x, y, z), 0x8B4513); // brown
+            }
+            // Foliage: simple sphere approximation
+            for (let dy = -foliageRadius; dy <= foliageRadius; dy++) {
+                for (let dz = -foliageRadius; dz <= foliageRadius; dz++) {
+                    if (dy*dy + dz*dz <= foliageRadius*foliageRadius) {
+                        addVoxel(new THREE.Vector3(x + dy, trunkHeight + 1 + Math.abs(dy), z + dz), 0x228B22); // green
+                    }
+                }
+            }
+        }
+        
+        // Place trees around the pagoda
+        buildTree(-15, -10, 5, 3);
+        buildTree(12, -8, 6, 4);
+        buildTree(-8, 15, 4, 2);
+        buildTree(10, 12, 5, 3);
+        
+        // Add cherry blossoms (small pink cubes)
+        const blossomPositions = [
+            [-12, 2, -8],
+            [10, 3, -6],
+            [-6, 6, 12],
+            [8, 5, 10],
+            [-15, 4, -5],
+            [12, 4, -12]
+        ];
+        for (const pos of blossomPositions) {
+            addVoxel(new THREE.Vector3(pos[0], pos[1], pos[2]), 0xff69b4); // pink
+        }
+        
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+        directionalLight.position.set(10, 20, 10);
+        scene.add(directionalLight);
+        
+        // Camera position
+        camera.position.set(0, 30, 30);
+        camera.lookAt(0, 0, 0);
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        animate();
+    </script>
+</body>
+</html>

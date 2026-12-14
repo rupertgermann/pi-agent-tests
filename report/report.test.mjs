@@ -40,6 +40,24 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.equal(await page.locator('.card img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth > 0).length), ids.length);
   assert.deepEqual(errors, []);
 
+  await page.getByRole('link', {name:'Hetzner results'}).click();
+  await page.waitForURL('**#hetzner');
+  const garden = page.locator('#hetzner');
+  const runs = reportData.hetzner.rows;
+  assert.equal(await garden.locator('tbody tr').count(), runs.length);
+  for (const model of ['GLM 5.3 Max', 'GLM 5.3 Flash Max']) {
+    const graph = garden.locator('.graph').filter({has: page.getByRole('heading', {name:model, exact:true})});
+    for (const limit of ['32,768', '65,536']) {
+      const row = runs.find(r => r[0] === model && r[1] === limit);
+      assert(row, `Missing ${model} at ${limit}`);
+      const bar = graph.locator('.run').filter({hasText:limit + ' limit'});
+      assert.equal(await bar.locator('.pill').textContent(), row[2]);
+      assert((await bar.innerText()).includes(row[3]));
+    }
+  }
+  await garden.getByRole('link', {name:'View shared prompt'}).click();
+  assert.equal(await page.locator('#prompt-garden pre').first().textContent(), reportData.prompts.garden);
+
   // Additions exist only in the test build, never in the published directory.
   const project = 'orbit-study--pi--test-model';
   const fixture = project + '/index.html';

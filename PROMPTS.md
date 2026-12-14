@@ -11,7 +11,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | [City Explorer](#city-explorer) | Three attempts, including the run that produced tickets #1–#5 |
 | [AFTERGLOW](#afterglow) | The original 2D game and the 3D rewrite |
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
-| [Voxel Pagoda Garden](#voxel-pagoda-garden) | Two local Qwen4 runs using the same garden prompt |
+| [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4 and four Hetzner models using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
 | [Pac-Man](#pac-man) | An attempt with no game file in this repo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
@@ -93,7 +93,7 @@ analyze @breakout.html and make it better, use three.js and actual 3d models mad
 Google’s Deep Think team published the [original voxel pagoda prompt](https://x.com/GoogleAI/status/1951284436739260452)
 on 2025-08-01 in the [Gemini 2.5 Deep Think announcement](https://blog.google/products-and-platforms/products/gemini/gemini-2-5-deep-think/).
 
-All three Pi sessions for Sakura Sanctuary and [Voxel Pagoda Garden](#voxel-pagoda-garden)
+The Pi sessions for Sakura Sanctuary and [Voxel Pagoda Garden](#voxel-pagoda-garden)
 used the version below. The only change was replacing “I can paste” with
 “you write” in the final sentence.
 
@@ -114,6 +114,16 @@ local llama.cpp sessions with `Qwen4-35B-A3B-Q4_K_M` via `qwen4-local`.
 The second run overwrote the first file. The first session's successful
 write contained the complete HTML, so the [side-by-side comparison](README.md#voxel-pagoda-garden)
 uses both original versions.
+
+On December 14, 2026, Pi 1.10.0 sent that same text to Qwen4 35B A3B,
+Kolibri 1, GLM 5.3 and GLM 5.3 Flash via Hetzner. Each run started in an
+empty directory. A system instruction told Pi to use a simple relative HTML
+filename and that the test harness would open Chrome after generation.
+At 17:06 UTC, both GLMs repeated the original prompt in parallel at
+Hetzner's default Max reasoning level. Pi allowed 65,536 tokens per response
+and 262,144 tokens of context, up from 32,768 output tokens and down from
+1,048,576 context tokens in the first GLM runs.
+See the [comparison and retry results](README.md#hetzner-and-local-qwen4).
 
 ## Voxel Pagoda Garden Ultra
 

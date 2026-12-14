@@ -8,8 +8,8 @@ push to `main`. See [how to add a result](#updating-the-report).
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
 and [LM Studio](https://lmstudio.ai). Filenames follow
-`demo--agent--model.html`. The three Qwen4 gardens add `--thinking-off`
-or `--thinking-high` before `.html`. For a direct LM Studio run, the app
+`demo--agent--model.html`. Garden variants add the thinking level or
+provider before `.html`. For a direct LM Studio run, the app
 takes the agent's place.
 
 | Demo | Agent or app | Model | Provider | Session start (UTC) |
@@ -22,9 +22,14 @@ takes the agent's place.
 | [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 16:58 |
 | [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
 | [Voxel Pagoda Garden Ultra · Thinking High](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
+| [GLM 5.3 Flash · Low](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 Flash | Hetzner | 2026-12-14 16:42 |
+| [Qwen4 · High](voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html) | Pi | Qwen4 35B A3B FP8 | Hetzner | 2026-12-14 16:47 |
+| [GLM 5.3 · Low](voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 | Hetzner | 2026-12-14 16:47 |
+| [Kolibri 1 · High](voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | Pi | Kolibri 1 | Hetzner | 2026-12-14 16:48 |
+| [GLM 5.3 Flash · Max](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
 
 The solar demos and Sakura Sanctuary work offline. City Explorer and
-all three Qwen4 gardens load Three.js from a CDN. Breakout needs a
+the Voxel Pagoda gardens load Three.js from a CDN. Breakout needs a
 [local server](breakout/README.md).
 
 ## Updating the report
@@ -427,7 +432,144 @@ Both tables include retries and reasoning. Pi's logs give no separate
 reasoning token count. See [the Pi log analysis](llama.cpp.md#voxel-pagoda-garden-in-pi)
 for the timing boundaries and how Pi counted cached context.
 
+### Hetzner and local Qwen4
+
+[Compare the runs in the interactive report](https://rupertgermann.github.io/pi-agent-tests/#hetzner)
+
+**At 65,536 tokens per response, only [GLM 5.3 Flash](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html)
+produced a working GLM garden.** Flash wrote a complete file in its first
+response, then edited it twice. Chrome rendered the floating island and
+the controls for rotation and falling petals worked. The mottled colors
+make the roofs hard to distinguish from the ground. Flash took 13 min 7 s
+to finish editing, about 3.1 times as long as local Qwen4 High and 11 times
+as long as hosted Qwen4 High.
+
+[GLM 5.3 at Max](hetzner/originals/glm-5.3-max-65k.html.txt) exhausted
+65,536 tokens during its first write. It built a partial file over several
+responses. Chrome rejected `[-1:1]` and the file still lacked the scene
+layout and renderer. The last successful edit was at 802.192 seconds.
+The harness stopped Pi at its 16-response limit at 805.184 seconds.
+The original is preserved without a reconstructed demo.
+
+**Qwen4 produced the strongest first attempt on Hetzner at 32,768 tokens.** The
+[hosted garden](voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html)
+took 4.2 seconds longer than local Off and 72% less time than
+local High. Its five-tier pagoda, six cherry trees and 450 drifting petals
+fill the frame. The closer view crops the edges. I prefer the overview in
+[local High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html)
+for exploring the stream, bridge and swimming koi.
+
+Pi 1.10.0 sent the [original garden prompt](PROMPTS.md#sakura-sanctuary)
+to four Hetzner models on December 14, 2026. Each had a fresh directory
+and only HTML read, write and edit tools.
+The first attempts used [Hetzner's default reasoning levels](https://docs.hetzner.com/ai/inference-api/models/models-and-licences/#reasoning).
+Both GLMs exhausted the limit before writing a file. Each got one separate
+retry at Low with the same prompt. Both retries overlapped other requests.
+
+At 17:06 UTC, both GLMs repeated the prompt at Max in parallel. Pi sent
+`max_tokens=65536` and left reasoning at the provider default. The context
+window also changed from 1,048,576 to 262,144 tokens. With one run per
+configuration, we cannot isolate the effect of the output limit.
+
+| Model and run | Output limit | Chrome result | Elapsed | Output | Reasoning | Context | New input | Cache reads | HTML bytes |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GLM 5.3 Max | 32,768 | No file | 319.626 s | 32,768 | 32,745 | 1,048,576 | 1,168 | 128 | — |
+| GLM 5.3 Max | 65,536 | Syntax error | 802.192 s | 83,605 | 60,366 | 262,144 | 188,406 | 752,000 | 22,238 |
+| GLM 5.3 Flash Max | 32,768 | No file | 412.933 s | 32,768 | 32,750 | 1,048,576 | 1,301 | 0 | — |
+| [GLM 5.3 Flash Max](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | 65,536 | Interactive | 786.867 s | 57,664 | 44,763 | 262,144 | 231,691 | 52,224 | 30,475 |
+| [GLM 5.3 Low](voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | 32,768 | Syntax error | 480.462 s | 52,988 | 33,906 | 1,048,576 | 157,730 | 50,624 | 45,495 |
+| [GLM 5.3 Flash Low](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html) | 32,768 | Script error | 118.473 s | 6,383 | 220 | 1,048,576 | 8,188 | 0 | 14,155 |
+| [Hetzner Qwen4 High](voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html) | 32,768 | Interactive | 71.794 s | 13,085 | 6,271 | 1,048,576 | 1,364 | 0 | 17,448 |
+| [Kolibri 1 High](voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | 32,768 | Static | 58.470 s | 13,123 | 10,375 | 262,144 | 13,067 | 13,088 | 4,455 |
+| [Local Qwen4 Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | 8,192 | Animated | 67.567 s | 4,541 | — | 65,536 | 3,921 | 0 | 15,654 |
+| [Local Qwen4 High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | 8,192 | Interactive | 257.544 s | 17,068 | — | 65,536 | 4,073 | 104,284 | 17,570 |
+
+Elapsed time runs from the user message to the last successful file change
+or the end of a run that produced no file. Limits apply per response. Totals include all
+turns through that point. Reasoning is part of output and the local logs
+do not break it out separately. The table scores original files. Links to
+repaired demos show what the scene looks like after the fixes below.
+Chrome ran separately at 1280 × 840. These are individual runs. The local
+Q4_K_M sessions used different tools and context, and High hit an 8,192-token
+limit. Hetzner serves Qwen4 in FP8. Ultra used a follow-up prompt and is
+excluded.
+
+- [Kolibri](voxel-pagoda-garden--pi--kolibri-1--hetzner.html) finished first.
+  Its tiers float apart above a brown plane. Four trees and six pink cubes
+  suggest a garden, with no camera controls or moving objects.
+- [GLM 5.3's Low output](hetzner/originals/glm-5.3-low.html.txt) stalled on the
+  loading screen. Codex changed one Unicode minus to an ASCII minus in the
+  [repaired demo](voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html).
+  It shows a floating island with a tea house and a day/night switch.
+  The retry hit the response limit, then wrote the file in five pieces.
+  The harness stopped Pi after its eleventh response at 527 seconds while
+  it was reading back the file. The last edit was at 480.462 seconds.
+- [Flash's original Low output](hetzner/originals/glm-5.3-flash-low.html.txt)
+  stopped at an undefined `z`. In the [separate repaired demo](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html),
+  Codex removed the stray `z +` from the path coordinate and fixed a loop
+  increment from `p++` to `pz++`. The table scores the original.
+
 ---
+
+## Pi with Hetzner Inference API
+
+[Issue #17](https://github.com/rupertgermann/pi-agent-tests/issues/17) tested
+Pi 1.0.2 on December 14, 2026. The live catalog returned four distinct chat
+models after grouping aliases by model root. BGE M3 only produces embeddings.
+
+| Model ID | Read, edit and reply | Elapsed | Total tokens |
+| --- | --- | ---: | ---: |
+| `zai-org/GLM-5.3-Flash` | Pass | 2.47 s | 3,836 |
+| `zai-org/GLM-5.3` | Pass | 2.04 s | 3,932 |
+| `Qwen/Qwen4-35B-A3B` | Pass | 1.46 s | 4,081 |
+| `Aleph-Alpha/Kolibri-1` | Pass | 2.31 s | 4,489 |
+
+Each row covers one run including Pi startup, tool calls and the final reply.
+Token counts sum Pi's reported usage across turns. These timings are a single
+sample per model and include network latency.
+
+Two additional runs with Qwen4 both produced the correct edit. Only one
+returned exactly `FIXED`, so Qwen4 passed the full check in two of three runs.
+
+With Node.js 24 and `pi` on your PATH, set `HETZNER_INFERENCE_TOKEN` in your
+environment or in the repository's untracked `.env`. Runs use **billable**
+[Hetzner requests](https://docs.hetzner.com/ai/inference-api/api-usage/text-generation/).
+
+### Run Pi with your own prompt
+
+From the repository root, pass any model ID from the table after `--pi`.
+The launcher uses a temporary Pi profile with a 262,144-token context window
+and a 65,536-token response limit.
+It leaves your global Pi settings alone and discards the chat on exit.
+Pi's tools can still read and change files in your working directory.
+The launcher starts both GLMs at `low` because both ran out of tokens on
+the first 32,768-token garden runs at Hetzner's default `max`. Qwen4 and Kolibri start at
+`high`. Choose a [supported level](https://docs.hetzner.com/ai/inference-api/models/models-and-licences/#reasoning)
+with `--thinking` at startup or `/thinking` in Pi.
+
+```sh
+# Interactive session. Use /model to switch and Ctrl+D to exit.
+node hetzner/run.mjs --pi zai-org/GLM-5.3-Flash
+node hetzner/run.mjs --pi zai-org/GLM-5.3 --thinking low
+node hetzner/run.mjs --pi Qwen/Qwen4-35B-A3B --thinking high
+node hetzner/run.mjs --pi Aleph-Alpha/Kolibri-1
+
+# Single reply with file and shell tools disabled
+node hetzner/run.mjs --pi Qwen/Qwen4-35B-A3B --no-tools -p "Reply with PI_OK"
+```
+
+### Repeat the arithmetic check
+
+```sh
+node hetzner/run.mjs                       # All four models
+node hetzner/run.mjs Qwen/Qwen4-35B-A3B    # One model
+```
+
+The [runner](hetzner/run.mjs) uses a temporary Pi profile and a
+[test configuration](hetzner/models.json) with a 2,048-token response limit.
+It checks the selected provider and model, successful `read` and `edit` calls,
+the exact change from `a - b` to `a + b` in `sum.js`, and the final reply
+`FIXED`. It exits with a nonzero status if any model fails.
 
 ## llama.cpp.md
 

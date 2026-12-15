@@ -13,7 +13,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4 and four Hetzner models using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
-| [Pac-Man](#pac-man) | An attempt with no game file in this repo |
+| [Pac-Man](#pac-man) | An early attempt and a later playable demo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
 
 The [Solar System 2 prompt](#solar-system-2) comes from LM Studio and is
@@ -23,7 +23,7 @@ included for comparison.
 
 On 2026-08-18, Pi ran Qwen 3.8 27B via llama.cpp twice with this prompt.
 The 21:41 run used IQ3_XXS. The 21:54 run used Q4_K_M and produced the
-[top-down demo](solar-system--pi--qwen3.8-27b.html).
+[top-down demo](solar-system/solar-system--pi--qwen3.8-27b.html).
 
 ```text
 write a solar system simulation that i can run in my browser. single html file. no dependencies.
@@ -33,7 +33,7 @@ write a solar system simulation that i can run in my browser. single html file. 
 
 **LM Studio** · 2026-08-18 15:39 · Qwen 3.8 27B Q4_K_M
 
-The saved LM Studio conversation for the [orbit-camera demo](solar-system2--lm-studio--qwen3.8-27b.html)
+The saved LM Studio conversation for the [orbit-camera demo](solar-system/solar-system2--lm-studio--qwen3.8-27b.html)
 starts the build with a shorter request.
 
 ```text
@@ -58,7 +58,7 @@ create city explorer with three.js where i can fly around. city should be genera
 
 **2026-08-23 11:51** · This time the session opened with the `to-tickets`
 skill. The next message supplied the brief that led to the
-[working demo](city-explorer--pi--qwen3.8-27b.html).
+[working demo](city-explorer/city-explorer--pi--qwen3.8-27b.html).
 
 ```text
 create city explorer with three.js where i can fly around. city should be generated procedurally at start
@@ -78,7 +78,7 @@ The first session ran in a different project directory. Replaying its
 successful write and edit reproduces `breakout.html` in commit `44e4462`
 byte for byte.
 
-**2026-10-03 13:33** · [3D rewrite](breakout--pi--gpt-6.1-sol.html)
+**2026-10-03 13:33** · [3D rewrite](breakout/breakout--pi--gpt-6.1-sol.html)
 
 The prompt refers to the original filename, before the demos were renamed.
 
@@ -88,7 +88,7 @@ analyze @breakout.html and make it better, use three.js and actual 3d models mad
 
 ## Sakura Sanctuary
 
-**2026-10-04 12:40** · Pi · OpenAI `gpt-6.1-sol` · [Voxel garden](sakura-sanctuary--pi--gpt-6.1-sol.html)
+**2026-10-04 12:40** · Pi · OpenAI `gpt-6.1-sol` · [Voxel garden](sakura-sanctuary/sakura-sanctuary--pi--gpt-6.1-sol.html)
 
 Google’s Deep Think team published the [original voxel pagoda prompt](https://x.com/GoogleAI/status/1951284436739260452)
 on 2025-08-01 in the [Gemini 2.5 Deep Think announcement](https://blog.google/products-and-platforms/products/gemini/gemini-2-5-deep-think/).
@@ -108,8 +108,8 @@ local llama.cpp sessions with `Qwen4-35B-A3B-Q4_K_M` via `qwen4-local`.
 
 | Session start (UTC) | Thinking | Result |
 | --- | --- | --- |
-| 2026-12-13 16:58 | Off | [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) |
-| 2026-12-13 17:43 | High | [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
+| 2026-12-13 16:58 | Off | [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) |
+| 2026-12-13 17:43 | High | [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
 
 The second run overwrote the first file. The first session's successful
 write contained the complete HTML, so the [side-by-side comparison](README.md#voxel-pagoda-garden)
@@ -131,7 +131,7 @@ See the [comparison and retry results](README.md#hetzner-and-local-qwen4).
 
 This follow-up continued the [17:43 session](#voxel-pagoda-garden) on
 local llama.cpp (`qwen4-local`). Pi kept the original High version and
-wrote [Ultra](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html)
+wrote [Ultra](voxel-pagoda-garden/voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html)
 to a separate file.
 
 ```text
@@ -145,7 +145,8 @@ for the measured voxel counts and changes to the garden.
 
 **2026-08-20 16:02** · Pi · Hetzner Qwen 3.8 27B
 
-The session contains the request but no successful file write.
+The session contains the request but no successful file write. A later
+run produced the [playable demo](pacman/pacman.html).
 
 ```text
 create a pacman clone in one html file with no dependencies
@@ -159,8 +160,8 @@ as a coding benchmark on 2026-03-14.
 
 Pi received the same Octopus Invaders brief on **2026-08-28 16:16** and
 **2026-08-29 13:29**, both times with Qwen 3.8 27B via Hetzner. The second
-run used the `to-tickets` skill. Only the [test draft](space-shooter.test.mjs)
-is present in this repo.
+run used the `to-tickets` skill. See the [test draft](space-shooter.test.mjs)
+and the [playable demo](space-shooter/index.html).
 
 ```text
 build a space shooter game with vanilla JavaScript and canvas. no libraries. no frameworks. multi-file project structure.

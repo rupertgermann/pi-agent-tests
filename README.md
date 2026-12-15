@@ -7,29 +7,34 @@ push to `main`. See [how to add a result](#updating-the-report).
 
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
-and [LM Studio](https://lmstudio.ai). Filenames follow
+and [LM Studio](https://lmstudio.ai). Each project has its own folder.
+Filenames for attributed runs follow
 `demo--agent--model.html`. Garden variants add the thinking level or
 provider before `.html`. For a direct LM Studio run, the app
 takes the agent's place.
 
 | Demo | Agent or app | Model | Provider | Session start (UTC) |
 | --- | --- | --- | --- | --- |
-| [Solar System · top-down](solar-system--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B Q4_K_M | `llama.cpp` | 2026-08-18 21:54 |
-| [Solar System 2 · orbit camera](solar-system2--lm-studio--qwen3.8-27b.html) | LM Studio | Qwen 3.8 27B Q4_K_M | Local | 2026-08-18 15:39 |
-| [City Explorer](city-explorer--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B | Hetzner | 2026-08-23 11:51 |
-| [AFTERGLOW · 3D Breakout](breakout--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-03 13:33 |
-| [Sakura Sanctuary](sakura-sanctuary--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-04 12:40 |
-| [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 16:58 |
-| [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
-| [Voxel Pagoda Garden Ultra · Thinking High](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
-| [GLM 5.3 Flash · Low](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 Flash | Hetzner | 2026-12-14 16:42 |
-| [Qwen4 · High](voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html) | Pi | Qwen4 35B A3B FP8 | Hetzner | 2026-12-14 16:47 |
-| [GLM 5.3 · Low](voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 | Hetzner | 2026-12-14 16:47 |
-| [Kolibri 1 · High](voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | Pi | Kolibri 1 | Hetzner | 2026-12-14 16:48 |
-| [GLM 5.3 Flash · Max](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
+| [Solar System · top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B Q4_K_M | `llama.cpp` | 2026-08-18 21:54 |
+| [Solar System 2 · orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) | LM Studio | Qwen 3.8 27B Q4_K_M | Local | 2026-08-18 15:39 |
+| [City Explorer](city-explorer/city-explorer--pi--qwen3.8-27b.html) | Pi | Qwen 3.8 27B | Hetzner | 2026-08-23 11:51 |
+| [AFTERGLOW · 3D Breakout](breakout/breakout--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-03 13:33 |
+| [Sakura Sanctuary](sakura-sanctuary/sakura-sanctuary--pi--gpt-6.1-sol.html) | Pi | `gpt-6.1-sol` | OpenAI | 2026-10-04 12:40 |
+| [Voxel Pagoda Garden · Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 16:58 |
+| [Voxel Pagoda Garden · Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
+| [Voxel Pagoda Garden Ultra · Thinking High](voxel-pagoda-garden/voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-13 17:43 |
+| [GLM 5.3 Flash · Low](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 Flash | Hetzner | 2026-12-14 16:42 |
+| [Qwen4 · High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html) | Pi | Qwen4 35B A3B FP8 | Hetzner | 2026-12-14 16:47 |
+| [GLM 5.3 · Low](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 | Hetzner | 2026-12-14 16:47 |
+| [Kolibri 1 · High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | Pi | Kolibri 1 | Hetzner | 2026-12-14 16:48 |
+| [GLM 5.3 Flash · Max](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
+
+Other demos include [Solar System Simulation](solar-system/solar-system.html),
+[Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
+and [Octopus Invaders](space-shooter/index.html).
 
 The solar demos and Sakura Sanctuary work offline. City Explorer and
-the Voxel Pagoda gardens load Three.js from a CDN. Breakout needs a
+the Voxel Pagoda gardens load Three.js from a CDN. AFTERGLOW needs a
 [local server](breakout/README.md).
 
 ## Updating the report
@@ -37,7 +42,8 @@ the Voxel Pagoda gardens load Three.js from a CDN. Breakout needs a
 Commit the source files and merge them into `main`. The report picks up the
 following inputs without a manual gallery or workflow edit.
 
-- **Demos** · Add a standalone HTML file. Use `demo--agent--model.html` for
+- **Demos** · Add a standalone HTML file in the project's folder.
+  Use `demo--agent--model.html` for
   automatic labels. An entry in the README demo table can supply a display
   name, model, provider and session date. New or changed demos get a Chrome
   screenshot. A folder with an `index.html` also works. The builder embeds
@@ -112,7 +118,7 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   file byte for byte.
 
 The [space-shooter test draft](space-shooter.test.mjs) matches a Pi write
-using Hetzner's `Qwen3.8-27B` on August 30, 2026. The game itself is absent.
+using Hetzner's `Qwen3.8-27B` on August 30, 2026.
 
 ## Comparing the solar demos
 
@@ -120,7 +126,7 @@ Both runs asked for a browser-based solar system simulation. The Pi prompt
 also specified one dependency-free HTML file. [The local serving notes](llama.cpp.md)
 record that prompt, llama.cpp configurations and throughput measurements.
 
-| | `solar-system--pi--qwen3.8-27b.html` | `solar-system2--lm-studio--qwen3.8-27b.html` |
+| | [Top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | [Orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) |
 | --- | --- | --- |
 | View | fixed top-down, pseudo-3D | rotatable 3D (yaw/pitch, perspective projection) |
 | Orbits | Keplerian, eccentric, J2000 phases → real positions for today | circular, hardcoded phases, compressed radii |
@@ -139,11 +145,11 @@ dependencies, ~665 lines.
 ### Run it
 
 ```bash
-open solar-system--pi--qwen3.8-27b.html
+open solar-system/solar-system--pi--qwen3.8-27b.html
 # or just double-click it
 ```
 
-No build step, no server, works offline. Same for `solar-system2--lm-studio--qwen3.8-27b.html`.
+No build step, no server, works offline. Same for the [orbit-camera demo](solar-system/solar-system2--lm-studio--qwen3.8-27b.html).
 
 ### Features
 
@@ -237,11 +243,11 @@ fetch is the three.js module).
 ### Run it
 
 ```bash
-open city-explorer--pi--qwen3.8-27b.html
+open city-explorer/city-explorer--pi--qwen3.8-27b.html
 # or just double-click it — needs internet for the three.js CDN
 ```
 
-Open [seed 12345](city-explorer--pi--qwen3.8-27b.html#s=12345) to reproduce
+Open [seed 12345](city-explorer/city-explorer--pi--qwen3.8-27b.html#s=12345) to reproduce
 the same city on any machine. Without a hash (or after `R`), the demo picks
 a random seed and writes it to the URL so you can share the city.
 
@@ -276,14 +282,15 @@ a random seed and writes it to the URL so you can share the city.
 
 ### Tests
 
-`city.test.mjs` and `city-explorer.test.mjs` extract the pure
+[`city.test.mjs`](city-explorer/city.test.mjs) and
+[`city-explorer.test.mjs`](city-explorer/city-explorer.test.mjs) extract the pure
 `<script id="city-core">` and `<script id="flight-core">` blocks and run
 them in a `node:vm` sandbox — 53 zero-dependency tests covering the street
 grid, the zoned building plan, seed-hash round-trips, flight physics and
 collision, plus a 500-seed planner fuzz run ad hoc during development.
 
 ```bash
-node --test city.test.mjs city-explorer.test.mjs
+node --test city-explorer/*.test.mjs
 ```
 
 ---
@@ -295,7 +302,7 @@ r158 is embedded; no network connection, server, or build step is needed.
 A WebGL-capable browser is required.
 
 ```bash
-open -a "Google Chrome" sakura-sanctuary--pi--gpt-6.1-sol.html
+open -a "Google Chrome" sakura-sanctuary/sakura-sanctuary--pi--gpt-6.1-sol.html
 ```
 
 ### Features
@@ -361,7 +368,7 @@ Pi used the [same prompt](PROMPTS.md#sakura-sanctuary) and local Qwen4
 model for the Off and High gardens. [Ultra](#voxel-pagoda-garden-ultra)
 extends the High version with a second prompt.
 
-| | [Thinking Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
+| | [Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
 | --- | --- | --- |
 | Pagoda | Three tiers, rounded roofs | Five tiers, gold trim and upturned eaves |
 | Garden | Six cherry trees, winding path, bamboo and stone lanterns | Eight cherry trees, torii gate, stream and arched bridge |
@@ -373,21 +380,21 @@ Both files open directly in a WebGL-capable browser with internet access.
 The trees and flowers vary on each reload.
 
 ```bash
-open -a "Google Chrome" voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html
-open -a "Google Chrome" voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html
+open -a "Google Chrome" voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html
+open -a "Google Chrome" voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html
 ```
 
 ### Voxel Pagoda Garden Ultra
 
-Open [Ultra](voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) alongside
-[Thinking High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html)
+Open [Ultra](voxel-pagoda-garden/voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html) alongside
+[Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html)
 to compare the same five-tier pagoda on a finer grid. Look for the striped
 roof tiles and rings on the spire, the tea house, the raked gravel garden,
 and the rowboat among the lily pads. Drag to orbit and scroll to zoom.
 Both versions load Three.js r160 and OrbitControls from jsDelivr.
 
 ```bash
-open -a "Google Chrome" voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html
+open -a "Google Chrome" voxel-pagoda-garden/voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html
 ```
 
 | Scene detail | Thinking High | Ultra |
@@ -436,7 +443,7 @@ for the timing boundaries and how Pi counted cached context.
 
 [Compare the runs in the interactive report](https://rupertgermann.github.io/pi-agent-tests/#hetzner)
 
-**At 65,536 tokens per response, only [GLM 5.3 Flash](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html)
+**At 65,536 tokens per response, only [GLM 5.3 Flash](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html)
 produced a working GLM garden.** Flash wrote a complete file in its first
 response, then edited it twice. Chrome rendered the floating island and
 the controls for rotation and falling petals worked. The mottled colors
@@ -452,11 +459,11 @@ The harness stopped Pi at its 16-response limit at 805.184 seconds.
 The original is preserved without a reconstructed demo.
 
 **Qwen4 produced the strongest first attempt on Hetzner at 32,768 tokens.** The
-[hosted garden](voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html)
+[hosted garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html)
 took 4.2 seconds longer than local Off and 72% less time than
 local High. Its five-tier pagoda, six cherry trees and 450 drifting petals
 fill the frame. The closer view crops the edges. I prefer the overview in
-[local High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html)
+[local High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html)
 for exploring the stream, bridge and swimming koi.
 
 Pi 1.10.0 sent the [original garden prompt](PROMPTS.md#sakura-sanctuary)
@@ -476,13 +483,13 @@ configuration, we cannot isolate the effect of the output limit.
 | GLM 5.3 Max | 32,768 | No file | 319.626 s | 32,768 | 32,745 | 1,048,576 | 1,168 | 128 | — |
 | GLM 5.3 Max | 65,536 | Syntax error | 802.192 s | 83,605 | 60,366 | 262,144 | 188,406 | 752,000 | 22,238 |
 | GLM 5.3 Flash Max | 32,768 | No file | 412.933 s | 32,768 | 32,750 | 1,048,576 | 1,301 | 0 | — |
-| [GLM 5.3 Flash Max](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | 65,536 | Interactive | 786.867 s | 57,664 | 44,763 | 262,144 | 231,691 | 52,224 | 30,475 |
-| [GLM 5.3 Low](voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | 32,768 | Syntax error | 480.462 s | 52,988 | 33,906 | 1,048,576 | 157,730 | 50,624 | 45,495 |
-| [GLM 5.3 Flash Low](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html) | 32,768 | Script error | 118.473 s | 6,383 | 220 | 1,048,576 | 8,188 | 0 | 14,155 |
-| [Hetzner Qwen4 High](voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html) | 32,768 | Interactive | 71.794 s | 13,085 | 6,271 | 1,048,576 | 1,364 | 0 | 17,448 |
-| [Kolibri 1 High](voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | 32,768 | Static | 58.470 s | 13,123 | 10,375 | 262,144 | 13,067 | 13,088 | 4,455 |
-| [Local Qwen4 Off](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | 8,192 | Animated | 67.567 s | 4,541 | — | 65,536 | 3,921 | 0 | 15,654 |
-| [Local Qwen4 High](voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | 8,192 | Interactive | 257.544 s | 17,068 | — | 65,536 | 4,073 | 104,284 | 17,570 |
+| [GLM 5.3 Flash Max](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | 65,536 | Interactive | 786.867 s | 57,664 | 44,763 | 262,144 | 231,691 | 52,224 | 30,475 |
+| [GLM 5.3 Low](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | 32,768 | Syntax error | 480.462 s | 52,988 | 33,906 | 1,048,576 | 157,730 | 50,624 | 45,495 |
+| [GLM 5.3 Flash Low](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html) | 32,768 | Script error | 118.473 s | 6,383 | 220 | 1,048,576 | 8,188 | 0 | 14,155 |
+| [Hetzner Qwen4 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--hetzner.html) | 32,768 | Interactive | 71.794 s | 13,085 | 6,271 | 1,048,576 | 1,364 | 0 | 17,448 |
+| [Kolibri 1 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | 32,768 | Static | 58.470 s | 13,123 | 10,375 | 262,144 | 13,067 | 13,088 | 4,455 |
+| [Local Qwen4 Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | 8,192 | Animated | 67.567 s | 4,541 | — | 65,536 | 3,921 | 0 | 15,654 |
+| [Local Qwen4 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | 8,192 | Interactive | 257.544 s | 17,068 | — | 65,536 | 4,073 | 104,284 | 17,570 |
 
 Elapsed time runs from the user message to the last successful file change
 or the end of a run that produced no file. Limits apply per response. Totals include all
@@ -494,18 +501,18 @@ Q4_K_M sessions used different tools and context, and High hit an 8,192-token
 limit. Hetzner serves Qwen4 in FP8. Ultra used a follow-up prompt and is
 excluded.
 
-- [Kolibri](voxel-pagoda-garden--pi--kolibri-1--hetzner.html) finished first.
+- [Kolibri](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) finished first.
   Its tiers float apart above a brown plane. Four trees and six pink cubes
   suggest a garden, with no camera controls or moving objects.
 - [GLM 5.3's Low output](hetzner/originals/glm-5.3-low.html.txt) stalled on the
   loading screen. Codex changed one Unicode minus to an ASCII minus in the
-  [repaired demo](voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html).
+  [repaired demo](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html).
   It shows a floating island with a tea house and a day/night switch.
   The retry hit the response limit, then wrote the file in five pieces.
   The harness stopped Pi after its eleventh response at 527 seconds while
   it was reading back the file. The last edit was at 480.462 seconds.
 - [Flash's original Low output](hetzner/originals/glm-5.3-flash-low.html.txt)
-  stopped at an undefined `z`. In the [separate repaired demo](voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html),
+  stopped at an undefined `z`. In the [separate repaired demo](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-low-repaired.html),
   Codex removed the stray `z +` from the path coordinate and fixed a loop
   increment from `p++` to `pz++`. The table scores the original.
 

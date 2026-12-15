@@ -1,6 +1,6 @@
 # AFTERGLOW / 3D
 
-A Three.js upgrade of [`../breakout--pi--gpt-6.1-sol.html`](../breakout--pi--gpt-6.1-sol.html). All ten model
+[AFTERGLOW](breakout--pi--gpt-6.1-sol.html) is a Three.js game. All ten model
 roots were authored locally with Blender 5.2.1, exported as a GLB library,
 and imported by `GLTFLoader`. No Three.js boxes stand in for the paddle,
 bricks, ball, pickups, or cabinet. The runtime uses small procedural meshes

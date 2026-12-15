@@ -1007,31 +1007,31 @@ const fmt=(n,f=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:f,max
  "test": "// Tests for the pure logic of space-shooter/ (ticket #6 — scaffold).\n//\n// Seams under test (public, no DOM):\n//   1. Config  — spec constants (enemy sizes, bullet speeds, lerp, palette).\n//   2. GameCore.applyEvent   — pure state machine (states + transitions).\n//   3. GameCore.eventForInput — raw input → state event mapping.\n//   4. GameCore.shipStep     — per-frame lerp movement.\n//   5. index.html / css / JSDoc / README — structural spec compliance.\n//\n// The shipped files ARE the tested code: js/*.js are eval'd in a vm sandbox\n// (no DOM), index.html and css/styles.css are read as text. Zero build step,\n// zero dependencies (node:test + node:vm only).\n//\n// Run: node --test space-shooter.test.mjs\n\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync, existsSync } from 'node:fs';\nimport vm from 'node:vm';\nimport { fileURLToPath } from 'node:url';\n\nconst ROOT = fileURLToPath(new URL('./', import.meta.url));\nconst dir = (p) => `${ROOT}space-shooter/${p}`;\nconst read = (p) => readFileSync(dir(p), 'utf8');\n\n// ---- vm sandbox loading (same code that ships) ----\nfunction loadJs(file) {\n  const sandbox = {};\n  vm.createContext(sandbox);\n  vm.runInContext(read(`js/${file}`), sandbox, { filename: `space-shooter/js/${file}` });\n  return sandbox;\n}\n\n// ================= 1. Config =================\n\n// Spec literals (independent source of truth, from ticket #6 + the game spec):\nconst ENEMY_SIZES = { small: 36, medium: 48, baby: 20, boss: 150 };\nconst BULLET_SPEEDS = [8, 10, 12, 14]; // tier 1..4\nconst SHIP_LERP = 0.35;\n\ntest('Config: enemy sizes match spec (small 36, medium 48, baby 20, boss 150)', () => {\n  const { Config } = loadJs('config.js');\n  assert.deepEqual(Config.enemies.sizes, ENEMY_SIZES);\n});\n\ntest('Config: bullet speeds per tier match spec (8/10/12/14)', () => {\n  const { Config } = loadJs('config.js');\n  assert.deepEqual(Config.bullets.speeds, BULLET_SPEEDS);\n});\n\ntest('Config: ship lerp factor is 0.35', () => {\n  const { Config } = loadJs('config.js');\n  assert.equal(Config.ship.lerp, SHIP_LERP);\n});\n\ntest('Config: dark space background and tier-1 glow colors', () => {\n  const { Config } = loadJs('config.js');\n  assert.equal(Config.canvas.background, '#0D1117');\n  assert.equal(Config.ship.glow.tier1, '#4ECDC4');\n});",
  "manifest": [
   "ed3c3f4:sakura-sanctuary.html",
-  "voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html",
-  "voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html",
-  "sakura-sanctuary--pi--gpt-6.1-sol.html",
-  "voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html",
-  "solar-system--pi--qwen3.8-27b.html",
-  "solar-system2--lm-studio--qwen3.8-27b.html",
+  "voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html",
+  "voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html",
+  "sakura-sanctuary/sakura-sanctuary--pi--gpt-6.1-sol.html",
+  "voxel-pagoda-garden/voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html",
+  "solar-system/solar-system--pi--qwen3.8-27b.html",
+  "solar-system/solar-system2--lm-studio--qwen3.8-27b.html",
   "44e4462:breakout.html",
-  "breakout--pi--gpt-6.1-sol.html + breakout/ (Vite)",
-  "city-explorer--pi--qwen3.8-27b.html",
-  "pacman.html",
+  "breakout/breakout--pi--gpt-6.1-sol.html (Vite)",
+  "city-explorer/city-explorer--pi--qwen3.8-27b.html",
+  "pacman/pacman.html",
   "space-shooter.test.mjs"
  ],
  "license": "The MIT License\n\nCopyright © 2010-2025 three.js authors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n",
  "entries": {
   "sakura1": "ed3c3f4:sakura-sanctuary.html",
-  "off": "voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html",
-  "high": "voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html",
-  "sakura": "sakura-sanctuary--pi--gpt-6.1-sol.html",
-  "ultra": "voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html",
-  "solar": "solar-system--pi--qwen3.8-27b.html",
-  "orbit": "solar-system2--lm-studio--qwen3.8-27b.html",
+  "off": "voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html",
+  "high": "voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html",
+  "sakura": "sakura-sanctuary/sakura-sanctuary--pi--gpt-6.1-sol.html",
+  "ultra": "voxel-pagoda-garden/voxel-pagoda-garden-ultra--pi--qwen4-35b-a3b--thinking-high.html",
+  "solar": "solar-system/solar-system--pi--qwen3.8-27b.html",
+  "orbit": "solar-system/solar-system2--lm-studio--qwen3.8-27b.html",
   "arcade": "44e4462:breakout.html",
-  "blender": "breakout--pi--gpt-6.1-sol.html",
-  "city": "city-explorer--pi--qwen3.8-27b.html",
-  "pac": "pacman.html"
+  "blender": "breakout/breakout--pi--gpt-6.1-sol.html",
+  "city": "city-explorer/city-explorer--pi--qwen3.8-27b.html",
+  "pac": "pacman/pacman.html"
  },
  "date": "2026-12-13",
  "demos": [],
@@ -1135,7 +1135,7 @@ if(!gardenRuns.length){
  const more=[];
  for(const demo of data.demos){
    const {id,file,project,title,agent,model,variant,provider,date}=demo;
-   const group=groups.find(g=>g[4].some(key=>data.entries[key]?.split('--')[0]===project));
+   const group=groups.find(g=>g[4].some(key=>data.entries[key]?.split('/').pop().split('--')[0]===project));
    const siblings=group?.[4]??more;
    const mate=data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??choices[0];
    const details=[agent,model,variant,provider,date].filter(Boolean).join(' · ');

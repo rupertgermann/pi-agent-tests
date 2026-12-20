@@ -84,6 +84,24 @@ from generation totals. All 43 V9 requests returned HTTP 200. No OpenAI calls
 or fees were incurred. Each generation ran once per mode, so timing differences
 cannot be attributed to vision alone.
 
+### Qwen4 35B · Installed V9 vision check
+
+On 21 December 2026 a separate llama.cpp session replayed the C02 ring
+review with the original PNG and graph under heavy memory pressure. The
+model was Qwen4-35B-A3B-Q4_K_M with the Q8_0 projector, 16,384 context
+tokens, 18 GPU layers and repacking disabled. Both calls were local.
+
+| Image review | Client limit | Result | Server time | Cached prompt tokens |
+| --- | ---: | --- | ---: | ---: |
+| Ring, first attempt | 600 s | Client timeout | Incomplete | — |
+| Ring, same input | 920 s | No issue reported | 91.226 s | 1,830 of 1,834 |
+
+The retry reused nearly all of the prompt. It confirms the image path,
+but its latency cannot predict a fresh run. The two calls are separate
+from the generation benchmark above. The new local compiler also produced
+seven of 200 book previews and both controls without model requests.
+Those previews do not count as Qwen completions.
+
 ### Qwen4 35B · Crochet Diagram Maker V8 baseline
 
 On 20 December 2026 the app produced **0 of 5 book charts** and **1 of 2 short controls**

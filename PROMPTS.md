@@ -7,7 +7,7 @@ the instructions Pi inserts when a skill runs are omitted.
 
 | Project | What the prompt started |
 | --- | --- |
-| [Solar System](#solar-system) | Two local Pi runs with the same prompt |
+| [Solar System](#solar-system) | Three local Pi runs with the same prompt |
 | [City Explorer](#city-explorer) | Three attempts, including the run that produced tickets #1–#5 |
 | [AFTERGLOW](#afterglow) | The original 2D game and the 3D rewrite |
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
@@ -24,6 +24,10 @@ included for comparison.
 On 2026-08-18, Pi ran Qwen 3.8 27B via llama.cpp twice with this prompt.
 The 21:41 run used IQ3_XXS. The 21:54 run used Q4_K_M and produced the
 [top-down demo](solar-system/solar-system--pi--qwen3.8-27b.html).
+
+On 2026-12-20, Pi ran Mistral 5 Nano 95B via OXIL with the same prompt.
+The session started at 19:51 and received the request at 21:07. It produced
+the [Mistral 5 Nano demo](solar-system/solar-system--pi--mistral-5-nano-95b.html).
 
 ```text
 write a solar system simulation that i can run in my browser. single html file. no dependencies.

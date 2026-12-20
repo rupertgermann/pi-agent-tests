@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Solar System — Interactive Atlas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #eef3fb;
+      --muted: #8995a8;
+      --line: rgba(255, 255, 255, 0.09);
+      --panel: rgba(12, 18, 29, 0.82);
+      --accent: #f3c66d;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #050810;
+      color: var(--ink);
+      font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    #space {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(3, 6, 12, 0.42), transparent 22%, transparent 75%, rgba(3, 6, 12, 0.5)),
+        radial-gradient(circle at center, transparent 45%, rgba(2, 4, 9, 0.42) 100%);
+    }
+
+    .topbar {
+      position: fixed;
+      top: 28px;
+      left: 32px;
+      right: 32px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(12, 18, 29, 0.62);
+      color: var(--accent);
+      backdrop-filter: blur(12px);
+    }
+    .eyebrow {
+      margin-bottom: 4px;
+      color: #8491a5;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+    }
+    h1 {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 500;
+      letter-spacing: -0.035em;
+    }
+
+    .top-meta { display: flex; align-items: center; gap: 22px; }
+    .system-meta {
+      color: #aab5c5;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-align: right;
+    }
+    .system-meta span {
+      display: block;
+      margin-top: 6px;
+      color: #667389;
+      font-size: 9px;
+      letter-spacing: 0.12em;
+    }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(12, 18, 29, 0.62);
+      color: #a9b5c5;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      backdrop-filter: blur(12px);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #79d9a5;
+      box-shadow: 0 0 10px rgba(121, 217, 165, 0.65);
+    }
+    .status-pill.paused .status-dot {
+      background: #f3c66d;
+      box-shadow: 0 0 10px rgba(243, 198, 109, 0.45);
+    }
+
+    .object-panel {
+      position: fixed;
+      top: 104px;
+      right: 28px;
+      width: 260px;
+      max-height: calc(100vh - 220px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(20px);
+      scrollbar-width: thin;
+      scrollbar-color: #344054 transparent;
+    }
+
+    .panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      color: #8996a9;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+    }
+    .panel-heading span:last-child { color: #4f5d72; }
+
+    .planet-list { display: grid; gap: 3px; }
+    .planet-index-button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 10px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 8px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background 150ms ease, transform 150ms ease;
+    }
+    .planet-index-button:hover {
+      background: rgba(255, 255, 255, 0.055);
+      transform: translateX(-2px);
+    }
+    .planet-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--planet-color);
+      box-shadow: 0 0 9px color-mix(in srgb, var(--planet-color) 45%, transparent);
+    }
+    .planet-index-name { font-size: 12px; font-weight: 500; }
+    .planet-index-period { color: #6f7c90; font-size: 10px; }
+    .panel-note {
+      margin: 13px 8px 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: #647187;
+      font-size: 9px;
+      line-height: 1.6;
+    }
+
+    .detail-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .back-button, .close-button {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .back-button {
+      padding: 0;
+      color: #8491a5;
+      font-size: 10px;
+    }
+    .back-button:hover, .close-button:hover { color: #fff; }
+    .close-button {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05);
+      color: #8491a5;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .planet-identity { display: flex; align-items: center; gap: 13px; }
+    .detail-orb {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--planet-color);
+      box-shadow: inset -8px -6px 12px rgba(0, 0, 0, 0.45), 0 0 24px color-mix(in srgb, var(--planet-color) 25%, transparent);
+    }
+    .detail-type {
+      color: #7d8a9e;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+    }
+    .detail-name {
+      margin: 3px 0 0;
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.04em;
+    }
+
+    .detail-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      margin: 22px 0 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--line);
+    }
+    .stat {
+      padding: 11px;
+      background: rgba(10, 15, 25, 0.96);
+    }
+    .stat-label {
+      display: block;
+      margin-bottom: 5px;
+      color: #69768a;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .stat-value { color: #d5dce7; font-size: 11px; }
+
+    .fact {
+      margin: 0 0 18px;
+      color: #929dae;
+      font-size: 11px;
+      line-height: 1.65;
+    }
+    .track-button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid rgba(243, 198, 109, 0.22);
+      border-radius: 9px;
+      background: rgba(243, 198, 109, 0.08);
+      color: #e7c77f;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .track-button:hover, .track-button.active { background: rgba(243, 198, 109, 0.16); }
+
+    .controls {
+      position: fixed;
+      left: 28px;
+      bottom: 28px;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--panel);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(20px);
+    }
+    .control-row { display: flex; align-items: center; gap: 8px; }
+    .control-button {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.045);
+      color: #aab5c4;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .control-button:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+    .control-button.primary { background: rgba(243, 198, 109, 0.12); color: #edcb82; }
+    .control-button[aria-pressed="false"] { opacity: 0.42; }
+    .icon-button { width: 36px; padding: 0; }
+    .control-button svg { width: 14px; height: 14px; flex: 0 0 auto; }
+
+    .speed-control { width: 154px; padding: 0 8px; }
+    .speed-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      color: #748196;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+    .speed-label output { color: #d6dee9; font-size: 10px; letter-spacing: 0; }
+    input[type="range"] {
+      width: 100%;
+      height: 12px;
+      margin: 0;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 2px;
+      background: #354154;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      width: 11px;
+      height: 11px;
+      margin-top: -4.5px;
+      appearance: none;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(243, 198, 109, 0.1);
+    }
+    input[type="range"]::-moz-range-track { height: 2px; background: #354154; }
+    input[type="range"]::-moz-range-thumb {
+      width: 11px;
+      height: 11px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .zoom-readout {
+      position: fixed;
+      right: 30px;
+      bottom: 30px;
+      color: #66748a;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-align: right;
+      pointer-events: none;
+    }
+    .zoom-readout span:first-child {
+      display: block;
+      margin-bottom: 6px;
+      color: #aab5c4;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 104px;
+      z-index: 5;
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(12, 18, 29, 0.94);
+      color: #c5ceda;
+      font-size: 10px;
+      opacity: 0;
+      transform: translate(-50%, 8px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 1000px) {
+      .zoom-readout { display: none; }
+      .object-panel { right: 16px; width: 230px; }
+      .controls { left: 16px; bottom: 16px; }
+      .topbar { left: 20px; right: 20px; }
+    }
+
+    @media (max-width: 700px) {
+      .topbar { top: 18px; left: 16px; right: 16px; }
+      .brand { gap: 9px; }
+      .brand-mark { width: 36px; height: 36px; border-radius: 10px; }
+      .brand-mark svg { width: 23px; }
+      h1 { font-size: 19px; }
+      .eyebrow { font-size: 7px; }
+      .system-meta { display: none; }
+      .status-pill { padding: 8px 10px; font-size: 7px; }
+
+      .object-panel:not(.has-selection) { display: none; }
+      .object-panel.has-selection {
+        top: auto;
+        left: 16px;
+        right: 16px;
+        bottom: 166px;
+        width: auto;
+        max-height: 182px;
+        padding: 14px;
+        border-radius: 14px;
+      }
+      .detail-top { margin-bottom: 10px; }
+      .detail-orb { width: 30px; height: 30px; }
+      .detail-name { font-size: 21px; }
+      .detail-stats { margin: 12px 0; }
+      .stat { padding: 8px; }
+      .fact { display: none; }
+      .track-button { padding: 8px; }
+
+      .controls { left: 16px; right: 16px; bottom: 16px; padding: 9px; }
+      .control-row { flex-wrap: wrap; gap: 7px; }
+      .speed-control { order: 5; width: 100%; flex-basis: 100%; padding: 3px 8px 0; }
+      .control-button { min-height: 34px; padding: 0 10px; }
+      .icon-button { width: 34px; }
+      .toast { bottom: 154px; white-space: nowrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="space" aria-label="Animated top-down solar system. Drag to pan, scroll to zoom, and select a planet for details."></canvas>
+  <div class="vignette"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="3" fill="currentColor"/>
+          <ellipse cx="14" cy="14" rx="11" ry="5.5" transform="rotate(-35 14 14)" stroke="currentColor" stroke-width="1"/>
+          <circle cx="23" cy="8" r="1.5" fill="#eef3fb"/>
+        </svg>
+      </div>
+      <div>
+        <div class="eyebrow">INTERACTIVE ATLAS</div>
+        <h1>Solar System</h1>
+      </div>
+    </div>
+    <div class="top-meta">
+      <div class="system-meta">SOL–01<span>8 PLANETS · 1 STAR</span></div>
+      <div class="status-pill" id="statusPill"><span class="status-dot"></span><span id="statusText">SIMULATION RUNNING</span></div>
+    </div>
+  </header>
+
+  <aside class="object-panel" id="objectPanel" aria-label="Solar system objects">
+    <section id="indexView">
+      <div class="panel-heading"><span>PLANET INDEX</span><span>08</span></div>
+      <div class="planet-list" id="planetList"></div>
+      <div class="panel-note">Orbits, sizes, and spacing are illustrative.<br>Select a planet to explore.</div>
+    </section>
+
+    <section id="detailView" hidden>
+      <div class="detail-top">
+        <button class="back-button" id="backButton">← All bodies</button>
+        <button class="close-button" id="closeButton" aria-label="Close planet details">×</button>
+      </div>
+      <div class="planet-identity">
+        <div class="detail-orb" id="detailOrb"></div>
+        <div>
+          <div class="detail-type" id="detailType"></div>
+          <h2 class="detail-name" id="detailName"></h2>
+        </div>
+      </div>
+      <div class="detail-stats">
+        <div class="stat"><span class="stat-label">Orbital period</span><span class="stat-value" id="detailPeriod"></span></div>
+        <div class="stat"><span class="stat-label">Diameter</span><span class="stat-value" id="detailDiameter"></span></div>
+        <div class="stat"><span class="stat-label">From the Sun</span><span class="stat-value" id="detailDistance"></span></div>
+        <div class="stat"><span class="stat-label">Classification</span><span class="stat-value" id="detailClass"></span></div>
+      </div>
+      <p class="fact" id="detailFact"></p>
+      <button class="track-button" id="trackButton">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="3" stroke="currentColor"/>
+          <path d="M7 1v2M7 11v2M1 7h2M11 7h2" stroke="currentColor"/>
+        </svg>
+        <span id="trackLabel">Track planet</span>
+      </button>
+    </section>
+  </aside>
+
+  <section class="controls" aria-label="Simulation controls">
+    <div class="control-row">
+      <button class="control-button primary" id="pauseButton" title="Pause or resume (Space)"></button>
+      <div class="speed-control">
+        <label class="speed-label" for="speedInput"><span>Time warp</span><output id="speedOutput">1.0×</output></label>
+        <input id="speedInput" type="range" min="0.1" max="4" step="0.1" value="1" aria-label="Simulation speed">
+      </div>
+      <button class="control-button" id="orbitsButton" aria-pressed="true" title="Toggle orbit paths (O)">Orbits</button>
+      <button class="control-button" id="labelsButton" aria-pressed="true" title="Toggle labels (L)">Labels</button>
+      <button class="control-button icon-button" id="resetButton" title="Reset view (R)" aria-label="Reset view">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M13.2 5.2A6 6 0 1 0 14 9M13.2 5.2V1.8M13.2 5.2H9.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <div class="zoom-readout"><span id="zoomValue">100%</span>DRAG TO PAN · SCROLL TO ZOOM</div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    'use strict';
+
+    const canvas = document.getElementById('space');
+    const ctx = canvas.getContext('2d');
+    const TAU = Math.PI * 2;
+
+    const planets = [
+      { name: 'Mercury', color: '#b8b0a4', light: '#e8e0d4', dark: '#5d5752', size: 3.0, orbit: 76, period: '88 days', periodValue: 0.241, diameter: '4,879 km', distance: '57.9M km', type: 'TERRESTRIAL PLANET', classification: 'Rocky', fact: 'A year on Mercury lasts just 88 Earth days. Its orbit is the fastest in the solar system.', angle: 0.2 },
+      { name: 'Venus', color: '#d9ad72', light: '#f6d8a0', dark: '#755334', size: 4.5, orbit: 105, period: '225 days', periodValue: 0.615, diameter: '12,104 km', distance: '108.2M km', type: 'TERRESTRIAL PLANET', classification: 'Rocky', fact: 'Its thick carbon-dioxide atmosphere traps heat, making Venus the hottest planet.', angle: 1.4 },
+      { name: 'Earth', color: '#4b9fc4', light: '#91d6e8', dark: '#173c59', size: 4.8, orbit: 138, period: '365.25 days', periodValue: 1, diameter: '12,756 km', distance: '149.6M km', type: 'TERRESTRIAL PLANET', classification: 'Rocky', fact: 'The only world known to harbor life. Its liquid-water oceans cover about 71% of the surface.', angle: 2.7 },
+      { name: 'Mars', color: '#c96f4a', light: '#edaa78', dark: '#673526', size: 3.8, orbit: 175, period: '687 days', periodValue: 1.881, diameter: '6,792 km', distance: '227.9M km', type: 'TERRESTRIAL PLANET', classification: 'Rocky', fact: 'Olympus Mons is the largest volcano in the solar system, roughly three times the height of Everest.', angle: 4.1 },
+      { name: 'Jupiter', color: '#d5b28c', light: '#f1d8b8', dark: '#7d5b47', size: 9.0, orbit: 235, period: '11.86 years', periodValue: 11.86, diameter: '139,820 km', distance: '778.6M km', type: 'GAS GIANT', classification: 'Gaseous', fact: 'Jupiter is more massive than all the other planets combined. Its Great Red Spot is a giant storm.', angle: 5.3 },
+      { name: 'Saturn', color: '#d8c28f', light: '#f1e2b6', dark: '#776748', size: 7.5, orbit: 295, period: '29.45 years', periodValue: 29.45, diameter: '116,460 km', distance: '1.43B km', type: 'GAS GIANT', classification: 'Gaseous', fact: 'Saturn’s brilliant rings are mostly water ice, ranging from dust grains to house-sized chunks.', angle: 0.8 },
+      { name: 'Uranus', color: '#9ed6d5', light: '#d2f2ed', dark: '#477d82', size: 6.5, orbit: 350, period: '84 years', periodValue: 84, diameter: '50,724 km', distance: '2.87B km', type: 'ICE GIANT', classification: 'Icy', fact: 'Uranus rotates on its side, likely because of a collision early in its history.', angle: 2.1 },
+      { name: 'Neptune', color: '#5279c9', light: '#8fa9ef', dark: '#263b78', size: 6.0, orbit: 410, period: '164.8 years', periodValue: 164.8, diameter: '49,244 km', distance: '4.50B km', type: 'ICE GIANT', classification: 'Icy', fact: 'Neptune has some of the fastest winds in the solar system, exceeding 2,000 km per hour.', angle: 3.4 }
+    ];
+
+    // Deterministic randomness keeps the star field and asteroid belt stable.
+    let seed = 7319;
+    function random() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    const stars = Array.from({ length: 170 }, () => ({
+      x: random(), y: random(), radius: 0.3 + random() * 1.15,
+      alpha: 0.18 + random() * 0.55, phase: random() * TAU
+    }));
+    const asteroids = Array.from({ length: 105 }, () => ({
+      angle: random() * TAU, radius: 198 + random() * 22,
+      size: 0.45 + random() * 0.75, speed: 0.65 + random() * 0.55
+    }));
+
+    const objectPanel = document.getElementById('objectPanel');
+    const indexView = document.getElementById('indexView');
+    const detailView = document.getElementById('detailView');
+    const pauseButton = document.getElementById('pauseButton');
+    const statusPill = document.getElementById('statusPill');
+    const statusText = document.getElementById('statusText');
+    const speedInput = document.getElementById('speedInput');
+    const speedOutput = document.getElementById('speedOutput');
+    const orbitsButton = document.getElementById('orbitsButton');
+    const labelsButton = document.getElementById('labelsButton');
+    const zoomValue = document.getElementById('zoomValue');
+    const trackButton = document.getElementById('trackButton');
+    const trackLabel = document.getElementById('trackLabel');
+    const toast = document.getElementById('toast');
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let speed = 1;
+    let showOrbits = true;
+    let showLabels = true;
+    let zoom = 1;
+    let pan = { x: 0, y: 0 };
+    let follow = null;
+    let selected = null;
+    let hovered = null;
+    let beltRotation = 0;
+    let toastTimer;
+    const positions = new Array(planets.length);
+    const worldPositions = new Array(planets.length);
+    const pointer = { down: false, dragged: false, startX: 0, startY: 0, panX: 0, panY: 0 };
+
+    function buildPlanetIndex() {
+      const list = document.getElementById('planetList');
+      planets.forEach((planet, index) => {
+        const button = document.createElement('button');
+        button.className = 'planet-index-button';
+        button.style.setProperty('--planet-color', planet.color);
+        button.innerHTML = `<span class="planet-dot"></span><span class="planet-index-name">${planet.name}</span><span class="planet-index-period">${planet.period}</span>`;
+        button.addEventListener('click', () => selectPlanet(index));
+        list.appendChild(button);
+      });
+    }
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    }
+
+    function updatePauseUI() {
+      pauseButton.innerHTML = paused
+        ? '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3.5 12 8l-7 4.5v-9Z" fill="currentColor"/></svg><span>Resume</span>'
+        : '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Pause</span>';
+      statusPill.classList.toggle('paused', paused);
+      statusText.textContent = paused ? 'SIMULATION PAUSED' : 'SIMULATION RUNNING';
+    }
+
+    function togglePause() {
+      paused = !paused;
+      updatePauseUI();
+    }
+
+    function updateZoom() {
+      zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    function resetView() {
+      zoom = 1;
+      pan = { x: 0, y: 0 };
+      follow = null;
+      updateZoom();
+      updateTrackUI();
+    }
+
+    function showToast(message) {
+      clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.add('show');
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    function selectPlanet(index) {
+      selected = index;
+      const planet = planets[index];
+      indexView.hidden = true;
+      detailView.hidden = false;
+      objectPanel.classList.add('has-selection');
+      document.getElementById('detailOrb').style.setProperty('--planet-color', planet.color);
+      document.getElementById('detailType').textContent = planet.type;
+      document.getElementById('detailName').textContent = planet.name;
+      document.getElementById('detailPeriod').textContent = planet.period;
+      document.getElementById('detailDiameter').textContent = planet.diameter;
+      document.getElementById('detailDistance').textContent = planet.distance;
+      document.getElementById('detailClass').textContent = planet.classification;
+      document.getElementById('detailFact').textContent = planet.fact;
+      updateTrackUI();
+    }
+
+    function clearSelection() {
+      selected = null;
+      follow = null;
+      detailView.hidden = true;
+      indexView.hidden = false;
+      objectPanel.classList.remove('has-selection');
+    }
+
+    function updateTrackUI() {
+      const active = selected !== null && follow === selected;
+      trackButton.classList.toggle('active', active);
+      trackLabel.textContent = active ? `Tracking ${planets[selected].name}` : 'Track planet';
+    }
+
+    function planetAt(x, y) {
+      for (let i = planets.length - 1; i >= 0; i--) {
+        const position = positions[i];
+        if (!position) continue;
+        const hitRadius = Math.max(14, position.r + 7);
+        if ((x - position.x) ** 2 + (y - position.y) ** 2 <= hitRadius ** 2) return i;
+      }
+      return null;
+    }
+
+    function drawBackground(now) {
+      ctx.fillStyle = '#050810';
+      ctx.fillRect(0, 0, width, height);
+
+      const nebula = ctx.createRadialGradient(width * 0.32, height * 0.25, 0, width * 0.32, height * 0.25, Math.max(width, height) * 0.65);
+      nebula.addColorStop(0, 'rgba(35, 63, 104, 0.12)');
+      nebula.addColorStop(0.5, 'rgba(18, 30, 58, 0.05)');
+      nebula.addColorStop(1, 'rgba(5, 8, 16, 0)');
+      ctx.fillStyle = nebula;
+      ctx.fillRect(0, 0, width, height);
+
+      for (const star of stars) {
+        const alpha = star.alpha * (0.78 + 0.22 * Math.sin(now * 0.001 + star.phase));
+        ctx.beginPath();
+        ctx.arc(star.x * width, star.y * height, star.radius, 0, TAU);
+        ctx.fillStyle = `rgba(205, 220, 245, ${alpha})`;
+        ctx.fill();
+      }
+    }
+
+    function drawSun(x, y, radius) {
+      const glowRadius = Math.max(34, radius * 4.2);
+      const glow = ctx.createRadialGradient(x, y, radius * 0.3, x, y, glowRadius);
+      glow.addColorStop(0, 'rgba(255, 190, 85, 0.28)');
+      glow.addColorStop(0.35, 'rgba(255, 157, 55, 0.11)');
+      glow.addColorStop(1, 'rgba(255, 140, 40, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, glowRadius, 0, TAU);
+      ctx.fill();
+
+      const core = ctx.createRadialGradient(x - radius * 0.25, y - radius * 0.25, radius * 0.08, x, y, radius);
+      core.addColorStop(0, '#fff8cf');
+      core.addColorStop(0.35, '#ffd875');
+      core.addColorStop(0.75, '#f5a344');
+      core.addColorStop(1, '#c65b27');
+      ctx.fillStyle = core;
+      ctx.shadowColor = 'rgba(255, 178, 66, 0.65)';
+      ctx.shadowBlur = radius * 0.8;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, TAU);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function drawAsteroids(cx, cy, scale) {
+      ctx.fillStyle = 'rgba(181, 174, 157, 0.38)';
+      for (const asteroid of asteroids) {
+        const angle = asteroid.angle + beltRotation * asteroid.speed;
+        const radius = asteroid.radius * scale;
+        const size = Math.max(0.45, asteroid.size * scale);
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, size, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    function drawPlanet(planet, index, position, cx, cy, now) {
+      const { x, y, r } = position;
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (planet.name === 'Saturn') {
+        ctx.save();
+        ctx.rotate(-0.35);
+        ctx.strokeStyle = 'rgba(222, 202, 155, 0.58)';
+        ctx.lineWidth = Math.max(1, r * 0.32);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.85, r * 0.62, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const lightAngle = Math.atan2(cy - y, cx - x);
+      const gradient = ctx.createRadialGradient(
+        Math.cos(lightAngle) * r * 0.38, Math.sin(lightAngle) * r * 0.38, r * 0.05,
+        0, 0, r * 1.12
+      );
+      gradient.addColorStop(0, planet.light);
+      gradient.addColorStop(0.48, planet.color);
+      gradient.addColorStop(1, planet.dark);
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fill();
+
+      if (['Earth', 'Jupiter', 'Saturn'].includes(planet.name)) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, TAU);
+        ctx.clip();
+        if (planet.name === 'Earth') {
+          ctx.fillStyle = 'rgba(91, 145, 91, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.25, -r * 0.12, r * 0.38, r * 0.23, -0.45, 0, TAU);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(r * 0.35, r * 0.3, r * 0.25, r * 0.18, 0.4, 0, TAU);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = 'rgba(74, 51, 43, 0.32)';
+          ctx.lineWidth = Math.max(0.6, r * 0.16);
+          for (const offset of [-0.42, 0.05, 0.43]) {
+            ctx.beginPath();
+            ctx.moveTo(-r, offset * r);
+            ctx.lineTo(r, offset * r);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      if (planet.name === 'Saturn') {
+        ctx.save();
+        ctx.rotate(-0.35);
+        ctx.strokeStyle = 'rgba(239, 218, 169, 0.72)';
+        ctx.lineWidth = Math.max(1, r * 0.32);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.85, r * 0.62, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (planet.name === 'Earth') {
+        const moonAngle = now * 0.0012;
+        const moonX = Math.cos(moonAngle) * r * 2.25;
+        const moonY = Math.sin(moonAngle) * r * 2.25;
+        ctx.fillStyle = '#b9bec5';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, Math.max(0.8, r * 0.16), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (hovered === index || selected === index) {
+        ctx.save();
+        ctx.strokeStyle = selected === index ? '#f3c66d' : 'rgba(255, 255, 255, 0.58)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash(selected === index ? [3, 4] : []);
+        ctx.lineDashOffset = -now * 0.008;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 6, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (showLabels) {
+        ctx.font = '600 10px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = selected === index ? '#f3d58f' : 'rgba(202, 213, 228, 0.72)';
+        ctx.fillText(planet.name.toUpperCase(), x + r + 8, y - r - 4);
+      }
+    }
+
+    function draw(now) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBackground(now);
+
+      // Keep the system centered in the space not occupied by the object panel.
+      const panelSpace = width > 700 ? 280 : 0;
+      const availableWidth = width - panelSpace;
+      const baseScale = Math.min(availableWidth, height) / 900;
+      const scale = baseScale * zoom;
+
+      if (follow !== null) {
+        const world = worldPositions[follow];
+        pan.x = -world.x * scale;
+        pan.y = -world.y * scale;
+      }
+
+      const cx = availableWidth / 2 + pan.x;
+      const cy = height / 2 + pan.y;
+
+      if (showOrbits) {
+        planets.forEach((planet, index) => {
+          ctx.save();
+          ctx.strokeStyle = selected === index ? 'rgba(243, 198, 109, 0.48)' : 'rgba(154, 177, 205, 0.16)';
+          ctx.lineWidth = selected === index ? 1.1 : 0.75;
+          ctx.setLineDash(selected === index ? [4, 5] : []);
+          ctx.lineDashOffset = -now * 0.006;
+          ctx.beginPath();
+          ctx.arc(cx, cy, planet.orbit * scale, 0, TAU);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      drawAsteroids(cx, cy, scale);
+      const sunRadius = Math.max(7, 20 * scale);
+      drawSun(cx, cy, sunRadius);
+
+      planets.forEach((planet, index) => {
+        const world = worldPositions[index];
+        const position = {
+          x: cx + world.x * scale,
+          y: cy + world.y * scale,
+          r: Math.max(2.2, planet.size * scale)
+        };
+        positions[index] = position;
+        drawPlanet(planet, index, position, cx, cy, now);
+      });
+
+      if (showLabels) {
+        ctx.font = '600 9px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(243, 198, 109, 0.68)';
+        ctx.fillText('SUN', cx, cy + sunRadius + 13);
+      }
+    }
+
+    let previousTime = performance.now();
+    function animate(now) {
+      const dt = Math.min((now - previousTime) / 1000, 0.05);
+      previousTime = now;
+
+      if (!paused) {
+        planets.forEach((planet, index) => {
+          // A compressed angular scale keeps every planet visibly moving.
+          const angularSpeed = 0.42 * Math.pow(76 / planet.orbit, 0.7);
+          planet.angle += dt * speed * angularSpeed;
+          worldPositions[index] = {
+            x: Math.cos(planet.angle) * planet.orbit,
+            y: Math.sin(planet.angle) * planet.orbit
+          };
+        });
+        beltRotation += dt * speed * 0.08;
+      } else {
+        planets.forEach((planet, index) => {
+          worldPositions[index] = {
+            x: Math.cos(planet.angle) * planet.orbit,
+            y: Math.sin(planet.angle) * planet.orbit
+          };
+        });
+      }
+
+      draw(now);
+      requestAnimationFrame(animate);
+    }
+
+    canvas.addEventListener('pointerdown', event => {
+      pointer.down = true;
+      pointer.dragged = false;
+      pointer.startX = event.clientX;
+      pointer.startY = event.clientY;
+      pointer.panX = pan.x;
+      pointer.panY = pan.y;
+      canvas.setPointerCapture(event.pointerId);
+      canvas.style.cursor = 'grabbing';
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      if (pointer.down) {
+        const dx = event.clientX - pointer.startX;
+        const dy = event.clientY - pointer.startY;
+        if (Math.hypot(dx, dy) > 5) pointer.dragged = true;
+        if (pointer.dragged) {
+          follow = null;
+          pan.x = pointer.panX + dx;
+          pan.y = pointer.panY + dy;
+          hovered = null;
+          updateTrackUI();
+        }
+      } else {
+        hovered = planetAt(event.clientX, event.clientY);
+        canvas.style.cursor = hovered !== null ? 'pointer' : 'grab';
+      }
+    });
+
+    canvas.addEventListener('pointerup', event => {
+      if (!pointer.dragged) {
+        const hit = planetAt(event.clientX, event.clientY);
+        if (hit !== null) selectPlanet(hit);
+        else if (selected !== null) clearSelection();
+      }
+      pointer.down = false;
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      canvas.style.cursor = 'grab';
+    });
+
+    canvas.addEventListener('pointercancel', () => {
+      pointer.down = false;
+      pointer.dragged = false;
+      canvas.style.cursor = 'grab';
+    });
+
+    canvas.addEventListener('wheel', event => {
+      event.preventDefault();
+      zoom = Math.max(0.55, Math.min(5, zoom * Math.exp(-event.deltaY * 0.001)));
+      updateZoom();
+    }, { passive: false });
+
+    pauseButton.addEventListener('click', togglePause);
+    speedInput.addEventListener('input', () => {
+      speed = Number(speedInput.value);
+      speedOutput.textContent = `${speed.toFixed(1)}×`;
+    });
+    orbitsButton.addEventListener('click', () => {
+      showOrbits = !showOrbits;
+      orbitsButton.setAttribute('aria-pressed', String(showOrbits));
+    });
+    labelsButton.addEventListener('click', () => {
+      showLabels = !showLabels;
+      labelsButton.setAttribute('aria-pressed', String(showLabels));
+    });
+    document.getElementById('resetButton').addEventListener('click', () => {
+      resetView();
+      showToast('View reset');
+    });
+    document.getElementById('backButton').addEventListener('click', clearSelection);
+    document.getElementById('closeButton').addEventListener('click', clearSelection);
+    trackButton.addEventListener('click', () => {
+      if (selected === null) return;
+      follow = follow === selected ? null : selected;
+      if (follow !== null) zoom = Math.max(zoom, 1.8);
+      updateZoom();
+      updateTrackUI();
+      showToast(follow !== null ? `Tracking ${planets[selected].name} · drag to exit` : 'Tracking stopped');
+    });
+
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        clearSelection();
+        return;
+      }
+      if (event.target.matches('input, button')) return;
+      const key = event.key.toLowerCase();
+      if (event.code === 'Space') {
+        event.preventDefault();
+        togglePause();
+      } else if (key === 'o') {
+        orbitsButton.click();
+      } else if (key === 'l') {
+        labelsButton.click();
+      } else if (key === 'r') {
+        resetView();
+      }
+    });
+
+    window.addEventListener('resize', resize);
+    buildPlanetIndex();
+    resize();
+    updatePauseUI();
+    updateZoom();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

@@ -28,6 +28,7 @@ takes the agent's place.
 | [GLM 5.3 · Low](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 | Hetzner | 2026-12-14 16:47 |
 | [Kolibri 1 · High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | Pi | Kolibri 1 | Hetzner | 2026-12-14 16:48 |
 | [GLM 5.3 Flash · Max](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
+| [Solar System · Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 19:51 |
 
 Other demos include [Solar System Simulation](solar-system/solar-system.html),
 [Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
@@ -95,6 +96,10 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   the orbital math from rendering. Its final write matches `4a0b67a`.
   Pi logged the provider as `llama.cpp`. The log doesn't identify the app
   serving the model.
+- **Solar System · Mistral 5 Nano** — The December 20 session started at
+  19:51 UTC and received the prompt at 21:07. Its single write matches the
+  demo file byte for byte. Pi logged the provider as `oxil`. See
+  [the OXIL notes](oxil.md#solar-system-in-pi) for the timeline.
 - **Solar System 2** — The HTML and simulation code in the saved LM Studio
   conversation match `b280058`. The generation record identifies
   `qwen/qwen3.8-27b`. The project owner's note in the City Explorer session
@@ -122,18 +127,20 @@ using Hetzner's `Qwen3.8-27B` on August 30, 2026.
 
 ## Comparing the solar demos
 
-Both runs asked for a browser-based solar system simulation. The Pi prompt
+All three runs asked for a browser-based solar system simulation. The Pi prompt
 also specified one dependency-free HTML file. [The local serving notes](llama.cpp.md)
 record that prompt, llama.cpp configurations and throughput measurements.
+Mistral 5 Nano got the same Pi prompt through OXIL. [The OXIL notes](oxil.md#solar-system-in-pi)
+record that run.
 
-| | [Top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | [Orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) |
-| --- | --- | --- |
-| View | fixed top-down, pseudo-3D | rotatable 3D (yaw/pitch, perspective projection) |
-| Orbits | Keplerian, eccentric, J2000 phases → real positions for today | circular, hardcoded phases, compressed radii |
-| Time | log-scale slider 0.1–1000 days/s, reset-to-today | linear slider 0–365 days/s, sim starts at "Year 1, day 0" |
-| Body info | click → info panel | hover → tooltip |
-| Detail | 3 moons, ~420 asteroids, fit-view + number-key focus | 1 moon (Earth's), ~700 asteroids, click-to-follow only |
-| Style | layered (`scale` / `ephemeris` / app), modern JS | flat ES5-ish script, `var` throughout |
+| | [Top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | [Orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) | [Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) |
+| --- | --- | --- | --- |
+| View | fixed top-down, pseudo-3D | rotatable 3D (yaw/pitch, perspective projection) | fixed top-down, flat 2D, drag to pan, wheel zoom 0.55–5× |
+| Orbits | Keplerian, eccentric, J2000 phases → real positions for today | circular, hardcoded phases, compressed radii | circular, compressed radii, illustrative speeds (angular speed ∝ radius^-0.7) |
+| Time | log-scale slider 0.1–1000 days/s, reset-to-today | linear slider 0–365 days/s, sim starts at "Year 1, day 0" | linear "time warp" slider 0.1–4×, pause, no calendar date |
+| Body info | click → info panel | hover → tooltip | click a planet or the planet index → detail panel, tracking mode |
+| Detail | 3 moons, ~420 asteroids, fit-view + number-key focus | 1 moon (Earth's), ~700 asteroids, click-to-follow only | 1 moon (Earth's), 105 asteroids, Saturn's ring, keyboard shortcuts |
+| Style | layered (`scale` / `ephemeris` / app), modern JS | flat ES5-ish script, `var` throughout | one flat script, modern JS, Canvas 2D with inline SVG icons |
 
 ---
 
@@ -599,6 +606,14 @@ llama serve -hf ggml-org/Qwen3.8-27B-GGUF --spec-type draft-mtp
 
 Then point your client at the OpenAI-compatible endpoint and send the prompt
 recorded in the file.
+
+## oxil.md
+
+See [oxil.md](oxil.md) for Mistral 5 Nano 95B on the same M2 Max with
+[OXIL](https://github.com/zach0028/oxil), a Rust and Metal engine for
+Apple Silicon. It covers the `pi-mistral5` launcher, the Pi profile, why
+the engine had to be built from source on macOS 14 and the first smoke
+test numbers.
 
 ## Support
 

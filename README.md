@@ -38,6 +38,36 @@ The solar demos and Sakura Sanctuary work offline. City Explorer and
 the Voxel Pagoda gardens load Three.js from a CDN. AFTERGLOW needs a
 [local server](breakout/README.md).
 
+## Application benchmarks
+
+### Qwen4 35B · Crochet Diagram Maker
+
+On 20 December 2026 the app produced **0 of 5 book charts** and **1 of 2 short controls**
+with local Qwen4. The table shows the last validation step for rejected plans.
+All 15 local requests returned HTTP 200. No cloud API calls were made.
+
+| Pattern | Sample | Requests | Elapsed | Chart result |
+| --- | --- | ---: | ---: | --- |
+| Loop Daisy | Book | 2 | 34.943 s | Rejected at foundation |
+| Small Sunflower | Book | 2 | 25.085 s | Rejected at round 4, insertion points |
+| Mexican Edging | Book | 2 | 37.594 s | Rejected at row 2, insertion points |
+| Four-Petal Flower | Book | 3 | 28.188 s | Rejected at foundation |
+| Clover Leaf Edging | Book | 2 | 31.905 s | Rejected at row 2, insertion points |
+| Five chains, four single crochets | Control | 3 | 22.341 s | Rejected at foundation |
+| Four-chain ring, twelve single crochets | Control | 1 | 8.050 s | Preview, 12 single crochets into ring, no questions |
+
+The app called llama.cpp directly through its local compatible provider
+using the [Pi test setup](llama.cpp.md) with Qwen4-35B-A3B-Q4_K_M,
+build b13171, 65,536 context tokens, MTP 3, thinking off, temperature 0
+and an 8,192-token output limit. Model-only mode used the unchanged
+local chart-plan-v3 protocol with up to two corrections. Each input ran
+once. Times include retries and app validation, excluding server startup.
+The five book inputs took 157.715 seconds in total. Only the ring reached
+preview. The app records 19 symbols including the chains and joins.
+This measures the local translation path separately from replaying stored
+charts through the layout solver. A single run cannot isolate model
+quality from the protocol and validation checks.
+
 ## Updating the report
 
 Commit the source files and merge them into `main`. The report picks up the

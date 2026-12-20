@@ -102,6 +102,11 @@ from the generation benchmark above. The new local compiler also produced
 seven of 200 book previews and both controls without model requests.
 Those previews do not count as Qwen completions.
 
+A separate model-only attempt with the revised prompt reached the 150 s
+test limit on C01 (the short row) before receiving a plan. The automatic
+path completed the same text locally in 88 ms from click to preview.
+The model-only attempt is inconclusive for prompt quality.
+
 ### Qwen4 35B · Crochet Diagram Maker V8 baseline
 
 On 20 December 2026 the app produced **0 of 5 book charts** and **1 of 2 short controls**

@@ -40,7 +40,50 @@ the Voxel Pagoda gardens load Three.js from a CDN. AFTERGLOW needs a
 
 ## Application benchmarks
 
-### Qwen4 35B · Crochet Diagram Maker
+### Qwen4 35B · Crochet Diagram Maker V9
+
+**One of five book inputs reached preview in each V9 run. Neither preview
+matched the book.** The short ring passed in both runs. The short row failed
+both times. The app used the same chart-plan-v6 tool, execution checks and
+correction budget as its OpenAI path. Every request stayed on this Mac.
+
+| Pattern | V9 text calls | Text elapsed | Text result | V9 vision calls | Vision elapsed | Image sent | Vision result |
+| --- | ---: | ---: | --- | ---: | ---: | --- | --- |
+| Loop Daisy | 3 | 19.038 s | Foundation quote misplaced | 3 | 18.031 s | No | 8 of 9 single crochets |
+| Small Sunflower | 3 | 16.631 s | Invalid round 4 target | 3 | 17.544 s | No | 17 instead of 16 posts in round 2 |
+| Mexican Edging | 3 | 53.050 s | Invalid repeat width | 3 | 31.606 s | No | Invalid row 3 target |
+| Four-Petal Flower | 3 | 17.594 s | Round 1 count conflict | 3 | 20.190 s | No | Foundation mismatch |
+| Clover Leaf Edging | 2 | 15.329 s | Incorrect preview, 142 symbols | 3 | 20.665 s | Yes | Incorrect preview, 143 symbols |
+| Control · five chains, four single crochets | 3 | 15.536 s | 8 instead of 4 stitches | 3 | 11.889 s | No | Missing space |
+| Control · four-chain ring, twelve single crochets | 3 | 9.912 s | Correct, 19 symbols | 3 | 11.551 s | Yes | Correct, 19 symbols |
+
+The text run used the app generation module. The vision run went through
+Create Chart in an isolated Electron build. Both used the same seven inputs,
+Qwen4-35B-A3B-Q4_K_M, llama.cpp b13171, 65,536 context tokens, MTP 3,
+thinking off, temperature 0, up to 8,192 output tokens and two extra
+requests per input. The image run loaded the matching
+[Q8_0 projector](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06).
+Only a validated plan with request budget left reached independent review.
+The model received the generated drawing and the executed graph. The book
+reference stayed outside the model input.
+
+### Qwen4 35B · Generation and review totals
+
+| Run | Inputs | Requests | Elapsed | Image reviews | Book previews | Correct book charts | Correct controls |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| V8 local chart-plan-v3 | 7 | 15 | 188.106 s | 0 | 0/5 | 0/5 | 1/2 |
+| V9 shared protocol, text | 7 | 20 | 147.090 s | 0 | 1/5 | 0/5 | 1/2 |
+| V9 shared protocol, vision | 7 | 21 | 131.476 s | 2 | 1/5 | 0/5 | 1/2 |
+
+The four clover groups all point to the same parent stitch in both drawings.
+Qwen reported no issue. Two additional review-only calls replayed the exact
+vision requests with a 1,024 image-token minimum. Both returned the same verdict
+(7.777 seconds for the edging and 4.383 seconds for the ring). They are excluded
+from generation totals. All 43 V9 requests returned HTTP 200. No OpenAI calls
+or fees were incurred. Each generation ran once per mode, so timing differences
+cannot be attributed to vision alone.
+
+### Qwen4 35B · Crochet Diagram Maker V8 baseline
 
 On 20 December 2026 the app produced **0 of 5 book charts** and **1 of 2 short controls**
 with local Qwen4. The table shows the last validation step for rejected plans.

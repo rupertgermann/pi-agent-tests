@@ -339,6 +339,9 @@ reply after **1,496.5 s** (24 min 57 s).
   the scene in dusk mode or with auto orbit. The model added them to take
   its dusk screenshot.
 
+Qwen4 35B got the same two prompts afterwards. See the
+[comparison of both models](README.md#mistral-5-nano-and-qwen4-with-a-10x-follow-up).
+
 Both counts of static cubes are the same on every load. The first version
 got a one-line counter in a scratch copy and the 10x version shows its
 count on the page. A headless Chrome check at 1440 × 900 found no page

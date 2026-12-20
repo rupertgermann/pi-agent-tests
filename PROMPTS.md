@@ -13,7 +13,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4, four Hetzner models and local Mistral 5 Nano using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
-| [Voxel Pagoda Garden 10x](#voxel-pagoda-garden-10x) | An open-ended follow-up in the Mistral 5 Nano session |
+| [Voxel Pagoda Garden 10x](#voxel-pagoda-garden-10x) | An open-ended follow-up in the Mistral 5 Nano and Qwen4 128k sessions |
 | [Pac-Man](#pac-man) | An early attempt and a later playable demo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
 
@@ -134,6 +134,10 @@ On December 20, 2026, Pi sent the same text to Mistral 5 Nano 95B via OXIL
 with Thinking High. The session started at 21:38 UTC in a directory that
 also held the solar demo and produced the [Mistral 5 Nano garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html).
 
+At 23:17 UTC the same day, `pi-qwen4 --ctx-size 128k --thinking high` sent the
+text to local Qwen4 in an empty directory. That session produced the
+[Qwen4 128k garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html).
+
 ## Voxel Pagoda Garden Ultra
 
 **Request time (UTC)** · 2026-12-13 18:34 · Pi · `Qwen4-35B-A3B-Q4_K_M` · Thinking High
@@ -152,7 +156,8 @@ for the measured voxel counts and changes to the garden.
 
 ## Voxel Pagoda Garden 10x
 
-**Request time (UTC)** · 2026-12-20 22:47 · Pi · Mistral 5 Nano 95B-A7B OXIL Q3 · Thinking High
+**Request times (UTC)** · 2026-12-20 22:47 · Pi · Mistral 5 Nano 95B-A7B OXIL Q3 · Thinking High
+· 2026-12-20 23:25 · Pi · `Qwen4-35B-A3B-Q4_K_M` · Thinking High
 
 This follow-up continued the [21:38 session](#voxel-pagoda-garden) on
 local OXIL (`oxil`). Pi replaced its first garden in place and produced the
@@ -166,6 +171,12 @@ make it 10 times better!!
 
 See [the OXIL notes](oxil.md#voxel-pagoda-garden-10x-in-pi) for the timeline
 and what changed in the garden.
+
+Qwen4 got the same follow-up in its own [23:17 session](#voxel-pagoda-garden)
+on local llama.cpp (`qwen4-local`) with a 128k window. It also replaced its
+[first garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html)
+in place with a [10x version](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html).
+See the [comparison of both models](README.md#mistral-5-nano-and-qwen4-with-a-10x-follow-up).
 
 ## Pac-Man
 

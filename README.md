@@ -31,6 +31,8 @@ takes the agent's place.
 | [Solar System · Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 19:51 |
 | [Voxel Pagoda Garden · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
 | [Voxel Pagoda Garden 10x · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
+| [Voxel Pagoda Garden · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
+| [Voxel Pagoda Garden 10x · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
 
 Other demos include [Solar System Simulation](solar-system/solar-system.html),
 [Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
@@ -247,6 +249,10 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   [follow-up request](PROMPTS.md#voxel-pagoda-garden-10x) continued that
   session. Pi rewrote the file in one write and changed it with four
   edits. Replaying them reproduces the 10x demo byte for byte.
+- **Voxel Pagoda Garden and 10x · Qwen4 High 128k** — The December 20
+  session at 23:17 UTC ran `pi-qwen4 --ctx-size 128k --thinking high` with
+  both prompts queued. The first write reproduces the first garden. The
+  second write and one edit reproduce the 10x demo byte for byte.
 - **Voxel Pagoda Garden Ultra** — At 18:34 UTC, a [follow-up request](PROMPTS.md#voxel-pagoda-garden-ultra)
   in the 17:43 session asked for a separate, more detailed scene. Pi kept
   Thinking High enabled. Its write and three appends reproduce the Ultra
@@ -631,6 +637,7 @@ configuration, we cannot isolate the effect of the output limit.
 | [Local Qwen4 Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | 8,192 | Animated | 67.567 s | 4,541 | — | 65,536 | 3,921 | 0 | 15,654 |
 | [Local Qwen4 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | 8,192 | Interactive | 257.544 s | 17,068 | — | 65,536 | 4,073 | 104,284 | 17,570 |
 | [Local Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | 32,768 | Interactive | 930.703 s | 27,458 | — | 524,288 | 29,782 | 15,919 | 31,381 |
+| [Local Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | 32,768 | Terrain only | 441.952 s | 16,491 | — | 131,072 | 11,932 | 3,677 | 20,300 |
 
 Elapsed time runs from the user message to the last successful file change
 or the end of a run that produced no file. Limits apply per response. Totals include all
@@ -646,6 +653,10 @@ excluded.
 Pi's full tool set in a directory that also held the solar demo. Its garden
 is interactive and took 3.6 times as long as local Qwen4 High. Chrome ran
 at 1440 × 900 for this row. See [the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi).
+
+**Local Qwen4 High 128k** is a rerun on December 20, 2026, with a 131,072-token
+window and Pi's full tool set. Its file renders only terrain. See
+[the 10x comparison](#mistral-5-nano-and-qwen4-with-a-10x-follow-up).
 
 - [Kolibri](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) finished first.
   Its tiers float apart above a brown plane. Four trees and six pink cubes
@@ -663,6 +674,65 @@ at 1440 × 900 for this row. See [the OXIL notes](oxil.md#voxel-pagoda-garden-in
   increment from `p++` to `pz++`. The table scores the original.
 
 ---
+
+### Mistral 5 Nano and Qwen4 with a 10x follow-up
+
+On December 20, 2026, two local models each got the
+[garden prompt](PROMPTS.md#sakura-sanctuary) and then
+[“make it 10 times better!!”](PROMPTS.md#voxel-pagoda-garden-10x) in the same
+Pi session with Thinking High. Mistral 5 Nano 95B ran on OXIL and
+Qwen4 35B on llama.cpp with `pi-qwen4 --ctx-size 128k --thinking high`.
+
+| Garden run | Elapsed to last file change | Output tokens | Output tokens/s | HTML bytes | Static voxels | Chrome result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [Mistral 5 Nano · first garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | 930.7 s | 27,458 | 29.5 | 31,381 | 9,608 | Interactive |
+| [Mistral 5 Nano · 10x](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) | 1,422.4 s | 31,019 | 21.8 | 39,206 | 11,914 | Interactive |
+| [Qwen4 35B · first garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | 442.0 s | 16,491 | 37.3 | 20,300 | 28,417 | Terrain only |
+| [Qwen4 35B · 10x](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html) | 543.5 s | 26,316 | 48.4 | 37,821 | 123,597 | Interactive |
+
+Elapsed time runs from each user message to the last successful file
+change. Output tokens per second divide by that time, so they include
+prompt processing and tool calls. Static voxels count the instances in the
+main voxel meshes and are the same on every load. Chrome ran headless at
+1440 × 900.
+
+- **Qwen4 was faster in both rounds.** It needed 47% of Mistral's time for
+  the first garden and 38% for the follow-up.
+- **Qwen4's first garden shows no pagoda.** The file builds its voxel mesh
+  before it adds the pagoda, torii gate, trees and lanterns. Chrome shows
+  terrain, a pond, clouds and 380 falling petals, with no page errors.
+  Qwen4 opened Chrome without checking the result.
+- **The follow-up fixed that by accident.** Qwen4 rewrote the file in one
+  23,485-token reply. The new version builds the mesh last. It adds a
+  day and night cycle, bloom, a waterfall, a stream with a bridge, four
+  torii gates, a teahouse, cranes, fireflies and sky lanterns. The distant
+  mountains render as grey spikes, and the night scene is very dark.
+- **Mistral checked its work and changed less.** Both of its versions
+  render a complete garden. Its follow-up added a quarter more voxels.
+  It spent 580 s of the second round on headless Chrome checks and fixes. See
+  [the OXIL notes](oxil.md#voxel-pagoda-garden-10x-in-pi) for its timeline.
+
+#### Qwen4 128k session with both prompts
+
+| Qwen4 128k session | First garden | 10x follow-up |
+| --- | ---: | ---: |
+| Request time (UTC) | 23:17:34 | 23:25:09 |
+| Elapsed to last file change (s) | 442.0 | 543.5 |
+| Elapsed through Pi's final reply (s) | 454.2 | 554.8 |
+| New input tokens through the final reply | 11,983 | 23,613 |
+| Output tokens through the final reply | 16,905 | 26,862 |
+| Tokens read from cache | 44,167 | 135,514 |
+| Model replies | 4 | 4 |
+| File writes and edits | 1 and 0 | 1 and 1 |
+
+The setups differ in more than the model and engine. Qwen4 ran in an
+empty directory and Pi sent the follow-up the moment the first reply
+ended. The largest Qwen4 request used 47,646 tokens of its 131,072-token
+window. Mistral's prompts came 68 minutes apart in a directory that also
+held the solar demo. Unrelated tests kept a second Qwen4 `llama-server`
+loaded on the Mac that evening. It was seen during Mistral's follow-up and
+again after the Qwen4 session. The report was also rebuilt twice during
+Qwen4's first minutes. Each configuration ran once.
 
 ## Pi with Hetzner Inference API
 

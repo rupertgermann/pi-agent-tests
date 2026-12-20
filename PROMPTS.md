@@ -13,6 +13,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4, four Hetzner models and local Mistral 5 Nano using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
+| [Voxel Pagoda Garden 10x](#voxel-pagoda-garden-10x) | An open-ended follow-up in the Mistral 5 Nano session |
 | [Pac-Man](#pac-man) | An early attempt and a later playable demo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
 
@@ -148,6 +149,23 @@ make the voxel smaller and the result 10 times more detailed (use a new html fil
 
 See the [High and Ultra comparison](README.md#voxel-pagoda-garden-ultra)
 for the measured voxel counts and changes to the garden.
+
+## Voxel Pagoda Garden 10x
+
+**Request time (UTC)** · 2026-12-20 22:47 · Pi · Mistral 5 Nano 95B-A7B OXIL Q3 · Thinking High
+
+This follow-up continued the [21:38 session](#voxel-pagoda-garden) on
+local OXIL (`oxil`). Pi replaced its first garden in place and produced the
+[10x version](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html).
+The [first version](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html)
+is the file as it stood before this request.
+
+```text
+make it 10 times better!!
+```
+
+See [the OXIL notes](oxil.md#voxel-pagoda-garden-10x-in-pi) for the timeline
+and what changed in the garden.
 
 ## Pac-Man
 

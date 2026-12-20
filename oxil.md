@@ -283,6 +283,68 @@ It loads Three.js r160 from jsDelivr and needs internet access.
 The Mac was still short on memory. At 21:50 UTC, 62.5 GB of 63.5 GB swap
 space were in use.
 
+### Voxel Pagoda Garden 10x in Pi
+
+At 22:47:59 UTC the same session got a second prompt,
+[“make it 10 times better!!”](PROMPTS.md#voxel-pagoda-garden-10x). Mistral
+5 Nano rewrote the garden in place as the
+[10x version](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html).
+The last file change came after **1,422.4 s** (23 min 42 s) and Pi's final
+reply after **1,496.5 s** (24 min 57 s).
+
+| 10x phase | Finished (UTC) | Duration | New input | Cache reads | Output |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Reasoning, plan and backup of the first version | 22:56:05 | 485.6 s | 9 | 38,483 | 8,410 |
+| Rewriting the HTML file | 23:02:01 | 356.7 s | 8,414 | 38,492 | 14,613 |
+| Chrome checks and four edits | 23:11:41 | 580.1 s | 30,273 | 1,354,902 | 7,996 |
+| Last check, opening Chrome and final reply | 23:12:56 | 74.1 s | 2,815 | 313,937 | 1,050 |
+
+#### Mistral 5 Nano 10x totals
+
+| 10x run totals | To last file change | Through Pi's final reply |
+| --- | ---: | ---: |
+| Elapsed (s) | 1,422.4 | 1,496.5 |
+| New input tokens | 38,696 | 41,511 |
+| Output tokens | 31,019 | 32,069 |
+| Tokens read from cache | 1,431,877 | 1,745,814 |
+| Output tokens per elapsed second | 21.8 | 21.4 |
+| HTML size (kB) | 39.2 | 39.2 |
+
+#### Mistral 5 Nano garden before and after
+
+| Garden detail | First version | 10x version |
+| --- | ---: | ---: |
+| Static cubes | 9,608 | 11,914 |
+| Cherry trees | 2 | 3 |
+| Stone lanterns | 4 | 6 |
+| Falling petals | 110 | 160 |
+| Koi | 3 | 3 |
+| Butterflies | 0 | 8 |
+| Fireflies at dusk | 0 | 60 |
+| HTML size (kB) | 31.4 | 39.2 |
+
+- **The scene grew by a quarter, with more life in it.** The 10x version
+  has 1.24 times the static cubes. The koi now swim. New are an arched
+  bridge, a waterfall off the island, a bench, butterflies, fireflies,
+  bloom post-processing, a cube counter and the keys D, O and R.
+- **The second round needed 1.5 times as long to reach its final file.** The model
+  spent 485.6 s before its first tool call and 580.1 s on checking.
+  It made 26 model requests, and the growing context was read from
+  cache each time.
+- **A false alarm cost several steps.** The first screenshot looked washed
+  out. The model switched bloom off, then found that the screenshot had
+  caught the loading overlay mid-fade, and switched bloom back on. One
+  edit failed and succeeded on the retry.
+- **A test hook stayed in the file.** `?dusk` and `?orbit` in the URL start
+  the scene in dusk mode or with auto orbit. The model added them to take
+  its dusk screenshot.
+
+Both counts of static cubes are the same on every load. The first version
+got a one-line counter in a scratch copy and the 10x version shows its
+count on the page. A headless Chrome check at 1440 × 900 found no page
+errors, and the buttons, dragging and scrolling work as in the first
+version.
+
 ### Not yet tested
 
 - Long sessions and large contexts, including the 524k window.

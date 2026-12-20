@@ -30,6 +30,7 @@ takes the agent's place.
 | [GLM 5.3 Flash · Max](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
 | [Solar System · Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 19:51 |
 | [Voxel Pagoda Garden · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
+| [Voxel Pagoda Garden 10x · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
 
 Other demos include [Solar System Simulation](solar-system/solar-system.html),
 [Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
@@ -218,6 +219,10 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   21:38 UTC wrote the file once and corrected one CSS color with an edit.
   Replaying both reproduces the demo byte for byte. Pi logged the provider
   as `oxil`.
+- **Voxel Pagoda Garden 10x · Mistral 5 Nano** — At 22:47 UTC, a
+  [follow-up request](PROMPTS.md#voxel-pagoda-garden-10x) continued that
+  session. Pi rewrote the file in one write and changed it with four
+  edits. Replaying them reproduces the 10x demo byte for byte.
 - **Voxel Pagoda Garden Ultra** — At 18:34 UTC, a [follow-up request](PROMPTS.md#voxel-pagoda-garden-ultra)
   in the 17:43 session asked for a separate, more detailed scene. Pi kept
   Thinking High enabled. Its write and three appends reproduce the Ultra
@@ -476,7 +481,8 @@ Pi used the [same prompt](PROMPTS.md#sakura-sanctuary) and local Qwen4
 model for the Off and High gardens. [Ultra](#voxel-pagoda-garden-ultra)
 extends the High version with a second prompt. On December 20, Mistral 5
 Nano got the same prompt through OXIL with Thinking High. See
-[the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi) for that run.
+[the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi) for that run and for
+the [10x follow-up](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) in the same session.
 
 | | [Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | [Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) |
 | --- | --- | --- | --- |

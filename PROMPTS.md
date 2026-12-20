@@ -11,7 +11,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | [City Explorer](#city-explorer) | Three attempts, including the run that produced tickets #1–#5 |
 | [AFTERGLOW](#afterglow) | The original 2D game and the 3D rewrite |
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
-| [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4 and four Hetzner models using the same garden prompt |
+| [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4, four Hetzner models and local Mistral 5 Nano using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
 | [Pac-Man](#pac-man) | An early attempt and a later playable demo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
@@ -128,6 +128,10 @@ Hetzner's default Max reasoning level. Pi allowed 65,536 tokens per response
 and 262,144 tokens of context, up from 32,768 output tokens and down from
 1,048,576 context tokens in the first GLM runs.
 See the [comparison and retry results](README.md#hetzner-and-local-qwen4).
+
+On December 20, 2026, Pi sent the same text to Mistral 5 Nano 95B via OXIL
+with Thinking High. The session started at 21:38 UTC in a directory that
+also held the solar demo and produced the [Mistral 5 Nano garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html).
 
 ## Voxel Pagoda Garden Ultra
 

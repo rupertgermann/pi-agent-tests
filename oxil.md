@@ -232,6 +232,57 @@ processes were `sd-server`, the Docker VM, WindowServer and PhpStorm.
 That may explain the long waits for the first token. It has not been
 verified.
 
+### Voxel Pagoda Garden in Pi
+
+Mistral 5 Nano built the
+[Voxel Pagoda Garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html)
+from the [original garden prompt](PROMPTS.md#sakura-sanctuary) with
+Thinking High. A new `pi-mistral5` session started at 21:38 UTC and
+received the prompt at 21:39:46. The HTML was finished after **930.7 s**
+(15 min 31 s) and Pi's final reply came after **1,107.3 s** (18 min 27 s).
+The boundaries follow [the Qwen4 log analysis](llama.cpp.md#reading-the-pi-logs).
+
+| Phase | Finished (UTC) | Duration | New input | Cache reads | Output |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Two planning replies with shell checks | 21:44:02 | 255.3 s | 2,702 | 4,371 | 4,276 |
+| Reasoning and writing the HTML file | 21:53:40 | 578.7 s | 4,096 | 3,726 | 22,962 |
+| One-line CSS fix | 21:55:17 | 96.7 s | 22,984 | 7,822 | 220 |
+| Chrome checks, opening Chrome and final reply | 21:58:14 | 176.6 s | 7,367 | 378,066 | 3,882 |
+
+#### Mistral 5 Nano garden totals
+
+| Garden run totals | To finished HTML | Through Pi's final reply |
+| --- | ---: | ---: |
+| Elapsed (s) | 930.7 | 1,107.3 |
+| New input tokens | 29,782 | 37,149 |
+| Output tokens | 27,458 | 31,340 |
+| Tokens read from cache | 15,919 | 393,985 |
+| Output tokens per elapsed second | 29.5 | 28.3 |
+| HTML size (kB) | 31.4 | 31.4 |
+
+- **The garden took 3.6 times as long as local Qwen4 High** (257.5 s) and
+  produced a file 1.8 times the size. Qwen4 ran on llama.cpp with an
+  8,192-token response limit, so the runs differ in more than the model.
+- **The model fixed its own typo.** The write contained
+  `rgba(117,  sixty, 80, .12)`. The next step replaced `sixty` with `96`.
+  Replaying the write and that edit reproduces the file byte for byte.
+- **The write was paid for again, as in the solar run.** The step after
+  the write logged 22,984 new input tokens.
+- **The model checked its work without seeing it.** It took a headless
+  Chrome screenshot and tried to read the PNG. The Pi profile is text-only,
+  so it analyzed the image with Python instead: color counts, a bounding
+  box and an ASCII rendering. Then it opened the file in Chrome.
+
+A separate headless Chrome check at 1440 × 900 found no page errors. The
+loading overlay cleared, the petals animate, the Dusk button switches the
+lighting, and dragging and scrolling move the camera. The scene shows a
+five-tier pagoda on a floating island with two cherry trees, a pine, a
+golden maple, bamboo, a torii gate, a koi pond and four stone lanterns.
+It loads Three.js r160 from jsDelivr and needs internet access.
+
+The Mac was still short on memory. At 21:50 UTC, 62.5 GB of 63.5 GB swap
+space were in use.
+
 ### Not yet tested
 
 - Long sessions and large contexts, including the 524k window.

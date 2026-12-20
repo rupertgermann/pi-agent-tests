@@ -29,6 +29,7 @@ takes the agent's place.
 | [Kolibri 1 · High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | Pi | Kolibri 1 | Hetzner | 2026-12-14 16:48 |
 | [GLM 5.3 Flash · Max](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
 | [Solar System · Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 19:51 |
+| [Voxel Pagoda Garden · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
 
 Other demos include [Solar System Simulation](solar-system/solar-system.html),
 [Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
@@ -190,6 +191,10 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   The 16:58 UTC session's successful write preserved the entire Thinking Off
   file. Replaying the 17:43 UTC session's write, three appends and final edit
   reproduces the Thinking High file. Both copies match the logs byte for byte.
+- **Voxel Pagoda Garden · Mistral 5 Nano** — The December 20 session at
+  21:38 UTC wrote the file once and corrected one CSS color with an edit.
+  Replaying both reproduces the demo byte for byte. Pi logged the provider
+  as `oxil`.
 - **Voxel Pagoda Garden Ultra** — At 18:34 UTC, a [follow-up request](PROMPTS.md#voxel-pagoda-garden-ultra)
   in the 17:43 session asked for a separate, more detailed scene. Pi kept
   Thinking High enabled. Its write and three appends reproduce the Ultra
@@ -446,17 +451,19 @@ URL-hash lighting presets, and offline loading:
 
 Pi used the [same prompt](PROMPTS.md#sakura-sanctuary) and local Qwen4
 model for the Off and High gardens. [Ultra](#voxel-pagoda-garden-ultra)
-extends the High version with a second prompt.
+extends the High version with a second prompt. On December 20, Mistral 5
+Nano got the same prompt through OXIL with Thinking High. See
+[the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi) for that run.
 
-| | [Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
-| --- | --- | --- |
-| Pagoda | Three tiers, rounded roofs | Five tiers, gold trim and upturned eaves |
-| Garden | Six cherry trees, winding path, bamboo and stone lanterns | Eight cherry trees, torii gate, stream and arched bridge |
-| Motion | Camera circles the scene and changes height | Automatic orbit, swimming koi, falling petals and drifting clouds |
-| Controls | Automatic camera only | Drag to orbit, scroll to zoom |
-| Rendering | Three.js r128 from cdnjs, individual voxel meshes | Three.js r160 and OrbitControls from jsDelivr, instanced voxels |
+| | [Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | [Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) |
+| --- | --- | --- | --- |
+| Pagoda | Three tiers, rounded roofs | Five tiers, gold trim and upturned eaves | Five tiers, teal roofs and a golden spire on a floating island |
+| Garden | Six cherry trees, winding path, bamboo and stone lanterns | Eight cherry trees, torii gate, stream and arched bridge | Two cherry trees, a pine, a golden maple, bamboo, torii gate, koi pond and four stone lanterns |
+| Motion | Camera circles the scene and changes height | Automatic orbit, swimming koi, falling petals and drifting clouds | Falling petals, optional automatic orbit, dusk mode with lit lanterns |
+| Controls | Automatic camera only | Drag to orbit, scroll to zoom | Drag to orbit, scroll to zoom, buttons for auto orbit, dusk and reset |
+| Rendering | Three.js r128 from cdnjs, individual voxel meshes | Three.js r160 and OrbitControls from jsDelivr, instanced voxels | Three.js r160 and OrbitControls from jsDelivr, instanced voxels |
 
-Both files open directly in a WebGL-capable browser with internet access.
+All three files open directly in a WebGL-capable browser with internet access.
 The trees and flowers vary on each reload.
 
 ```bash
@@ -570,6 +577,7 @@ configuration, we cannot isolate the effect of the output limit.
 | [Kolibri 1 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | 32,768 | Static | 58.470 s | 13,123 | 10,375 | 262,144 | 13,067 | 13,088 | 4,455 |
 | [Local Qwen4 Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | 8,192 | Animated | 67.567 s | 4,541 | — | 65,536 | 3,921 | 0 | 15,654 |
 | [Local Qwen4 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | 8,192 | Interactive | 257.544 s | 17,068 | — | 65,536 | 4,073 | 104,284 | 17,570 |
+| [Local Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | 32,768 | Interactive | 930.703 s | 27,458 | — | 524,288 | 29,782 | 15,919 | 31,381 |
 
 Elapsed time runs from the user message to the last successful file change
 or the end of a run that produced no file. Limits apply per response. Totals include all
@@ -580,6 +588,11 @@ Chrome ran separately at 1280 × 840. These are individual runs. The local
 Q4_K_M sessions used different tools and context, and High hit an 8,192-token
 limit. Hetzner serves Qwen4 in FP8. Ultra used a follow-up prompt and is
 excluded.
+
+**Local Mistral 5 Nano High** ran through OXIL on December 20, 2026, with
+Pi's full tool set in a directory that also held the solar demo. Its garden
+is interactive and took 3.6 times as long as local Qwen4 High. Chrome ran
+at 1440 × 900 for this row. See [the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi).
 
 - [Kolibri](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) finished first.
   Its tiers float apart above a brown plane. Four trees and six pink cubes

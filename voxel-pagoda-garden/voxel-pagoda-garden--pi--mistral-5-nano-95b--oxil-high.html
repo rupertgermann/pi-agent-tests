@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Komorebi — A Voxel Garden</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #243c38;
+      --muted: #63766d;
+      --glass: rgba(250, 252, 244, .72);
+      --line: rgba(49, 75, 65, .16);
+      --accent: #d77891;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #dce9df;
+    }
+    #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #app canvas { cursor: grab; }
+    #app canvas:active { cursor: grabbing; }
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 50% 42%, transparent 42%, rgba(35, 59, 51, .08) 100%);
+    }
+    header {
+      position: fixed; top: 28px; left: 32px; pointer-events: none;
+      display: flex; align-items: center; gap: 13px;
+    }
+    .mark {
+      width: 31px; height: 31px; position: relative; transform: rotate(45deg);
+      border: 1px solid rgba(255,255,255,.65); border-radius: 7px;
+      background: linear-gradient(135deg, #f5b1c3, #b85f7e);
+      box-shadow: 0 5px 18px rgba(117, 96, 80, .12);
+    }
+    .mark::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: rgba(255,255,255,.42); }
+    .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    h1 { margin: 0; font-size: 22px; line-height: 1; letter-spacing: -.04em; font-weight: 650; }
+    h1 span { color: var(--accent); }
+    .controls {
+      position: fixed; top: 27px; right: 28px; display: flex; gap: 8px;
+    }
+    button {
+      appearance: none; border: 1px solid var(--line); border-radius: 999px;
+      padding: 10px 14px; background: var(--glass); color: var(--ink);
+      font: inherit; font-size: 11px; font-weight: 650; letter-spacing: .02em;
+      cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 4px 18px rgba(37, 61, 51, .06); transition: background .2s, transform .2s, border-color .2s;
+    }
+    button:hover { transform: translateY(-1px); border-color: rgba(199, 112, 137, .45); }
+    button.active { background: #f7d6df; border-color: #e6a4b7; color: #8e425e; }
+    .caption {
+      position: fixed; left: 32px; bottom: 29px; pointer-events: none;
+      padding: 14px 17px; border: 1px solid var(--line); border-radius: 13px;
+      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 5px 20px rgba(37, 61, 51, .05);
+    }
+    .caption .title { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .caption .sub { margin-top: 5px; font-size: 11px; color: var(--muted); }
+    .hint {
+      position: fixed; right: 30px; bottom: 31px; pointer-events: none;
+      font-size: 11px; color: var(--muted); letter-spacing: .02em;
+    }
+    .hint b { color: var(--ink); font-weight: 650; }
+    #loading {
+      position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+      background: #dce9df; transition: opacity .65s ease, visibility .65s;
+    }
+    #loading.hidden { opacity: 0; visibility: hidden; }
+    .loader { display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #63766d; }
+    .loader i { width: 12px; height: 12px; background: #d77891; border-radius: 3px; transform: rotate(45deg); animation: pulse 1.2s ease-in-out infinite alternate; }
+    @keyframes pulse { to { transform: rotate(45deg) scale(.65); opacity: .45; } }
+    body.dusk {
+      color-scheme: dark; --ink: #e6eee5; --muted: #a5b9ae;
+      --glass: rgba(24, 46, 48, .72); --line: rgba(195, 224, 202, .17); --accent: #f2a1b8;
+      background: #172b3a;
+    }
+    body.dusk .vignette { background: radial-gradient(circle at 50% 42%, transparent 35%, rgba(3, 13, 25, .32) 100%); }
+    body.dusk button.active { background: #684453; border-color: #a46b7e; color: #ffd5df; }
+    @media (max-width: 700px) {
+      header { top: 20px; left: 20px; }
+      .controls { top: 18px; right: 16px; flex-wrap: wrap; justify-content: flex-end; max-width: 210px; }
+      button { padding: 8px 11px; font-size: 10px; }
+      .caption { left: 20px; bottom: 20px; }
+      .hint { display: none; }
+      h1 { font-size: 19px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" aria-label="Interactive voxel pagoda garden"></div>
+  <div class="vignette"></div>
+  <header>
+    <div class="mark"></div>
+    <div>
+      <div class="eyebrow">A tiny world in cubes</div>
+      <h1>komorebi<span>.</span></h1>
+    </div>
+  </header>
+  <nav class="controls" aria-label="Scene controls">
+    <button id="orbit" type="button">Auto orbit</button>
+    <button id="dusk" type="button">Dusk</button>
+    <button id="reset" type="button">Reset view</button>
+  </nav>
+  <div class="caption">
+    <div class="title">Shinrin · The garden of five stories</div>
+    <div class="sub">Cherry petals, koi, lantern light &amp; quiet corners</div>
+  </div>
+  <div class="hint"><b>Drag</b> to orbit &nbsp;·&nbsp; <b>Scroll</b> to zoom</div>
+  <div id="loading"><div class="loader"><i></i> Growing the garden</div></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ---------- Renderer, camera, and light ----------
+    const app = document.getElementById('app');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    app.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#dce9df');
+    scene.fog = new THREE.Fog('#dce9df', 78, 155);
+
+    const camera = new THREE.OrthographicCamera(-40, 40, 30, -30, .1, 300);
+    const homePosition = new THREE.Vector3(48, 40, 56);
+    const homeTarget = new THREE.Vector3(0, 11, 0);
+    camera.position.copy(homePosition);
+    camera.zoom = 1.04;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(homeTarget);
+    controls.enableDamping = true;
+    controls.dampingFactor = .065;
+    controls.autoRotate = false;
+    controls.autoRotateSpeed = .42;
+    controls.minZoom = .62;
+    controls.maxZoom = 2.5;
+    controls.minPolarAngle = .22;
+    controls.maxPolarAngle = 1.47;
+    controls.update();
+
+    const hemi = new THREE.HemisphereLight(0xfff4df, 0x536b58, 2.05);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe0aa, 3.25);
+    sun.position.set(-28, 48, 30);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -36;
+    sun.shadow.camera.right = 36;
+    sun.shadow.camera.top = 42;
+    sun.shadow.camera.bottom = -30;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 130;
+    sun.shadow.bias = -.00035;
+    sun.shadow.normalBias = .035;
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xb9d9ff, .78);
+    fill.position.set(32, 22, -30);
+    scene.add(fill);
+
+    // ---------- A deterministic voxel batching system ----------
+    let seed = 0x51f15e;
+    function random() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    const pick = (array) => array[Math.floor(random() * array.length)];
+    const C = {
+      grass: ['#78a85c', '#85b56a', '#6e9c53', '#91bc72', '#759f57'],
+      soil: ['#8b5b3e', '#966543', '#7b4e37', '#a06c48'],
+      rock: ['#657876', '#778783', '#566b6b', '#87928a'],
+      stone: ['#a7aaa0', '#b9b9aa', '#929b94', '#c5c2b2'],
+      darkStone: ['#74827d', '#83908a', '#687a76'],
+      wood: ['#6e3d32', '#814536', '#5c352e', '#925442'],
+      red: ['#b84f46', '#c65b4c', '#a9443f', '#d06a54'],
+      cream: ['#e7d9b8', '#f0e2c2', '#d9cba9'],
+      teal: ['#28666b', '#307b7b', '#24585f', '#3b8582', '#2c7173'],
+      tealLight: ['#4b9690', '#61aaa0', '#3d8583'],
+      gold: ['#e7b94f', '#f4cf68', '#d89e3e', '#ffd979'],
+      cherry: ['#f5a9bf', '#ef8fac', '#ffc4d3', '#e77e9f', '#f9b7c8', '#ffd2dc'],
+      leaf: ['#4c8655', '#62a166', '#78b476', '#3e7350', '#8ac183'],
+      pine: ['#285c4c', '#34715b', '#438367', '#2f6654'],
+      maple: ['#d98a3f', '#e5a34b', '#c66b3e', '#f0b85b'],
+      water: ['#4b9fa4', '#62b4b1', '#3c8e99', '#78c1b8'],
+      flower: ['#f4c95d', '#f28ba7', '#b39ad8', '#f7eee0', '#e86f83']
+    };
+
+    const batches = {
+      solid: { items: [], material: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .82, metalness: .02 }) },
+      glow: { items: [], material: new THREE.MeshBasicMaterial({ color: 0xffffff }) },
+      water: { items: [], material: new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .78, roughness: .25, metalness: .12, depthWrite: false }) }
+    };
+    const meshes = {};
+
+    function voxel(x, y, z, color, sx = 1, sy = 1, sz = 1, group = 'solid') {
+      batches[group].items.push({ x, y, z, sx, sy, sz, color: new THREE.Color(color) });
+    }
+
+    function square(cx, cz, y, width, color, group = 'solid', sy = 1) {
+      const half = Math.floor(width / 2);
+      for (let x = -half; x <= half; x++) {
+        for (let z = -half; z <= half; z++) {
+          const c = typeof color === 'function' ? color(x, z) : color;
+          voxel(cx + x, y, cz + z, c, 1.025, sy, 1.025, group);
+        }
+      }
+    }
+
+    function flushBatches() {
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      const dummy = new THREE.Object3D();
+      for (const [name, batch] of Object.entries(batches)) {
+        const mesh = new THREE.InstancedMesh(geometry, batch.material, batch.items.length);
+        batch.items.forEach((item, index) => {
+          dummy.position.set(item.x, item.y, item.z);
+          dummy.scale.set(item.sx, item.sy, item.sz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(index, dummy.matrix);
+          const color = item.color.clone();
+          if (name === 'solid') color.offsetHSL(0, 0, (random() - .5) * .035);
+          mesh.setColorAt(index, color);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = name !== 'water';
+        mesh.receiveShadow = name !== 'glow';
+        scene.add(mesh);
+        meshes[name] = mesh;
+      }
+    }
+
+    // ---------- The floating, layered island ----------
+    function insideIsland(x, z, inset = 0) {
+      const radius = 19 - inset;
+      return Math.pow(Math.abs(x) / radius, 4) + Math.pow(Math.abs(z) / radius, 4) <= 1;
+    }
+
+    for (let layer = 0; layer < 6; layer++) {
+      const inset = layer * 1.05;
+      const y = -.5 - layer;
+      for (let x = -20; x <= 20; x++) {
+        for (let z = -20; z <= 20; z++) {
+          if (!insideIsland(x, z, inset)) continue;
+          if (layer === 0) {
+            voxel(x, y, z, pick(C.grass), 1.025, 1, 1.025);
+          } else if (layer < 3) {
+            voxel(x, y, z, pick(C.soil), 1.025, 1, 1.025);
+          } else {
+            voxel(x, y, z, pick(C.rock), 1.025, 1, 1.025);
+          }
+        }
+      }
+    }
+    // A few dangling stones make the bottom feel like a floating chunk of earth.
+    for (let i = 0; i < 80; i++) {
+      const x = Math.floor((random() * 2 - 1) * 13);
+      const z = Math.floor((random() * 2 - 1) * 13);
+      if (insideIsland(x, z, 5.5) && random() > .25) {
+        voxel(x, -6.5 - random() * 1.4, z, pick(C.rock), .8 + random() * .5, .8 + random() * .8, .8 + random() * .5);
+      }
+    }
+    // Tiny grass blades around the rim.
+    for (let x = -18; x <= 18; x++) {
+      for (let z = -18; z <= 18; z++) {
+        if (insideIsland(x, z, .2) && !insideIsland(x, z, 2.4) && random() < .13) {
+          voxel(x, .16, z, pick(C.grass), .16, .32, .16);
+        }
+      }
+    }
+
+    // ---------- Stepping-stone paths ----------
+    for (let i = 0; i < 7; i++) {
+      const x = -2 + Math.sin(i * 1.35) * .65;
+      const z = 15 - i * 1.35;
+      voxel(x, .18, z, pick(C.stone), 1.55, .36, 1.05);
+      if (i % 2 === 0) voxel(x + .65, .2, z - .15, pick(C.darkStone), .65, .38, .7);
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 2.5 + i * 1.45;
+      const z = 12.8 - i * .35;
+      voxel(x, .17, z, pick(C.stone), 1.15, .34, .9);
+    }
+
+    // ---------- The koi pond ----------
+    const pond = new Set();
+    const pondCenter = { x: 11, z: 10 };
+    function pondKey(x, z) { return `${x},${z}`; }
+    for (let dx = -5; dx <= 5; dx++) {
+      for (let dz = -4; dz <= 4; dz++) {
+        if ((dx * dx) / 25 + (dz * dz) / 16 > 1) continue;
+        const x = pondCenter.x + dx;
+        const z = pondCenter.z + dz;
+        if (!insideIsland(x, z, 1)) continue;
+        pond.add(pondKey(x, z));
+        voxel(x, .08, z, '#356e68', 1.03, .18, 1.03);
+        voxel(x, .32, z, pick(C.water), 1.03, .22, 1.03, 'water');
+      }
+    }
+    for (const key of pond) {
+      const [x, z] = key.split(',').map(Number);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!pond.has(pondKey(x + dx, z + dz))) {
+          voxel(x + dx, .27, z + dz, pick(C.stone), .78, .5, .78);
+        }
+      }
+    }
+    // Koi are little orange-and-ivory voxel fish.
+    function koi(x, z, color, flip = 1) {
+      voxel(x, .52, z, color, .65, .22, .42);
+      voxel(x + .55 * flip, .52, z, '#f5e7cc', .5, .2, .36);
+      voxel(x - .55 * flip, .52, z, color, .42, .18, .3);
+      voxel(x - .85 * flip, .52, z + .18, color, .3, .16, .25);
+    }
+    koi(9, 9, '#e87943');
+    koi(13, 11, '#f29a55', -1);
+    koi(11, 8, '#f5e7cc');
+    // Lily pads and a lotus.
+    for (const [x, z] of [[14, 9], [8, 12], [13, 13]]) {
+      voxel(x, .48, z, '#5b9b68', .85, .12, .72);
+      voxel(x + .25, .49, z - .2, '#78b77b', .25, .13, .25);
+    }
+    voxel(14, .68, 9, '#f2a2b7', .35, .35, .35);
+    voxel(14, .68, 9.35, '#f7c1ce', .3, .3, .3);
+
+    // ---------- The five-story pagoda ----------
+    const px = -2;
+    const pz = -2;
+    square(px, pz, .25, 13, () => pick(C.darkStone), 'solid', .5);
+    square(px, pz, .75, 11, () => pick(C.stone), 'solid', .5);
+    // Broad front stairs.
+    for (let i = 0; i < 4; i++) {
+      const z = pz + 6 + i;
+      const height = .8 - i * .18;
+      for (let x = -2; x <= 2; x++) {
+        voxel(px + x, height / 2, z, pick(C.stone), 1.02, height, 1.02);
+      }
+    }
+
+    const widths = [9, 7, 5, 3, 3];
+    for (let story = 0; story < widths.length; story++) {
+      const w = widths[story];
+      const half = Math.floor(w / 2);
+      const floorY = 1 + story * 6;
+      square(px, pz, floorY, w, () => pick(C.wood), 'solid', .6);
+
+      // Walls are built one voxel at a time, with red columns and dark windows.
+      for (let level = 1; level <= 3; level++) {
+        for (let x = -half; x <= half; x++) {
+          for (let z = -half; z <= half; z++) {
+            if (Math.abs(x) !== half && Math.abs(z) !== half) continue;
+            const corner = Math.abs(x) === half && Math.abs(z) === half;
+            const column = corner || x === 0 || z === 0;
+            let color = column ? pick(C.red) : pick(C.cream);
+            const frontWindow = z === half && Math.abs(x) <= 1 && level === 2;
+            const sideWindow = x === half && Math.abs(z) <= 1 && level === 2;
+            if (frontWindow || sideWindow) color = '#285c61';
+            if (story === 0 && z === half && Math.abs(x) <= 1) color = pick(C.wood);
+            voxel(px + x, floorY + level, pz + z, color, 1.02, 1, 1.02);
+          }
+        }
+      }
+      // Gold window lintels and a tiny door knob.
+      for (const x of [-2, 2]) {
+        voxel(px + x, floorY + 2, pz + half + .55, C.gold[1], .28, .28, .28);
+      }
+      if (story === 0) voxel(px + 1, floorY + 2, pz + half + .58, C.gold[1], .25, .25, .25);
+
+      // Two stepped roof courses, with a red underside and lifted corners.
+      const roofY = floorY + 4;
+      const eaveWidth = w + 4;
+      const eaveHalf = Math.floor(eaveWidth / 2);
+      for (let layer = 0; layer < 2; layer++) {
+        const width = eaveWidth - layer * 2;
+        const h = Math.floor(width / 2);
+        for (let x = -h; x <= h; x++) {
+          for (let z = -h; z <= h; z++) {
+            const edge = Math.abs(x) === h || Math.abs(z) === h;
+            const color = edge && layer === 0 ? pick(C.tealLight) : pick(C.teal);
+            voxel(px + x, roofY + layer, pz + z, color, 1.035, .68, 1.035);
+          }
+        }
+      }
+      // Red eave line and golden corner bells.
+      for (let x = -eaveHalf; x <= eaveHalf; x++) {
+        for (let z = -eaveHalf; z <= eaveHalf; z++) {
+          if (Math.abs(x) !== eaveHalf && Math.abs(z) !== eaveHalf) continue;
+          voxel(px + x, roofY - .42, pz + z, pick(C.wood), 1.03, .24, 1.03);
+        }
+      }
+      for (const x of [-eaveHalf, eaveHalf]) {
+        for (const z of [-eaveHalf, eaveHalf]) {
+          voxel(px + x, roofY + 1.05, pz + z, pick(C.tealLight), .82, .82, .82);
+          voxel(px + x, roofY - .82, pz + z, C.gold[1], .28, .28, .28, 'glow');
+        }
+      }
+    }
+
+    // Golden spire above the final roof.
+    for (let y = 31; y <= 35; y++) voxel(px, y, pz, pick(C.gold), .72, 1, .72);
+    for (const y of [32, 34]) {
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        voxel(px + dx, y, pz + dz, pick(C.gold), .62, .62, .62);
+      }
+    }
+    voxel(px, 36, pz, '#fff0a6', .65, .65, .65, 'glow');
+
+    // A small balcony railing around the lowest floor.
+    for (let x = -5; x <= 5; x++) {
+      for (const z of [-6, 6]) {
+        if (x % 2 === 0) voxel(px + x, 1.65, pz + z, pick(C.red), .45, 1.3, .45);
+        voxel(px + x, 2.05, pz + z, pick(C.red), 1.02, .22, .22);
+      }
+    }
+    for (let z = -5; z <= 5; z++) {
+      for (const x of [-6, 6]) {
+        if (z % 2 === 0) voxel(px + x, 1.65, pz + z, pick(C.red), .45, 1.3, .45);
+        voxel(px + x, 2.05, pz + z, pick(C.red), .22, .22, 1.02);
+      }
+    }
+
+    // ---------- Trees ----------
+    function trunk(cx, cz, height, color = pick(C.wood)) {
+      for (let y = 1; y <= height; y++) {
+        const bend = Math.sin(y * .72) * .22;
+        voxel(cx + bend, y, cz - bend * .6, color, 1.25, 1, 1.25);
+      }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        voxel(cx + dx, .35, cz + dz, color, .8, .7, .8);
+      }
+    }
+    function branch(x1, y1, z1, x2, y2, z2, color = pick(C.wood)) {
+      const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), Math.abs(z2 - z1));
+      for (let i = 0; i <= steps; i++) {
+        const t = steps ? i / steps : 0;
+        voxel(
+          THREE.MathUtils.lerp(x1, x2, t),
+          THREE.MathUtils.lerp(y1, y2, t),
+          THREE.MathUtils.lerp(z1, z2, t),
+          color, .85, .85, .85
+        );
+      }
+    }
+    function canopy(cx, cz, cy, rx, ry, rz, colors, holes = .08) {
+      for (let dx = -rx; dx <= rx; dx++) {
+        for (let dy = -ry; dy <= ry; dy++) {
+          for (let dz = -rz; dz <= rz; dz++) {
+            const distance = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) + (dz * dz) / (rz * rz);
+            if (distance > 1 || random() < holes) continue;
+            const color = dy > 0 && random() > .55 ? colors[0] : pick(colors);
+            voxel(cx + dx, cy + dy, cz + dz, color, 1.04, 1.04, 1.04);
+          }
+        }
+      }
+    }
+    function cherryTree(cx, cz, scale = 1) {
+      const h = Math.round(7 * scale);
+      trunk(cx, cz, h);
+      branch(cx, h - 2, cz, cx - 3, h + 1, cz + 1);
+      branch(cx, h - 1, cz, cx + 3, h + 2, cz - 1);
+      branch(cx, h - 2, cz, cx + 1, h + 1, cz + 3);
+      canopy(cx, cz, h + 2, Math.round(4 * scale), Math.round(2 * scale), Math.round(4 * scale), C.cherry, .1);
+      canopy(cx - 3, cz + 1, h + 1, 3, 2, 3, C.cherry, .13);
+      canopy(cx + 3, cz - 1, h + 2, 3, 2, 3, C.cherry, .12);
+    }
+    cherryTree(-13, 7, 1);
+    cherryTree(11, -11, .9);
+
+    function greenTree(cx, cz) {
+      trunk(cx, cz, 8, '#65463a');
+      branch(cx, 6, cz, cx - 3, 9, cz + 1, '#65463a');
+      branch(cx, 6, cz, cx + 3, 9, cz - 1, '#65463a');
+      canopy(cx, cz, 10, 4, 3, 4, C.leaf, .1);
+      canopy(cx - 3, cz + 1, 9, 3, 2, 3, C.leaf, .12);
+      canopy(cx + 3, cz - 1, 10, 3, 2, 3, C.leaf, .12);
+    }
+    greenTree(13, 1);
+
+    function pineTree(cx, cz) {
+      trunk(cx, cz, 9, '#59413a');
+      const layers = [
+        { y: 5, r: 4 }, { y: 7, r: 3 }, { y: 9, r: 2 }, { y: 11, r: 1 }
+      ];
+      for (const layer of layers) {
+        for (let dx = -layer.r; dx <= layer.r; dx++) {
+          for (let dz = -layer.r; dz <= layer.r; dz++) {
+            if (Math.abs(dx) + Math.abs(dz) > layer.r + 1) continue;
+            voxel(cx + dx, layer.y, cz + dz, pick(C.pine), 1.03, 1.03, 1.03);
+          }
+        }
+      }
+    }
+    pineTree(-13, -11);
+
+    // A golden maple adds a warm counterpoint to the pink blossoms.
+    trunk(14, 14, 6, '#694239');
+    branch(14, 5, 14, 11, 8, 14, '#694239');
+    branch(14, 5, 14, 16, 8, 13, '#694239');
+    canopy(14, 14, 9, 3, 2, 3, C.maple, .12);
+
+    // Bamboo grove in the front-left corner.
+    const bamboo = [[-16, 13, 8], [-14, 15, 10], [-12, 13, 7], [-16, 16, 9], [-11, 16, 8]];
+    for (const [x, z, h] of bamboo) {
+      for (let y = 1; y <= h; y++) {
+        voxel(x, y, z, y % 3 === 0 ? '#9ac27a' : '#5d9b62', .42, 1, .42);
+      }
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [1, -1, 0]]) {
+        voxel(x + dx, h + dy, z + dz, pick(C.leaf), .65, .35, .65);
+      }
+    }
+
+    // ---------- Shrubs, flowers, rocks, and fallen petals ----------
+    function bush(cx, cz, rx, ry, rz, colors = C.leaf) {
+      for (let dx = -rx; dx <= rx; dx++) {
+        for (let dy = 0; dy <= ry; dy++) {
+          for (let dz = -rz; dz <= rz; dz++) {
+            if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry + .01) + (dz * dz) / (rz * rz) > 1.1) continue;
+            if (random() < .12) continue;
+            voxel(cx + dx, .45 + dy, cz + dz, pick(colors), 1.02, 1.02, 1.02);
+          }
+        }
+      }
+    }
+    bush(-8, 8, 2, 1, 2);
+    bush(5, 5, 2, 1, 2);
+    bush(-10, -5, 2, 1, 2, C.pine);
+    bush(16, 5, 1, 1, 2);
+    bush(-5, -11, 2, 1, 2);
+
+    function flowerPatch(cx, cz, rx, rz, count) {
+      for (let i = 0; i < count; i++) {
+        const x = cx + Math.floor((random() * 2 - 1) * rx);
+        const z = cz + Math.floor((random() * 2 - 1) * rz);
+        if (!insideIsland(x, z, 1) || pond.has(pondKey(x, z))) continue;
+        voxel(x, .28, z, '#4e8b55', .16, .55, .16);
+        voxel(x, .7, z, pick(C.flower), .4, .4, .4);
+      }
+    }
+    flowerPatch(-8, 12, 3, 2, 30);
+    flowerPatch(5, -8, 3, 2, 24);
+    flowerPatch(-16, 2, 2, 3, 20);
+    flowerPatch(16, 13, 2, 2, 18);
+
+    for (let i = 0; i < 100; i++) {
+      const angle = random() * Math.PI * 2;
+      const radius = 2 + random() * 5;
+      const x = -13 + Math.cos(angle) * radius;
+      const z = 7 + Math.sin(angle) * radius;
+      if (insideIsland(x, z, 1)) voxel(x, .09, z, pick(C.cherry), .34, .09, .34);
+    }
+
+    function rock(cx, cz, size = 1) {
+      voxel(cx, .45, cz, pick(C.rock), 1.3 * size, .9 * size, 1.1 * size);
+      voxel(cx + .7 * size, .3, cz + .2, pick(C.darkStone), .8 * size, .6 * size, .8 * size);
+      voxel(cx - .45 * size, .25, cz - .55 * size, pick(C.stone), .7 * size, .5 * size, .7 * size);
+    }
+    rock(-9, 14, .8);
+    rock(17, 7, .9);
+    rock(5, 15, .75);
+    rock(-17, -3, .8);
+
+    // ---------- Torii gate ----------
+    const toriiX = -2;
+    const toriiZ = 16;
+    for (const x of [-4, 4]) {
+      voxel(toriiX + x, .35, toriiZ, pick(C.darkStone), 1.5, .7, 1.5);
+      voxel(toriiX + x, 3.5, toriiZ, pick(C.red), 1.15, 6.5, 1.15);
+    }
+    for (let x = -5; x <= 5; x++) {
+      voxel(toriiX + x, 7.1, toriiZ, pick(C.red), 1.03, .75, 1.25);
+      if (Math.abs(x) <= 4) voxel(toriiX + x, 5.65, toriiZ, pick(C.wood), 1.03, .45, .85);
+    }
+    voxel(toriiX, 6.35, toriiZ + .55, C.gold[1], 1.1, 1.1, .25);
+
+    // ---------- Stone lanterns and their warm lights ----------
+    const lanternLights = [];
+    function lantern(x, z) {
+      voxel(x, .25, z, pick(C.darkStone), 1.5, .5, 1.5);
+      voxel(x, .85, z, pick(C.stone), 1.05, .7, 1.05);
+      voxel(x, 1.55, z, pick(C.stone), .65, 1.4, .65);
+      voxel(x, 2.45, z, '#ffd37a', .75, .75, .75, 'glow');
+      for (const [dx, dz] of [[.55, 0], [-.55, 0], [0, .55], [0, -.55]]) {
+        voxel(x + dx, 2.45, z + dz, pick(C.darkStone), .18, .8, .18);
+      }
+      square(x, z, 3.05, 3, () => pick(C.darkStone), 'solid', .45);
+      voxel(x, 3.55, z, pick(C.stone), .7, .6, .7);
+      const light = new THREE.PointLight(0xffb65e, 0, 9, 2);
+      light.position.set(x, 2.6, z);
+      scene.add(light);
+      lanternLights.push(light);
+    }
+    lantern(-7, 11);
+    lantern(4, 12);
+    lantern(-8, 3);
+    lantern(5, -7);
+
+    // ---------- A low fence at the back of the garden ----------
+    for (let x = -8; x <= 8; x += 4) {
+      voxel(x, 1.1, -16, pick(C.wood), .65, 2.2, .65);
+      voxel(x, 2.25, -16, pick(C.red), .8, .35, .8);
+    }
+    for (let x = -8; x < 8; x++) {
+      voxel(x + .5, 1.25, -16, pick(C.wood), 1.05, .22, .22);
+      voxel(x + .5, 1.85, -16, pick(C.wood), 1.05, .22, .22);
+    }
+
+    // Build all static voxels into just three instanced draw calls.
+    flushBatches();
+
+    // ---------- Animated falling petals ----------
+    const petalCount = 110;
+    const petalMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 });
+    const petalMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.3, .3, .3), petalMaterial, petalCount);
+    petalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    petalMesh.castShadow = true;
+    scene.add(petalMesh);
+    const petalData = [];
+    const petalOrigins = [{ x: -13, z: 7 }, { x: 11, z: -11 }];
+    for (let i = 0; i < petalCount; i++) {
+      const origin = petalOrigins[i % 2];
+      petalData.push({
+        x: origin.x + (random() - .5) * 7,
+        z: origin.z + (random() - .5) * 7,
+        phase: random(),
+        speed: .035 + random() * .045,
+        sway: random() * Math.PI * 2
+      });
+      petalMesh.setColorAt(i, new THREE.Color(pick(C.cherry)));
+    }
+    if (petalMesh.instanceColor) petalMesh.instanceColor.needsUpdate = true;
+
+    // ---------- Fireflies for the dusk mode ----------
+    const fireflyCount = 42;
+    const fireflyMaterial = new THREE.MeshBasicMaterial({ color: 0xffd77a, transparent: true, opacity: .9, depthWrite: false });
+    const fireflyMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .16, .16), fireflyMaterial, fireflyCount);
+    fireflyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    fireflyMesh.visible = false;
+    scene.add(fireflyMesh);
+    const fireflyData = [];
+    for (let i = 0; i < fireflyCount; i++) {
+      fireflyData.push({
+        x: (random() * 2 - 1) * 16,
+        z: (random() * 2 - 1) * 16,
+        y: 2 + random() * 7,
+        phase: random() * Math.PI * 2
+      });
+    }
+
+    // ---------- Interface and animation ----------
+    let isDusk = false;
+    const duskButton = document.getElementById('dusk');
+    const orbitButton = document.getElementById('orbit');
+    function setDusk(value) {
+      isDusk = value;
+      document.body.classList.toggle('dusk', value);
+      duskButton.textContent = value ? 'Daylight' : 'Dusk';
+      duskButton.classList.toggle('active', value);
+      scene.background.set(value ? '#172b3a' : '#dce9df');
+      scene.fog.color.set(value ? '#172b3a' : '#dce9df');
+      hemi.color.set(value ? '#8ba9c0' : '#fff4df');
+      hemi.groundColor.set(value ? '#283d3d' : '#536b58');
+      hemi.intensity = value ? .72 : 2.05;
+      sun.color.set(value ? '#8ba5d1' : '#ffe0aa');
+      sun.intensity = value ? .42 : 3.25;
+      fill.color.set(value ? '#7187b5' : '#b9d9ff');
+      fill.intensity = value ? .48 : .78;
+      renderer.toneMappingExposure = value ? 1.02 : 1.12;
+      lanternLights.forEach(light => { light.intensity = value ? 16 : 0; });
+      fireflyMesh.visible = value;
+    }
+    duskButton.addEventListener('click', () => setDusk(!isDusk));
+    orbitButton.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      orbitButton.classList.toggle('active', controls.autoRotate);
+    });
+    document.getElementById('reset').addEventListener('click', () => {
+      camera.position.copy(homePosition);
+      camera.zoom = 1.04;
+      controls.target.copy(homeTarget);
+      controls.update();
+    });
+
+    function resize() {
+      const aspect = window.innerWidth / window.innerHeight;
+      const frustum = 56;
+      camera.left = -frustum * aspect / 2;
+      camera.right = frustum * aspect / 2;
+      camera.top = frustum / 2;
+      camera.bottom = -frustum / 2;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const clock = new THREE.Clock();
+    const dummy = new THREE.Object3D();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      controls.update();
+      meshes.water.position.y = Math.sin(t * 1.4) * .025;
+      meshes.water.material.opacity = .76 + Math.sin(t * 1.8) * .035;
+
+      petalData.forEach((petal, i) => {
+        const progress = (t * petal.speed + petal.phase) % 1;
+        dummy.position.set(
+          petal.x + Math.sin(t * 1.3 + petal.sway) * 1.15 + progress * 1.8,
+          12.5 - progress * 11.5,
+          petal.z + Math.cos(t * 1.1 + petal.sway) * 1.15
+        );
+        dummy.rotation.set(t * 2 + petal.sway, t * 1.4 + petal.sway, t * 1.7);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        petalMesh.setMatrixAt(i, dummy.matrix);
+      });
+      petalMesh.instanceMatrix.needsUpdate = true;
+
+      if (isDusk) {
+        fireflyData.forEach((fly, i) => {
+          dummy.position.set(
+            fly.x + Math.sin(t * .7 + fly.phase) * 1.2,
+            fly.y + Math.sin(t * 1.4 + fly.phase) * .7,
+            fly.z + Math.cos(t * .8 + fly.phase) * 1.2
+          );
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(.8 + Math.sin(t * 3 + fly.phase) * .25);
+          dummy.updateMatrix();
+          fireflyMesh.setMatrixAt(i, dummy.matrix);
+        });
+        fireflyMesh.instanceMatrix.needsUpdate = true;
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+    requestAnimationFrame(() => document.getElementById('loading').classList.add('hidden'));
+  </script>
+</body>
+</html>

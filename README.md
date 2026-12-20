@@ -85,6 +85,30 @@ from generation totals. All 43 V9 requests returned HTTP 200. No OpenAI calls
 or fees were incurred. Each generation ran once per mode, so timing differences
 cannot be attributed to vision alone.
 
+### Qwen4 35B · V9 GPU reruns
+
+On 21 December 2026 two isolated model-only runs used the same seven inputs,
+temperature 0, the Q8_0 projector and a maximum of three requests per input.
+llama.cpp used all GPU layers, 32,768 context tokens, no repacking, no MTP
+and thinking disabled. The UI test allowed 150 seconds per input.
+A used the first source outline. B added structured starting chains, clearer join
+instructions and checks on starting chains and stationary repeats with chain returns.
+Numbers show A → B. Vision only runs when a draft executes with budget left.
+
+| Pattern | Completed calls | Seconds | PNG reviews | Result A → B |
+| --- | ---: | ---: | ---: | --- |
+| C01 Short row | 3 → 2 | 40.7 → 19.2 | 0 → 1 | Invalid address → Correct, 9 symbols |
+| C02 Ring | 2 → 2 | 16.7 → 18.0 | 1 → 1 | Correct, 19 symbols → Correct, 19 symbols |
+| F03 Loop Daisy | 3 → 3 | 52.9 → 38.9 | 0 → 1 | Invalid join → 229 symbols, 3 incorrect targets |
+| F02 Small Sunflower | 2 → 3 | 36.8 → 45.7 | 1 → 1 | Starting chain missing → 110 symbols, 12 shifted arches |
+| F34 Four-Petal Flower | 3 → 3 | 40.8 → 36.6 | 1 → 0 | Petals stacked on one post → Invalid join |
+| T48 Clover Leaf Edging | 3 → 3 | 75.8 → 97.7 | 0 → 0 | Source mismatch → Post 11 of 10 |
+| T22 Mexican Edging | 1 → 3 | 150.0 → 69.0 | 0 → 0 | Timed out → Wrong count per target |
+
+Run A matched 0/5 book patterns and 1/2 controls. B matched 0/5 and 2/2. F02 and F03 passed image review in B despite incorrect targets. Automatic routing solved these two locally in separate UI runs. No extrapolation to the other book patterns is warranted.
+
+A recorded 17 completed requests including 3 image reviews in 413.6 seconds. B recorded 19 completed requests including 4 image reviews in 325.1 seconds. No OpenAI calls or charges.
+
 ### Qwen4 35B · Installed V9 vision check
 
 On 21 December 2026 a separate llama.cpp session replayed the C02 ring

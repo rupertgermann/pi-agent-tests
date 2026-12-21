@@ -28,7 +28,7 @@ garden in place. Both versions are preserved here for comparison.
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
 and [LM Studio](https://lmstudio.ai). Each project has its own folder.
-Filenames for attributed runs follow
+Most attributed runs follow the filename pattern
 `demo--agent--model.html`. Garden variants add the thinking level or
 provider before `.html`. For a direct LM Studio run, the app
 takes the agent's place.
@@ -54,13 +54,32 @@ takes the agent's place.
 | [Voxel Pagoda Garden · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
 | [Voxel Pagoda Garden 10x · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
 
-Other demos include [Solar System Simulation](solar-system/solar-system.html),
-[Neon Breakout](breakout/breakout.html)
-and [Octopus Invaders](space-shooter/index.html).
-
 The solar demos and Sakura Sanctuary work offline. City Explorer and
 the Voxel Pagoda gardens load Three.js from a CDN. AFTERGLOW needs a
 [local server](breakout/README.md).
+
+### Local Qwen4 runs with 128k context
+
+Pi ran these three demos with Thinking High on December 13, 2026.
+Replaying the logged writes and edits reproduces all 13 files byte for byte,
+including the 11 files in `space-shooter/`.
+
+| Demo | Agent or app | Model | Provider | Session start (UTC) | Pi time | Output tokens | Elapsed |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| [Solar System Simulation](solar-system/solar-system.html) | Pi | `Qwen4-35B-A3B-Q4_K_M-128k` | Local llama.cpp (`qwen4-local`) | 2026-12-13 20:11 | 71.8 s | 5,702 | 71.8 s |
+| [Neon Breakout](breakout/breakout.html) | Pi | `Qwen4-35B-A3B-Q4_K_M-128k` | Local llama.cpp (`qwen4-local`) | 2026-12-13 20:03 | 106.4 s | 8,619 | 249.8 s |
+| [Octopus Invaders](space-shooter/index.html) | Pi | `Qwen4-35B-A3B-Q4_K_M-128k` | Local llama.cpp (`qwen4-local`) | 2026-12-13 19:34 | 481.7 s | 32,853 | 1,421.5 s |
+
+Elapsed time runs from the first request to the last successful file change.
+Pi time excludes the gaps between a response ending and the next user message.
+Output tokens include reasoning and tool calls through that last change.
+
+- **Solar System** took one write.
+- **Neon Breakout** took 74.545 s through the first reply and 31.843 s
+  from the sound request to the audio edit.
+- **Octopus Invaders** reached the 8,192-token limit after 149.819 s.
+  Pi took another 326.054 s after `continue` and 5.819 s to fix a
+  `depthX` error reported in the browser.
 
 ## Application benchmarks
 
@@ -226,9 +245,9 @@ npm test --prefix report
 ## How the artifacts were made
 
 See the [original project prompts](PROMPTS.md) for each demo, including
-both Breakout versions and the two solar simulations.
+the Breakout games and solar simulations.
 
-The filenames credit the runs that produced the current demos. To verify a
+The tables above credit the runs that produced the current demos. To verify a
 Pi attribution, find the session by its UTC start time in
 `~/.pi/agent/sessions/` and check the provider and model on the turns that
 wrote the code. A session can start with a different model. LM Studio stores
@@ -283,11 +302,10 @@ using Hetzner's `Qwen3.8-27B` on August 30, 2026.
 
 ## Comparing the solar demos
 
-All three runs asked for a browser-based solar system simulation. The Pi prompt
-also specified one dependency-free HTML file. [The local serving notes](llama.cpp.md)
-record that prompt, llama.cpp configurations and throughput measurements.
-Mistral 5 Nano got the same Pi prompt through OXIL. [The OXIL notes](oxil.md#solar-system-in-pi)
-record that run.
+The table compares three of the four solar demos. Qwen 3.8, [Qwen4](#local-qwen4-runs-with-128k-context)
+and [Mistral 5 Nano](oxil.md#solar-system-in-pi) received the same Pi prompt
+for one dependency-free HTML file. The LM Studio prompt left the format open.
+[The local serving notes](llama.cpp.md) cover llama.cpp settings and throughput.
 
 | | [Top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | [Orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) | [Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) |
 | --- | --- | --- | --- |

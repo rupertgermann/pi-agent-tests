@@ -115,12 +115,18 @@ function readMarkdown(file, text, data, remaining) {
         continue;
       }
       if (headers.slice(0, 3).join('|') === 'Demo|Agent or app|Model') {
-        for (const [link, agent, model, provider, date] of token.rows) {
+        for (const [i, [link, agent, model, provider, date]] of token.rows.entries()) {
           const path = link.tokens.find(t => t.type === 'link')?.href;
-          if (path && agent && model) data.metadata[path.replace(/^\.\//, '')] = {
+          if (!path || !agent || !model) continue;
+          const metadata = {
             title: plain(link), agent: plain(agent), model: plain(model),
             provider: provider && plain(provider), date: date && plain(date),
           };
+          const timings = ['Pi time', 'Output tokens', 'Elapsed'];
+          if (timings.every(name => headers.includes(name))) {
+            metadata.timings = timings.map(name => [name, rows[i][headers.indexOf(name)]]);
+          }
+          data.metadata[path.replace(/^\.\//, '')] = metadata;
         }
         continue;
       }

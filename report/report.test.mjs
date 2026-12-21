@@ -36,12 +36,14 @@ test('the published page and a rebuild with new results work offline', async t =
   const {files, readSource, ...base} = inputs();
   const ids = await page.locator('.card [data-open]').evaluateAll(links => links.map(link => link.dataset.open));
   const reportData = await page.locator('#report-data').evaluate(e => JSON.parse(e.textContent));
-  assert.equal(ids.length, Object.keys(reportData.entries).length + reportData.demos.length);
+  const expected = [...Object.keys(reportData.entries).filter(id => id !== 'pac'), ...reportData.demos.map(d => d.id)];
+  assert.deepEqual([...ids].sort(), expected.sort());
+  assert.equal(await page.locator('#demo-count').textContent(), String(ids.length));
   assert.equal(await page.locator('.card img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth > 0).length), ids.length);
   assert.deepEqual(errors, []);
 
   const cards = page.locator('.card');
-  assert.equal(await cards.locator('.model').count(), ids.length + 1); // Includes the test draft.
+  assert.equal(await cards.locator('.model').count(), ids.length);
   const gardenCards = page.locator('[data-group="gardens"] .card');
   assert.deepEqual(new Set(await gardenCards.locator('h3').allTextContents()), new Set(['Voxel Pagoda Garden']));
   assert.deepEqual(new Set(await gardenCards.locator('.thinking').allTextContents()),

@@ -1739,14 +1739,15 @@ async function unpack(){
  const binary=atob($('#archive').textContent.trim());
  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
- const {sources,three128,three160,controls}=await new Response(stream).json();
+ const {sources,three128,three160,controls,addons={}}=await new Response(stream).json();
+ const extra=Object.entries(addons).map(([path,url])=>', "three/addons/'+path+'": "'+url+'"').join('');
  const htmlURL=text=>URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}));
 
  for(const id of choices){
    const html=sources[id]
      .replaceAll('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',three160)
      .replace('"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"',
-       '$&, "three/addons/controls/OrbitControls.js": "'+controls+'"')
+       '$&, "three/addons/controls/OrbitControls.js": "'+controls+'"'+extra)
      .replaceAll('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',three128);
    urls[id]=htmlURL(html)+({city:'#s=12345',sakura:'#night'}[id]||'');
  }

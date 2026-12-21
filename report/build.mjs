@@ -79,6 +79,23 @@ function bundlePage(file, files, readSource) {
       '"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"');
 }
 
+// Bundles the r160 addons a demo imports besides OrbitControls, following their relative imports.
+// Relative imports become bare 'three/addons/' paths so each demo's import map resolves them offline.
+const jsm = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/';
+function bundleAddons(html, addons) {
+  const queue = [...html.matchAll(/from\s+['"]three\/addons\/([^'"]+)['"]/g)].map(match => match[1]);
+  for (const path of queue) {
+    if (path === 'controls/OrbitControls.js' || addons[path]) continue;
+    const source = readFileSync(new URL('./node_modules/three160/examples/jsm/' + path, import.meta.url), 'utf8')
+      .replace(/(from\s+['"])(\.{1,2}\/[^'"]+)/g, (_, start, relative) => {
+        const target = join(dirname(path), relative);
+        queue.push(target);
+        return start + 'three/addons/' + target;
+      });
+    addons[path] = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
+  }
+}
+
 function imageDemo(file) {
   const format = extname(file).slice(1).toLowerCase().replace(/^jpg$/, 'jpeg');
   const url = `data:image/${format};base64,${readFileSync(join(root,file)).toString('base64')}`;
@@ -99,7 +116,7 @@ async function preview(browser, html, id, archive) {
     await context.route('**/*', route => {
       const url = route.request().url();
       if (url === origin) return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
-      const asset = assets.get(url);
+      const asset = assets.get(url) ?? (url.startsWith(jsm) ? archive.addons[url.slice(jsm.length)] : undefined);
       if (!asset) return route.abort();
       return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},
         body:Buffer.from(asset.split(',')[1],'base64')});
@@ -114,7 +131,8 @@ async function preview(browser, html, id, archive) {
     }
     // Let Flash's opening camera move bring the island into view.
     const opening = html.includes('id="btnPetals"') && html.includes('camStart');
-    await page.waitForTimeout(opening ? 4200 : id === 'sakura' ? 1600 : 750);
+    // Qwen4's 10x garden glides in for 5.5 seconds.
+    await page.waitForTimeout(html.includes('introT + dt / 5.5') ? 6500 : opening ? 4200 : id === 'sakura' ? 1600 : 750);
     const bytes = await page.screenshot({type:'jpeg',quality:90});
     return 'data:image/jpeg;base64,' + bytes.toString('base64');
   } finally {
@@ -127,6 +145,7 @@ async function generate({files, readSource, date, template, browser}) {
   const media = readJSON(template, 'previews');
   const archive = JSON.parse(gunzipSync(Buffer.from(block(template,'archive'),'base64')));
   const { sources } = archive;
+  archive.addons = {};
   refreshInputs(data, files, readSource);
   data.date = date;
   data.demos = [];
@@ -142,6 +161,7 @@ async function generate({files, readSource, date, template, browser}) {
       data.demos.push(demo);
       id = demo.id;
     }
+    if (!image) bundleAddons(source, archive.addons);
     if (sources[id] === source && media[id]) continue;
     console.log(`Capturing ${file}`);
     media[id] = await preview(browser, source, id, archive);

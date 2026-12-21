@@ -28,6 +28,11 @@ takes the agent's place.
 | [GLM 5.3 · Low](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3--hetzner-low-repaired.html) | Pi + Codex | GLM 5.3 | Hetzner | 2026-12-14 16:47 |
 | [Kolibri 1 · High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | Pi | Kolibri 1 | Hetzner | 2026-12-14 16:48 |
 | [GLM 5.3 Flash · Max](voxel-pagoda-garden/voxel-pagoda-garden--pi--glm-5.3-flash--hetzner-max-65k.html) | Pi | GLM 5.3 Flash | Hetzner | 2026-12-14 17:06 |
+| [Solar System · Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 19:51 |
+| [Voxel Pagoda Garden · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
+| [Voxel Pagoda Garden 10x · Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) | Pi | Mistral 5 Nano 95B-A7B OXIL Q3 | Local OXIL (`oxil`) | 2026-12-20 21:38 |
+| [Voxel Pagoda Garden · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
+| [Voxel Pagoda Garden 10x · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
 
 Other demos include [Solar System Simulation](solar-system/solar-system.html),
 [Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
@@ -36,6 +41,126 @@ and [Octopus Invaders](space-shooter/index.html).
 The solar demos and Sakura Sanctuary work offline. City Explorer and
 the Voxel Pagoda gardens load Three.js from a CDN. AFTERGLOW needs a
 [local server](breakout/README.md).
+
+## Application benchmarks
+
+### Qwen4 35B · Crochet Diagram Maker V9
+
+**One of five book inputs reached preview in each V9 run. Neither preview
+matched the book.** The short ring passed in both runs. The short row failed
+both times. The app used the same chart-plan-v6 tool, execution checks and
+correction budget as its OpenAI path. Every request stayed on this Mac.
+
+| Pattern | V9 text calls | Text elapsed | Text result | V9 vision calls | Vision elapsed | Image sent | Vision result |
+| --- | ---: | ---: | --- | ---: | ---: | --- | --- |
+| Loop Daisy | 3 | 19.038 s | Foundation quote misplaced | 3 | 18.031 s | No | 8 of 9 single crochets |
+| Small Sunflower | 3 | 16.631 s | Invalid round 4 target | 3 | 17.544 s | No | 17 instead of 16 posts in round 2 |
+| Mexican Edging | 3 | 53.050 s | Invalid repeat width | 3 | 31.606 s | No | Invalid row 3 target |
+| Four-Petal Flower | 3 | 17.594 s | Round 1 count conflict | 3 | 20.190 s | No | Foundation mismatch |
+| Clover Leaf Edging | 2 | 15.329 s | Incorrect preview, 142 symbols | 3 | 20.665 s | Yes | Incorrect preview, 143 symbols |
+| Control · five chains, four single crochets | 3 | 15.536 s | 8 instead of 4 stitches | 3 | 11.889 s | No | Missing space |
+| Control · four-chain ring, twelve single crochets | 3 | 9.912 s | Correct, 19 symbols | 3 | 11.551 s | Yes | Correct, 19 symbols |
+
+The text run used the app generation module. The vision run went through
+Create Chart in an isolated Electron build. Both used the same seven inputs,
+Qwen4-35B-A3B-Q4_K_M, llama.cpp b13171, 65,536 context tokens, MTP 3,
+thinking off, temperature 0, up to 8,192 output tokens and two extra
+requests per input. The image run loaded the matching
+[Q8_0 projector](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/3491e7cd686ae33d406931faf76db98fc6cb9c06).
+Only a validated plan with request budget left reached independent review.
+The model received the generated drawing and the executed graph. The book
+reference stayed outside the model input.
+
+### Qwen4 35B · Generation and review totals
+
+| Run | Inputs | Requests | Elapsed | Image reviews | Book previews | Correct book charts | Correct controls |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| V8 local chart-plan-v3 | 7 | 15 | 188.106 s | 0 | 0/5 | 0/5 | 1/2 |
+| V9 shared protocol, text | 7 | 20 | 147.090 s | 0 | 1/5 | 0/5 | 1/2 |
+| V9 shared protocol, vision | 7 | 21 | 131.476 s | 2 | 1/5 | 0/5 | 1/2 |
+
+The four clover groups all point to the same parent stitch in both drawings.
+Qwen reported no issue. Two additional review-only calls replayed the exact
+vision requests with a 1,024 image-token minimum. Both returned the same verdict
+(7.777 seconds for the edging and 4.383 seconds for the ring). They are excluded
+from generation totals. All 43 V9 requests returned HTTP 200. No OpenAI calls
+or fees were incurred. Each generation ran once per mode, so timing differences
+cannot be attributed to vision alone.
+
+### Qwen4 35B · V9 GPU reruns
+
+On 21 December 2026 two isolated model-only runs used the same seven inputs,
+temperature 0, the Q8_0 projector and a maximum of three requests per input.
+llama.cpp used all GPU layers, 32,768 context tokens, no repacking, no MTP
+and thinking disabled. The UI test allowed 150 seconds per input.
+A used the first source outline. B added structured starting chains, clearer join
+instructions and checks on starting chains and stationary repeats with chain returns.
+Numbers show A → B. Vision only runs when a draft executes with budget left.
+
+| Pattern | Completed calls | Seconds | PNG reviews | Result A → B |
+| --- | ---: | ---: | ---: | --- |
+| C01 Short row | 3 → 2 | 40.7 → 19.2 | 0 → 1 | Invalid address → Correct, 9 symbols |
+| C02 Ring | 2 → 2 | 16.7 → 18.0 | 1 → 1 | Correct, 19 symbols → Correct, 19 symbols |
+| F03 Loop Daisy | 3 → 3 | 52.9 → 38.9 | 0 → 1 | Invalid join → 229 symbols, 3 incorrect targets |
+| F02 Small Sunflower | 2 → 3 | 36.8 → 45.7 | 1 → 1 | Starting chain missing → 110 symbols, 12 shifted arches |
+| F34 Four-Petal Flower | 3 → 3 | 40.8 → 36.6 | 1 → 0 | Petals stacked on one post → Invalid join |
+| T48 Clover Leaf Edging | 3 → 3 | 75.8 → 97.7 | 0 → 0 | Source mismatch → Post 11 of 10 |
+| T22 Mexican Edging | 1 → 3 | 150.0 → 69.0 | 0 → 0 | Timed out → Wrong count per target |
+
+Run A matched 0/5 book patterns and 1/2 controls. B matched 0/5 and 2/2. F02 and F03 passed image review in B despite incorrect targets. Automatic routing solved these two locally in separate UI runs. No extrapolation to the other book patterns is warranted.
+
+A recorded 17 completed requests including 3 image reviews in 413.6 seconds. B recorded 19 completed requests including 4 image reviews in 325.1 seconds. No OpenAI calls or charges.
+
+### Qwen4 35B · Installed V9 vision check
+
+On 21 December 2026 a separate llama.cpp session replayed the C02 ring
+review with the original PNG and graph under heavy memory pressure. The
+model was Qwen4-35B-A3B-Q4_K_M with the Q8_0 projector, 16,384 context
+tokens, 18 GPU layers and repacking disabled. Both calls were local.
+
+| Image review | Client limit | Result | Server time | Cached prompt tokens |
+| --- | ---: | --- | ---: | ---: |
+| Ring, first attempt | 600 s | Client timeout | Incomplete | — |
+| Ring, same input | 920 s | No issue reported | 91.226 s | 1,830 of 1,834 |
+
+The retry reused nearly all of the prompt. It confirms the image path,
+but its latency cannot predict a fresh run. The two calls are separate
+from the generation benchmark above. The new local compiler also produced
+seven of 200 book previews and both controls without model requests.
+Those previews do not count as Qwen completions.
+
+A separate model-only attempt with the revised prompt reached the 150 s
+test limit on C01 (the short row) before receiving a plan. The automatic
+path completed the same text locally in 88 ms from click to preview.
+The model-only attempt is inconclusive for prompt quality.
+
+### Qwen4 35B · Crochet Diagram Maker V8 baseline
+
+On 20 December 2026 the app produced **0 of 5 book charts** and **1 of 2 short controls**
+with local Qwen4. The table shows the last validation step for rejected plans.
+All 15 local requests returned HTTP 200. No cloud API calls were made.
+
+| Pattern | Sample | Requests | Elapsed | Chart result |
+| --- | --- | ---: | ---: | --- |
+| Loop Daisy | Book | 2 | 34.943 s | Rejected at foundation |
+| Small Sunflower | Book | 2 | 25.085 s | Rejected at round 4, insertion points |
+| Mexican Edging | Book | 2 | 37.594 s | Rejected at row 2, insertion points |
+| Four-Petal Flower | Book | 3 | 28.188 s | Rejected at foundation |
+| Clover Leaf Edging | Book | 2 | 31.905 s | Rejected at row 2, insertion points |
+| Five chains, four single crochets | Control | 3 | 22.341 s | Rejected at foundation |
+| Four-chain ring, twelve single crochets | Control | 1 | 8.050 s | Preview, 12 single crochets into ring, no questions |
+
+The app called llama.cpp directly through its local compatible provider
+using the [Pi test setup](llama.cpp.md) with Qwen4-35B-A3B-Q4_K_M,
+build b13171, 65,536 context tokens, MTP 3, thinking off, temperature 0
+and an 8,192-token output limit. Model-only mode used the unchanged
+local chart-plan-v3 protocol with up to two corrections. Each input ran
+once. Times include retries and app validation, excluding server startup.
+The five book inputs took 157.715 seconds in total. Only the ring reached
+preview. The app records 19 symbols including the chains and joins.
+This measures the local translation path separately from replaying stored
+charts through the layout solver. A single run cannot isolate model
+quality from the protocol and validation checks.
 
 ## Updating the report
 
@@ -95,6 +220,10 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   the orbital math from rendering. Its final write matches `4a0b67a`.
   Pi logged the provider as `llama.cpp`. The log doesn't identify the app
   serving the model.
+- **Solar System · Mistral 5 Nano** — The December 20 session started at
+  19:51 UTC and received the prompt at 21:07. Its single write matches the
+  demo file byte for byte. Pi logged the provider as `oxil`. See
+  [the OXIL notes](oxil.md#solar-system-in-pi) for the timeline.
 - **Solar System 2** — The HTML and simulation code in the saved LM Studio
   conversation match `b280058`. The generation record identifies
   `qwen/qwen3.8-27b`. The project owner's note in the City Explorer session
@@ -112,6 +241,18 @@ its own generation records in `~/.cache/lm-studio/conversations/`.
   The 16:58 UTC session's successful write preserved the entire Thinking Off
   file. Replaying the 17:43 UTC session's write, three appends and final edit
   reproduces the Thinking High file. Both copies match the logs byte for byte.
+- **Voxel Pagoda Garden · Mistral 5 Nano** — The December 20 session at
+  21:38 UTC wrote the file once and corrected one CSS color with an edit.
+  Replaying both reproduces the demo byte for byte. Pi logged the provider
+  as `oxil`.
+- **Voxel Pagoda Garden 10x · Mistral 5 Nano** — At 22:47 UTC, a
+  [follow-up request](PROMPTS.md#voxel-pagoda-garden-10x) continued that
+  session. Pi rewrote the file in one write and changed it with four
+  edits. Replaying them reproduces the 10x demo byte for byte.
+- **Voxel Pagoda Garden and 10x · Qwen4 High 128k** — The December 20
+  session at 23:17 UTC ran `pi-qwen4 --ctx-size 128k --thinking high` with
+  both prompts queued. The first write reproduces the first garden. The
+  second write and one edit reproduce the 10x demo byte for byte.
 - **Voxel Pagoda Garden Ultra** — At 18:34 UTC, a [follow-up request](PROMPTS.md#voxel-pagoda-garden-ultra)
   in the 17:43 session asked for a separate, more detailed scene. Pi kept
   Thinking High enabled. Its write and three appends reproduce the Ultra
@@ -122,18 +263,20 @@ using Hetzner's `Qwen3.8-27B` on August 30, 2026.
 
 ## Comparing the solar demos
 
-Both runs asked for a browser-based solar system simulation. The Pi prompt
+All three runs asked for a browser-based solar system simulation. The Pi prompt
 also specified one dependency-free HTML file. [The local serving notes](llama.cpp.md)
 record that prompt, llama.cpp configurations and throughput measurements.
+Mistral 5 Nano got the same Pi prompt through OXIL. [The OXIL notes](oxil.md#solar-system-in-pi)
+record that run.
 
-| | [Top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | [Orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) |
-| --- | --- | --- |
-| View | fixed top-down, pseudo-3D | rotatable 3D (yaw/pitch, perspective projection) |
-| Orbits | Keplerian, eccentric, J2000 phases → real positions for today | circular, hardcoded phases, compressed radii |
-| Time | log-scale slider 0.1–1000 days/s, reset-to-today | linear slider 0–365 days/s, sim starts at "Year 1, day 0" |
-| Body info | click → info panel | hover → tooltip |
-| Detail | 3 moons, ~420 asteroids, fit-view + number-key focus | 1 moon (Earth's), ~700 asteroids, click-to-follow only |
-| Style | layered (`scale` / `ephemeris` / app), modern JS | flat ES5-ish script, `var` throughout |
+| | [Top-down](solar-system/solar-system--pi--qwen3.8-27b.html) | [Orbit camera](solar-system/solar-system2--lm-studio--qwen3.8-27b.html) | [Mistral 5 Nano](solar-system/solar-system--pi--mistral-5-nano-95b.html) |
+| --- | --- | --- | --- |
+| View | fixed top-down, pseudo-3D | rotatable 3D (yaw/pitch, perspective projection) | fixed top-down, flat 2D, drag to pan, wheel zoom 0.55–5× |
+| Orbits | Keplerian, eccentric, J2000 phases → real positions for today | circular, hardcoded phases, compressed radii | circular, compressed radii, illustrative speeds (angular speed ∝ radius^-0.7) |
+| Time | log-scale slider 0.1–1000 days/s, reset-to-today | linear slider 0–365 days/s, sim starts at "Year 1, day 0" | linear "time warp" slider 0.1–4×, pause, no calendar date |
+| Body info | click → info panel | hover → tooltip | click a planet or the planet index → detail panel, tracking mode |
+| Detail | 3 moons, ~420 asteroids, fit-view + number-key focus | 1 moon (Earth's), ~700 asteroids, click-to-follow only | 1 moon (Earth's), 105 asteroids, Saturn's ring, keyboard shortcuts |
+| Style | layered (`scale` / `ephemeris` / app), modern JS | flat ES5-ish script, `var` throughout | one flat script, modern JS, Canvas 2D with inline SVG icons |
 
 ---
 
@@ -366,17 +509,20 @@ URL-hash lighting presets, and offline loading:
 
 Pi used the [same prompt](PROMPTS.md#sakura-sanctuary) and local Qwen4
 model for the Off and High gardens. [Ultra](#voxel-pagoda-garden-ultra)
-extends the High version with a second prompt.
+extends the High version with a second prompt. On December 20, Mistral 5
+Nano got the same prompt through OXIL with Thinking High. See
+[the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi) for that run and for
+the [10x follow-up](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) in the same session.
 
-| | [Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) |
-| --- | --- | --- |
-| Pagoda | Three tiers, rounded roofs | Five tiers, gold trim and upturned eaves |
-| Garden | Six cherry trees, winding path, bamboo and stone lanterns | Eight cherry trees, torii gate, stream and arched bridge |
-| Motion | Camera circles the scene and changes height | Automatic orbit, swimming koi, falling petals and drifting clouds |
-| Controls | Automatic camera only | Drag to orbit, scroll to zoom |
-| Rendering | Three.js r128 from cdnjs, individual voxel meshes | Three.js r160 and OrbitControls from jsDelivr, instanced voxels |
+| | [Thinking Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | [Thinking High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | [Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) |
+| --- | --- | --- | --- |
+| Pagoda | Three tiers, rounded roofs | Five tiers, gold trim and upturned eaves | Five tiers, teal roofs and a golden spire on a floating island |
+| Garden | Six cherry trees, winding path, bamboo and stone lanterns | Eight cherry trees, torii gate, stream and arched bridge | Two cherry trees, a pine, a golden maple, bamboo, torii gate, koi pond and four stone lanterns |
+| Motion | Camera circles the scene and changes height | Automatic orbit, swimming koi, falling petals and drifting clouds | Falling petals, optional automatic orbit, dusk mode with lit lanterns |
+| Controls | Automatic camera only | Drag to orbit, scroll to zoom | Drag to orbit, scroll to zoom, buttons for auto orbit, dusk and reset |
+| Rendering | Three.js r128 from cdnjs, individual voxel meshes | Three.js r160 and OrbitControls from jsDelivr, instanced voxels | Three.js r160 and OrbitControls from jsDelivr, instanced voxels |
 
-Both files open directly in a WebGL-capable browser with internet access.
+All three files open directly in a WebGL-capable browser with internet access.
 The trees and flowers vary on each reload.
 
 ```bash
@@ -490,6 +636,8 @@ configuration, we cannot isolate the effect of the output limit.
 | [Kolibri 1 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) | 32,768 | Static | 58.470 s | 13,123 | 10,375 | 262,144 | 13,067 | 13,088 | 4,455 |
 | [Local Qwen4 Off](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-off.html) | 8,192 | Animated | 67.567 s | 4,541 | — | 65,536 | 3,921 | 0 | 15,654 |
 | [Local Qwen4 High](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high.html) | 8,192 | Interactive | 257.544 s | 17,068 | — | 65,536 | 4,073 | 104,284 | 17,570 |
+| [Local Mistral 5 Nano High](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | 32,768 | Interactive | 930.703 s | 27,458 | — | 524,288 | 29,782 | 15,919 | 31,381 |
+| [Local Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | 32,768 | Terrain only | 441.952 s | 16,491 | — | 131,072 | 11,932 | 3,677 | 20,300 |
 
 Elapsed time runs from the user message to the last successful file change
 or the end of a run that produced no file. Limits apply per response. Totals include all
@@ -500,6 +648,15 @@ Chrome ran separately at 1280 × 840. These are individual runs. The local
 Q4_K_M sessions used different tools and context, and High hit an 8,192-token
 limit. Hetzner serves Qwen4 in FP8. Ultra used a follow-up prompt and is
 excluded.
+
+**Local Mistral 5 Nano High** ran through OXIL on December 20, 2026, with
+Pi's full tool set in a directory that also held the solar demo. Its garden
+is interactive and took 3.6 times as long as local Qwen4 High. Chrome ran
+at 1440 × 900 for this row. See [the OXIL notes](oxil.md#voxel-pagoda-garden-in-pi).
+
+**Local Qwen4 High 128k** is a rerun on December 20, 2026, with a 131,072-token
+window and Pi's full tool set. Its file renders only terrain. See
+[the 10x comparison](#mistral-5-nano-and-qwen4-with-a-10x-follow-up).
 
 - [Kolibri](voxel-pagoda-garden/voxel-pagoda-garden--pi--kolibri-1--hetzner.html) finished first.
   Its tiers float apart above a brown plane. Four trees and six pink cubes
@@ -517,6 +674,65 @@ excluded.
   increment from `p++` to `pz++`. The table scores the original.
 
 ---
+
+### Mistral 5 Nano and Qwen4 with a 10x follow-up
+
+On December 20, 2026, two local models each got the
+[garden prompt](PROMPTS.md#sakura-sanctuary) and then
+[“make it 10 times better!!”](PROMPTS.md#voxel-pagoda-garden-10x) in the same
+Pi session with Thinking High. Mistral 5 Nano 95B ran on OXIL and
+Qwen4 35B on llama.cpp with `pi-qwen4 --ctx-size 128k --thinking high`.
+
+| Garden run | Elapsed to last file change | Output tokens | Output tokens/s | HTML bytes | Static voxels | Chrome result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [Mistral 5 Nano · first garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | 930.7 s | 27,458 | 29.5 | 31,381 | 9,608 | Interactive |
+| [Mistral 5 Nano · 10x](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) | 1,422.4 s | 31,019 | 21.8 | 39,206 | 11,914 | Interactive |
+| [Qwen4 35B · first garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html) | 442.0 s | 16,491 | 37.3 | 20,300 | 28,417 | Terrain only |
+| [Qwen4 35B · 10x](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html) | 543.5 s | 26,316 | 48.4 | 37,821 | 123,597 | Interactive |
+
+Elapsed time runs from each user message to the last successful file
+change. Output tokens per second divide by that time, so they include
+prompt processing and tool calls. Static voxels count the instances in the
+main voxel meshes and are the same on every load. Chrome ran headless at
+1440 × 900.
+
+- **Qwen4 was faster in both rounds.** It needed 47% of Mistral's time for
+  the first garden and 38% for the follow-up.
+- **Qwen4's first garden shows no pagoda.** The file builds its voxel mesh
+  before it adds the pagoda, torii gate, trees and lanterns. Chrome shows
+  terrain, a pond, clouds and 380 falling petals, with no page errors.
+  Qwen4 opened Chrome without checking the result.
+- **The follow-up fixed that by accident.** Qwen4 rewrote the file in one
+  23,485-token reply. The new version builds the mesh last. It adds a
+  day and night cycle, bloom, a waterfall, a stream with a bridge, four
+  torii gates, a teahouse, cranes, fireflies and sky lanterns. The distant
+  mountains render as grey spikes, and the night scene is very dark.
+- **Mistral checked its work and changed less.** Both of its versions
+  render a complete garden. Its follow-up added a quarter more voxels.
+  It spent 580 s of the second round on headless Chrome checks and fixes. See
+  [the OXIL notes](oxil.md#voxel-pagoda-garden-10x-in-pi) for its timeline.
+
+#### Qwen4 128k session with both prompts
+
+| Qwen4 128k session | First garden | 10x follow-up |
+| --- | ---: | ---: |
+| Request time (UTC) | 23:17:34 | 23:25:09 |
+| Elapsed to last file change (s) | 442.0 | 543.5 |
+| Elapsed through Pi's final reply (s) | 454.2 | 554.8 |
+| New input tokens through the final reply | 11,983 | 23,613 |
+| Output tokens through the final reply | 16,905 | 26,862 |
+| Tokens read from cache | 44,167 | 135,514 |
+| Model replies | 4 | 4 |
+| File writes and edits | 1 and 0 | 1 and 1 |
+
+The setups differ in more than the model and engine. Qwen4 ran in an
+empty directory and Pi sent the follow-up the moment the first reply
+ended. The largest Qwen4 request used 47,646 tokens of its 131,072-token
+window. Mistral's prompts came 68 minutes apart in a directory that also
+held the solar demo. Unrelated tests kept a second Qwen4 `llama-server`
+loaded on the Mac that evening. It was seen during Mistral's follow-up and
+again after the Qwen4 session. The report was also rebuilt twice during
+Qwen4's first minutes. Each configuration ran once.
 
 ## Pi with Hetzner Inference API
 
@@ -599,6 +815,14 @@ llama serve -hf ggml-org/Qwen3.8-27B-GGUF --spec-type draft-mtp
 
 Then point your client at the OpenAI-compatible endpoint and send the prompt
 recorded in the file.
+
+## oxil.md
+
+See [oxil.md](oxil.md) for Mistral 5 Nano 95B on the same M2 Max with
+[OXIL](https://github.com/zach0028/oxil), a Rust and Metal engine for
+Apple Silicon. It covers the `pi-mistral5` launcher, the Pi profile, why
+the engine had to be built from source on macOS 14 and the first smoke
+test numbers.
 
 ## Support
 

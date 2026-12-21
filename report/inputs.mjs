@@ -88,6 +88,16 @@ function readMarkdown(file, text, data, remaining) {
       } else if (headers.includes('Why this setting') || ['Component', 'Launcher option'].includes(headers[0])) continue;
     }
     if (file === 'README.md') {
+      if (headers[0] === 'Garden run' && headers.includes('Static voxels')) {
+        token.rows.forEach(([demo], i) => {
+          const file = demo.tokens.find(t => t.type === 'link')?.href;
+          if (!data.metadata[file]) return;
+          const cell = name => rows[i][headers.indexOf(name)];
+          data.metadata[file].comparison = {
+            elapsed: cell('Elapsed to last file change'), output: cell('Output tokens'), voxels: cell('Static voxels'),
+          };
+        });
+      }
       if (heading === 'Mistral 5 Nano on OXIL' && headers[0] === 'Test') {
         data.oxil = token.rows.map(([demo, prompt], i) => {
           const file = demo.tokens.find(t => t.type === 'link').href;

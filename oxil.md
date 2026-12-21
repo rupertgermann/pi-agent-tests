@@ -198,8 +198,9 @@ which macOS version or Metal path produced the number.
 
 Mistral 5 Nano built the
 [Solar System demo](solar-system/solar-system--pi--mistral-5-nano-95b.html)
-from the [original solar prompt](PROMPTS.md#solar-system) in **893.7 s**
-(14 min 54 s) with Thinking High. The interactive `pi-mistral5` session
+from the [original solar prompt](PROMPTS.md#solar-system) in **771.4 s**
+with Thinking High. Pi finished its checks and final reply **893.7 s**
+after the prompt (14 min 54 s). The interactive `pi-mistral5` session
 started at 19:51 UTC and received the prompt at 21:07:30. Pi's session log
 gives the following timeline. Each duration runs from the previous step
 and includes waiting for the first token.
@@ -223,7 +224,8 @@ and includes waiting for the first token.
   external URLs.
 
 The demo opens offline without console errors and animates all eight
-planets. Its controls have not been tested.
+planets. Pause and resume also worked in the offline Chrome check
+from the benchmark report.
 
 **The Mac was short on memory during the run.** At 21:20 UTC, 64.4 GB of
 the 65.5 GB swap space were in use. `oxil-server` itself had a 1.4 GB

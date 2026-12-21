@@ -321,14 +321,27 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .stamp{gap:12px}.nav{gap:20px}.stamp time{font-size:12px}
  .btn.small{padding:0 10px}.panel{padding:20px}
 }
-@media(max-width:1060px){
- .subnav{gap:22px}
+#oxil>.scroll :is(td,th):nth-child(2){text-align:left;white-space:normal;min-width:210px}
+#oxil th button{white-space:normal;text-align:left}
+@media(max-width:1220px){
+ .subnav{gap:clamp(12px,1.8vw,22px)}
  .subnav a svg{display:none}
+}
+@media(max-width:1060px){
  .graph{padding:16px}
  .garden-item{gap:10px}
  #metrics details .split{grid-template-columns:1fr}
 }
 @media(max-width:920px){
+ #oxil>.scroll thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #oxil>.scroll tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;padding:12px;gap:8px}
+ #oxil>.scroll tbody tr+tr{border-top:1px solid var(--line)}
+ #metrics #oxil>.scroll tbody :is(th,td){border:0;padding:0;min-width:0;max-width:none;text-align:left;font-size:13px}
+ #oxil>.scroll th{grid-column:1/3}
+ #oxil>.scroll td:last-child{grid-row:1;grid-column:3;justify-self:end}
+ #oxil>.scroll td:nth-child(2){grid-column:1/-1;color:var(--muted)}
+ #oxil>.scroll td[data-label]:before{display:block;content:attr(data-label);font-size:11px;color:var(--muted);white-space:normal}
+
  #prompts .hero{padding-bottom:8px}
  .prompt-layout{grid-template-columns:minmax(0,1fr);gap:12px}
  .prompt-nav{top:68px;z-index:2;background:var(--bg);padding:8px 0;max-height:none;overflow:visible}
@@ -459,7 +472,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
    <div><h1>Benchmark results</h1>
    <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><b>1</b> test draft</span></div></div>
    <div class="actions">
-    <label class="select"><select id="filter" aria-label="Filter by project"><option value="all">All projects</option></select><span data-i="down"></span></label>
+    <label class="select"><select id="filter" aria-label="Filter by collection"><option value="all">All collections</option></select><span data-i="down"></span></label>
     <button class="btn primary" data-compare="off,high" data-i="split">Compare demos</button>
    </div>
   </div>
@@ -467,10 +480,11 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  </section>
  <section id="benchmarks" hidden>
   <div class="hero flex between">
-   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
+   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
    <button id="toggle-details" class="btn small" aria-controls="metrics" data-i="expand"><span>Expand all details</span></button>
   </div>
   <nav class="subnav" aria-label="Benchmark sections">
+   <a href="#oxil" data-i="orbit">Mistral 5 Nano</a>
    <a href="#qwen4" data-i="bars">Qwen4</a>
    <a href="#audit" data-i="code">TypeScript audit</a>
    <a href="#garden-times" data-i="cube">Garden runs</a>
@@ -1095,6 +1109,13 @@ const reportDate=new Date(data.date+'T00:00:00Z').toLocaleDateString('en-US',{da
  const modelKey=name=>name.toLowerCase().replace(/q4_k_m/g,'').replace(/[^a-z0-9]/g,'');
  const modelNames=['GPT-6.1-sol','Qwen 3.8 27B','Qwen4 35B-A3B',...data.demos.map(d=>d.model)];
  $('#model-count').textContent=new Set(modelNames.filter(Boolean).map(modelKey)).size;
+const oxilRuns=(data.oxil??[]).map(run=>({...run,id:data.demos.find(d=>d.file===run.file).id}));
+const oxilByPrompt=Object.fromEntries(oxilRuns.map(run=>[run.key,run.id]));
+const gardenPair=[oxilByPrompt.garden,oxilByPrompt.garden10x];
+if(!oxilRuns.length){
+ $('.subnav a[href="#oxil"]').remove();
+ $('#oxil-label').remove();
+}
 const groups=[
  ['gardens','Voxel Pagoda Garden','cube','Pi · Qwen4 35B-A3B',['off','high','ultra'],'garden'],
  ['sanctuary','Sakura Sanctuary','flower','Pi · GPT-6.1-sol',['sakura1','sakura'],'garden'],
@@ -1135,6 +1156,15 @@ if(!gardenRuns.length){
  const more=[];
  for(const demo of data.demos){
    const {id,file,project,title,agent,model,variant,provider,date}=demo;
+   const oxil=oxilRuns.find(r=>r.id===id);
+   if(oxil){
+     const {name,key,elapsed,output,result}=oxil;
+     const mate=key==='solar'?'solar':key==='garden'?oxilByPrompt.garden10x:oxilByPrompt.garden;
+     tag[id]=esc(oxil.task);
+     cards[id]=[esc(name),esc(result),[['Time to HTML',esc(elapsed)],['Output tokens',esc(output)]],
+       mate,esc(name)+' · Mistral 5 Nano',esc(model)+' · Thinking High',esc(result)];
+     continue;
+   }
    const group=groups.find(g=>g[4].some(key=>data.entries[key]?.split('/').pop().split('--')[0]===project));
    const siblings=group?.[4]??more;
    const mate=data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??choices[0];
@@ -1145,13 +1175,18 @@ if(!gardenRuns.length){
    if(variant)tag[id]=esc(variant);
    const run=gardenRuns.find(r=>r.id===id);
    if(run){
-     const note=run.repaired?'The original failed in Chrome. This preview shows the corrected file.':'Chrome rendered the original HTML without edits.';
-     tag[id]=run.repaired?'Hetzner · Repaired':'Hetzner';
+     const note=run.result==='Terrain only'?'Chrome showed only the terrain. The 10x follow-up completed the garden.':
+       run.repaired?'The original failed in Chrome. This preview shows the corrected file.':'Chrome rendered the original HTML without edits.';
+     tag[id]=run.name.startsWith('Local')?'Local · llama.cpp':run.repaired?'Hetzner · Repaired':'Hetzner';
      cards[id]=[esc(title),note,[['Elapsed',esc(run.elapsed)],['Output tokens',esc(run.output)],['Limit',esc(run.limit)]],
        'high',esc(title+' · '+tag[id]),esc(details),note];
    }
    if(group)group[3]='Multiple runs';
    siblings.push(id);
+ }
+ if(oxilRuns.length){
+   groups.unshift(['mistral','Mistral 5 Nano','orbit','Pi · Local OXIL Q3 · Thinking High',oxilRuns.map(r=>r.id)]);
+   $('.hero [data-compare]').dataset.compare=gardenPair.join(',');
  }
  if(more.length)groups.push(['more','More results','layers','',more,null]);
 function openLink(id){
@@ -1159,6 +1194,7 @@ function openLink(id){
 }
 function card(id){
   const [name,desc,facts,mate,label]=cards[id];
+  const run=oxilRuns.find(r=>r.id===id);
   const image=id==='shooter'
     ? `<button class="shot draft" data-text="test"><span class="file">${icon('code')}space-shooter.test.mjs</span><span><b>const</b> SHIP_LERP = <i>0.35</i>;</span><span><b>const</b> BULLET_SPEEDS =</span><span>&nbsp;&nbsp;[<i>8, 10, 12, 14</i>];</span></button>`
     : `<button class="shot" data-still="${id}" aria-label="Enlarge preview for ${label}"><img width="1280" height="840" src="${media[id]}" alt="${label}"><span class="icon zoom">${icon('zoom')}</span></button>`;
@@ -1167,7 +1203,7 @@ function card(id){
    <p class="desc">${desc}</p><dl class="factrow">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>
    <div class="card-actions flex between">
     ${id==='shooter'?`<button class="bare" data-text="shoot">${icon('terminal')}Prompt</button><button class="btn small" data-text="test">Read tests ${icon('code')}</button>`:
-    `<button class="bare" data-compare="${id},${mate}" aria-label="Compare ${label}">${icon('split')}Compare</button>${openLink(id)}`}
+    `${run?`<button class="bare" data-text="oxil-${run.key}">${icon('terminal')}Prompt</button>`:''}<button class="bare" data-compare="${id},${mate}" aria-label="Compare ${label}">${icon('split')}Compare</button>${openLink(id)}`}
    </div></article>`;
 }
 const links={
@@ -1179,6 +1215,7 @@ for(const [id,title,symbol,by,items,prompt] of groups){
   $('#filter').add(new Option(title,id));
   $('#gallery').insertAdjacentHTML('beforeend',`<section class="group" data-group="${id}">
    <div class="group-head flex">${icon(symbol)}<h2>${title}</h2>${by?`<span class="by">${by}</span>`:""}
+   ${id==='mistral'?'<a class="bare blue" href="#oxil">Test results and timings →</a>':''}
    ${id==='gardens'&&gardenRuns.length?'<a class="bare blue" href="#hetzner">Hetzner results →</a>':''}
    ${prompt?`<button class="bare" data-text="${prompt}">${icon('terminal')}Prompts</button>`:""}</div>
    <div class="grid" style="--columns:${Math.min(3,Math.max(2,items.length))}">${items.map(card).join('')}</div>
@@ -1188,7 +1225,7 @@ for(const [id,title,symbol,by,items,prompt] of groups){
 $('#filter').onchange=()=>{
  const id=$('#filter').value;
  for(const el of $$('.group')) el.hidden=id!=='all' && id!==el.dataset.group;
- const items=groups.find(g=>g[0]===id)?.[4]||choices;
+ const items=oxilRuns.length&&(id==='all'||id==='mistral')?gardenPair:groups.find(g=>g[0]===id)?.[4]||choices;
  $('.hero [data-compare]').dataset.compare=[items[0],items[1]??cards[items[0]][3]].join(',');
 };
 function table(head,rows,label){
@@ -1253,6 +1290,25 @@ const completedHigh=higher.filter(row=>row[4]==='Complete').length;
 const followUp=data.auditFollowUp;
 const summary=(label,value,description,tone='')=>`<div class="${tone}">${label}<b>${value}</b><span>${description}</span></div>`;
 
+const isOxil=t=>t.file==='oxil.md'||t.title==='Mistral 5 Nano and Qwen4 with a 10x follow-up';
+function oxilPanel(){
+ if(!oxilRuns.length)return '';
+ const headers=['Test','Chrome result','Time to HTML','Output tokens','Final reply','Request'];
+ const rows=oxilRuns.map(({id,name,result,elapsed,output,final,key})=>[
+   `<button class="bare blue" data-still="${id}">${esc(name)}</button>`,
+   esc(result),...[elapsed,output,final].map((v,i)=>({body:esc(v),attr:`data-label="${headers[i+2]}"`})),
+   `<button class="bare blue" data-text="oxil-${key}">${icon('terminal')}Prompt</button>`
+ ]);
+ return `<section class="panel" id="oxil">
+  <div class="panel-head"><div><h2>Mistral 5 Nano on OXIL</h2>
+   <p>95B-A7B Q3 · Pi · Thinking High · Apple M2 Max · December 20, 2026</p></div>
+   <button class="btn small" data-compare="${gardenPair.join(',')}">${icon('split')}Compare gardens</button></div>
+  <p class="explain">Both gardens passed the camera and lighting checks. Asked to “make it 10 times better!!”, Mistral added a bridge, a waterfall and animated wildlife.</p>
+  ${table(headers,rows,'Mistral 5 Nano test results')}
+  <p class="notes">Time to HTML and output tokens stop at the last file change. Final reply includes subsequent checks. Each clock starts with its own prompt, including the follow-up in the same session.</p>
+  ${data.series.filter(isOxil).map(seriesPanel).join('')}
+ </section>`;
+}
 function hetznerPanel(){
  if(!gardenRuns.length)return '';
  const number=text=>Number(text.replaceAll(',',''));
@@ -1276,7 +1332,7 @@ function hetznerPanel(){
    return [label,esc(run.limit),outcome(run),...run.row.slice(3).map(esc)];
  });
  return `<section class="panel" id="hetzner">
-  <div class="panel-head"><div><h2>Hetzner and local Qwen4</h2><p>Voxel Pagoda Garden · Pi · December 13–14, 2026</p></div>
+  <div class="panel-head"><div><h2>Hetzner and local models</h2><p>Voxel Pagoda Garden · Pi · December 13–20, 2026</p></div>
     <a class="btn small" href="#prompt-garden">${icon('terminal')}View shared prompt</a></div>
   <p class="explain"><strong>Flash produced the only working GLM garden.</strong> At Max, both models spent over 99% of their first 32,768 tokens on reasoning and wrote no file. Both Low retries needed repairs. At 65,536 tokens, Flash delivered a rotating island with falling petals. GLM 5.3 left an incomplete file with a syntax error.</p>
   <div class="legend"><span class="key">Reasoning</span><span class="key alt">Other output including tool calls</span></div>
@@ -1286,8 +1342,8 @@ function hetznerPanel(){
   <p class="metric-info">Select a model name to preview the scene. Chrome results describe the original HTML. Repaired previews are marked separately.</p>
   ${table(data.hetzner.headers.map(esc),rows,'Hetzner and local garden runs')}
   <details><summary>Test conditions and repairs</summary>
-   <p class="notes">Each Hetzner run used Pi 1.10.0 in a fresh directory with HTML read, write and edit tools. The two 65,536-token runs ran concurrently. Each row represents one run. The two local Qwen4 Q4_K_M sessions used different tools and a smaller context. Hetzner served Qwen4 in FP8. Ultra used a follow-up prompt.</p>
-   <p class="notes">The new Max runs doubled the response limit and reduced context from 1,048,576 to 262,144 tokens. These samples cannot isolate the effect of the higher limit. Time runs to the last successful file change, or to the end of a run with no file. Counts cover every response up to that point. Reasoning counts toward output. The local logs do not report it separately. Chrome ran separately at 1280 × 840.</p>
+   <p class="notes">Each Hetzner run used Pi 1.10.0 in a fresh directory with HTML read, write and edit tools. The two 65,536-token runs ran concurrently. Each row represents one run. Local runs used different tools and context sizes. Hetzner served Qwen4 in FP8. Ultra used a follow-up prompt.</p>
+   <p class="notes">The new Max runs doubled the response limit and reduced context from 1,048,576 to 262,144 tokens. These samples cannot isolate the effect of the higher limit. Time runs to the last successful file change, or to the end of a run with no file. Counts cover every response up to that point. Reasoning counts toward output. The local logs do not report it separately. Chrome ran separately at 1280 × 840 for the earlier runs and 1440 × 900 for the December 20 runs.</p>
    <p class="notes">At 65,536 tokens, Flash wrote the file in one response and revised it twice. The rotation and petal controls worked in Chrome. GLM 5.3 hit the limit during its first write and continued over several responses. Its <a class="source" href="https://github.com/rupertgermann/pi-agent-tests/blob/main/hetzner/originals/glm-5.3-max-65k.html.txt">partial HTML</a> contains an invalid <code>[-1:1]</code> expression and lacks the scene layout and renderer. Pi reached the harness limit of 16 responses at 805.184 s, after the last edit at 802.192 s.</p>
    <p class="notes">At Low, GLM 5.3 hit the limit, then wrote the file in five pieces. Pi was stopped after eleven responses while reading it back. A Unicode minus kept the scene on the loading screen. Flash referenced two undefined variables. Codex corrected those errors in separate copies.</p>
   </details>
@@ -1295,6 +1351,7 @@ function hetznerPanel(){
 }
 
 $('#metrics').innerHTML=`
+${oxilPanel()}
 <section class="panel" id="qwen4">
  <div class="panel-head"><div><h2>Qwen4 performance</h2><p>35B-A3B Q4_K_M · llama.cpp b13171 · 48 runs</p></div>
   <div class="legend"><span class="key">Thinking Off</span><span class="key alt">Thinking High</span></div>
@@ -1404,14 +1461,19 @@ const projects=[
  {id:'prompt-garden',name:'Voxel gardens',icon:'flower',pair:'off,high',compare:'Compare Off and High',entries:[
   {title:'Shared starting prompt',body:prompts.garden,items:['sakura1','sakura','off','high',...gardenRuns.map(r=>r.id).filter(id=>id&&id!=='off'&&id!=='high')],
    meta:'Sakura Sanctuary · GPT-6.1-sol · Oct 4, 12:40<br>Voxel Pagoda Garden · Qwen4 35B-A3B · Dec 13, 16:58 (Off) and 17:43 (High)'+
-    (gardenRuns.length?'<br>Dec 14 · <a class="source" href="#hetzner">Hetzner runs with GLM 5.3, GLM 5.3 Flash, Qwen4 and Kolibri 1</a>':''),
+    (gardenRuns.length?'<br>Dec 14 · <a class="source" href="#hetzner">Hetzner runs with GLM 5.3, GLM 5.3 Flash, Qwen4 and Kolibri 1</a>':'')+
+    (oxilRuns.length?'<br>Dec 20 · <a class="source" href="#oxil">Mistral 5 Nano on OXIL and Qwen4 128k</a>':''),
    source:'<a class="source" href="https://x.com/GoogleAI/status/1951284436739260452" target="_blank" rel="noopener">Adapted from Google AI</a>'},
   {title:'Voxel Pagoda Garden Ultra',body:prompts.ultra,items:['ultra'],
-   meta:'Qwen4 35B-A3B · Thinking High · Follow-up on Dec 13, 18:34'}
+   meta:'Qwen4 35B-A3B · Thinking High · Follow-up on Dec 13, 18:34'},
+  ...(prompts.garden10x?[{title:'Voxel Pagoda Garden 10x',body:prompts.garden10x,
+   items:data.demos.filter(d=>d.project==='voxel-pagoda-garden-10x').map(d=>d.id),
+   meta:'Mistral 5 Nano on OXIL and Qwen4 35B on llama.cpp · Thinking High · Dec 20'}]:[])
  ]},
  {id:'prompt-solar',name:'Solar System',icon:'orbit',pair:'solar,orbit',entries:[
-  {title:'Pi · Single HTML file',body:prompts.solar,items:['solar'],
-   meta:'Qwen 3.8 27B · Aug 18, 21:41 (IQ3_XXS) and 21:54 (Q4_K_M). The second run produced this demo.'},
+  {title:'Pi · Single HTML file',body:prompts.solar,items:['solar',oxilByPrompt.solar].filter(Boolean),
+   meta:'Qwen 3.8 27B · Aug 18, 21:41 (IQ3_XXS) and 21:54 (Q4_K_M). The second run produced this demo.'+
+    (oxilRuns.length?'<br>Dec 20 · Mistral 5 Nano on OXIL · <a class="source" href="#oxil">Test results</a>':'')},
   {title:'LM Studio · Open format',body:prompts.orbit,items:['orbit'],
    meta:'Qwen 3.8 27B · Q4_K_M · Aug 18, 15:39'}
  ]},
@@ -1547,9 +1609,10 @@ async function copyPrompt(button){
  }
  setTimeout(()=>{button.innerHTML=label;button.disabled=false},1800);
 }
-if(data.series.length){
+const additional=data.series.filter(t=>!oxilRuns.length||!isOxil(t));
+if(additional.length){
  $('#metrics').insertAdjacentHTML('beforeend',`<section class="panel" id="additional">
-  <h2>Additional tables</h2>${data.series.map(seriesPanel).join('')}</section>`);
+  <h2>Additional tables</h2>${additional.map(seriesPanel).join('')}</section>`);
 }else $('.subnav a[href="#additional"]').remove();
 
 function seriesPanel({file,title,headers,rows}){
@@ -1681,9 +1744,12 @@ function showText(key){
   title='space-shooter.test.mjs';
 
   content=`<article><p class="log-copy">The original tests target <code>space-shooter/js/config.js</code>.</p><pre>${esc(data.test)}</pre></article>`;
+ }else if(key.startsWith('oxil-')){
+  const run=oxilRuns.find(r=>'oxil-'+r.key===key);
+  content=briefMarkup({title:run.name,body:prompts[run.key],meta:'Mistral 5 Nano · OXIL · Thinking High',items:[run.id]});
  }else if(key==='credits'){
   title='Sources and licenses';
-  content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, llama.cpp.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>
+  content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, llama.cpp.md, oxil.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>
    <p class="notes">The collection includes the original versions of Sakura and AFTERGLOW from Git, alongside the current demos. Additional results and benchmark tables come from the files shown on their cards. The local Pac-Man file matches the December 13 Pi session. The Solar System card counts the four moons drawn by the Pi demo and uses its slider range of 1–1,000 days per second. Both differ from the README summary.</p>
    <p class="notes">Screenshots were captured in Chrome at 1,280 × 840. Random elements, dates, camera angles and gameplay may vary. The original demos include their Three.js libraries and the 3D build with its GLB model. New demos that rely on external services may need a connection. Live 3D views require WebGL. Use “Open” to run a demo in a separate tab.</p>
    <details><summary>Included files and archive revisions</summary><pre>${esc([...new Set([...data.manifest,...data.series.map(t=>t.file)])].join('\n'))}</pre></details>

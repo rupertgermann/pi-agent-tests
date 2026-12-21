@@ -129,11 +129,15 @@ async function preview(browser, html, id, archive) {
     if (html.includes('id="btnDay"') && html.includes('id="loader"')) {
       await page.locator('#loader').waitFor({state:'hidden'});
     }
+    if (html.includes('id="loading"') && html.includes('id="dusk"')) {
+      await page.locator('#loading').waitFor({state:'hidden',timeout:60000});
+    }
     // Let Flash's opening camera move bring the island into view.
     const opening = html.includes('id="btnPetals"') && html.includes('camStart');
     // Qwen4's 10x garden glides in for 5.5 seconds.
     await page.waitForTimeout(html.includes('introT + dt / 5.5') ? 6500 : opening ? 4200 : id === 'sakura' ? 1600 : 750);
-    const bytes = await page.screenshot({type:'jpeg',quality:90});
+    // Software WebGL on GitHub runners can spend over 15 seconds on a bloom frame.
+    const bytes = await page.screenshot({type:'jpeg',quality:90,timeout:90000});
     return 'data:image/jpeg;base64,' + bytes.toString('base64');
   } finally {
     await context.close();

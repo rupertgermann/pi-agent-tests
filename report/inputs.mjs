@@ -18,6 +18,7 @@ const charts = [
 const projects = new Map([
   ['Solar System', ['solar']], ['Solar System 2', ['orbit']], ['AFTERGLOW', ['arcade', 'blender']],
   ['Sakura Sanctuary', ['garden']], ['Voxel Pagoda Garden Ultra', ['ultra']],
+  ['Voxel Pagoda Garden 10x', ['garden10x']],
   ['Pac-Man', ['pac']], ['Space Shooter', ['shooter']],
 ]);
 
@@ -87,6 +88,17 @@ function readMarkdown(file, text, data, remaining) {
       } else if (headers.includes('Why this setting') || ['Component', 'Launcher option'].includes(headers[0])) continue;
     }
     if (file === 'README.md') {
+      if (heading === 'Mistral 5 Nano on OXIL' && headers[0] === 'Test') {
+        data.oxil = token.rows.map(([demo, prompt], i) => {
+          const file = demo.tokens.find(t => t.type === 'link').href;
+          const anchor = prompt.tokens.find(t => t.type === 'link').href.split('#')[1];
+          const key = [...projects].find(([title]) => title.toLowerCase().replaceAll(' ', '-') === anchor)?.[1][0];
+          if (!key) throw new Error(`Unknown OXIL prompt: ${anchor}`);
+          const [name, task, result, elapsed, output, final] = rows[i];
+          return {file, key, name, task, result, elapsed, output, final};
+        });
+        continue;
+      }
       if (heading === 'Hetzner and local Qwen4' && headers[0] === 'Model and run') {
         const demos = token.rows.map(([model]) => model.tokens.find(t => t.type === 'link')?.href ?? null);
         data.hetzner = { ...table, demos };
@@ -152,6 +164,7 @@ function readRecords(file, text) {
 export function refreshInputs(data, files, read) {
   data.series = [];
   delete data.hetzner;
+  delete data.oxil;
   data.briefs = [];
   data.metadata = Object.create(null);
   const remaining = new Set(charts);
@@ -163,6 +176,9 @@ export function refreshInputs(data, files, read) {
     }
   }
   if (remaining.size) throw new Error(`Missing chart sources in llama.cpp.md: ${[...remaining].map(c => c[1]).join(', ')}`);
+  for (const {file, key} of data.oxil ?? []) {
+    if (!files.includes(file) || !data.prompts[key]) throw new Error(`Missing OXIL demo or prompt: ${file}`);
+  }
   data.models = JSON.parse(read('breakout/assets/models.json')).assets;
   data.test = read('space-shooter.test.mjs');
 }

@@ -5,6 +5,26 @@ to compare demos side by side, explore performance metrics and read the original
 The [Pages workflow](.github/workflows/pages.yml) rebuilds the report on each
 push to `main`. See [how to add a result](#updating-the-report).
 
+## Mistral 5 Nano on OXIL
+
+[Open the demos and results](https://rupertgermann.github.io/pi-agent-tests/#oxil) ·
+[Run logs and setup](oxil.md) · [Compare both gardens with Qwen4](#mistral-5-nano-and-qwen4-with-a-10x-follow-up)
+
+Pi ran Mistral 5 Nano 95B-A7B Q3 locally on an Apple M2 Max with Thinking High
+on December 20, 2026. Time and output tokens cover each prompt through the
+last file change. The final reply time includes Pi’s subsequent checks.
+
+| Test | Prompt | Chrome result | Time to HTML | Output tokens | Final reply |
+| --- | --- | --- | ---: | ---: | ---: |
+| [Solar System](solar-system/solar-system--pi--mistral-5-nano-95b.html) | [Single HTML file](PROMPTS.md#solar-system) | Eight planets orbit offline. Pause and resume work. | 771.4 s | 22,114 | 893.7 s |
+| [Voxel Pagoda Garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--mistral-5-nano-95b--oxil-high.html) | [Build a garden](PROMPTS.md#sakura-sanctuary) | Dusk, orbit and zoom work. The scene has 9,608 static cubes. | 930.7 s | 27,458 | 1,107.3 s |
+| [Garden 10x](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--mistral-5-nano-95b--oxil-high.html) | [Improve the garden](PROMPTS.md#voxel-pagoda-garden-10x) | Dusk, orbit and zoom work. The scene has 11,914 static cubes and animated koi. | 1,422.4 s | 31,019 | 1,496.5 s |
+
+“10x” was the follow-up request in the same session. It replaced the first
+garden in place. Both versions are preserved here for comparison.
+
+## Browser demos
+
 Browser demos made with the [Pi coding agent](https://pi.dev/)
 ([source](https://github.com/earendil-works/pi/tree/main/packages/coding-agent))
 and [LM Studio](https://lmstudio.ai). Each project has its own folder.

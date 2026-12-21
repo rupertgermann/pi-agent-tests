@@ -40,6 +40,28 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.equal(await page.locator('.card img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth > 0).length), ids.length);
   assert.deepEqual(errors, []);
 
+  const mistral = page.locator('[data-group="mistral"]');
+  const demos = reportData.demos.filter(d => d.model?.startsWith('Mistral 5 Nano'));
+  assert.deepEqual(reportData.oxil.map(run => run.file).sort(), demos.map(d => d.file).sort());
+  await mistral.getByRole('link', {name:/Test results/}).click();
+  await page.waitForURL('**#oxil');
+  const rows = page.locator('#oxil > .scroll tbody tr');
+  assert.equal(await rows.count(), demos.length);
+  for (const [i, run] of reportData.oxil.entries()) {
+    const id = demos.find(d => d.file === run.file).id;
+    const row = rows.nth(i);
+    assert.equal(await row.locator('[data-still]').getAttribute('data-still'), id);
+    assert.deepEqual((await row.locator('td').allTextContents()).slice(0,4),
+      [run.result, run.elapsed, run.output, run.final]);
+    await row.getByRole('button', {name:'Prompt'}).click();
+    assert.equal(await page.locator('dialog pre').textContent(), reportData.prompts[run.key]);
+    await page.getByRole('button', {name:'Close', exact:true}).click();
+  }
+  await page.getByRole('button', {name:'Compare gardens'}).click();
+  assert.deepEqual(await page.locator('dialog [data-pane]').evaluateAll(panes => panes.map(p => p.value)),
+    demos.filter(d => d.project.startsWith('voxel-pagoda-garden')).map(d => d.id));
+  await page.getByRole('button', {name:'Close', exact:true}).click();
+  await page.getByRole('link', {name:'Gallery', exact:true}).click();
   await page.getByRole('link', {name:'Hetzner results'}).click();
   await page.waitForURL('**#hetzner');
   const garden = page.locator('#hetzner');
@@ -72,7 +94,8 @@ test('the published page and a rebuild with new results work offline', async t =
     'llama.cpp.md': '## New series\n\n| Test | Score |\n| --- | ---: |\n| </script> | 654 |\n\n' +
       changeElapsedTime(readSource('llama.cpp.md')),
   };
-  const html = await generate({...base, browser, files:[...new Set([...files,...Object.keys(docs)])],
+  // Reuse the published previews so the fixture rebuild only renders the new demo.
+  const html = await generate({...base, template:readFileSync(built,'utf8'), browser, files:[...new Set([...files,...Object.keys(docs)])],
     readSource: file => docs[file] ?? readSource(file)});
   await page.route('https://report.invalid/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
   await page.goto('https://report.invalid/');

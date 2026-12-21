@@ -169,6 +169,10 @@ td small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .key.alt{color:var(--teal)}
 .key:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin:0 7px 2px 0}
 .legend{display:flex;gap:20px;font-size:14px}
+#city-runs .legend{flex-wrap:wrap;row-gap:6px}
+#city-runs :is(th,th button,h2){text-wrap:balance}
+#city-charts .paired-bars strong{display:block;width:5.7em;text-align:right}
+#city-charts .paired-bars small{display:block;color:var(--muted)}
 .charts{margin:21px 0 14px;gap:18px}
 .graph{padding:20px;border:1px solid var(--line);border-radius:11px}
 .graph h3{margin:0 0 4px;font-size:19px}
@@ -1129,6 +1133,8 @@ const groups=[
 if(data.demos.some(d=>d.file==='space-shooter/index.html'))groups.push(['other','Other projects','layers',[],'shoot']);
 const garden='Voxel Pagoda Garden';
 const qwen={model:'Qwen4 35B-A3B',source:'Pi · Local llama.cpp · Q4_K_M'};
+const mistral={model:'Mistral 5 Nano 95B-A7B',source:'Pi · Local OXIL · Q3'};
+const cityModels={'Qwen4':qwen,'Mistral 5 Nano':mistral};
 const gpt={model:'GPT-6.1-sol',source:'Pi · OpenAI'};
 const hosted={model:'Qwen 3.8 27B',source:'Pi · Hetzner'};
 function runFacts(elapsed,output){
@@ -1189,8 +1195,11 @@ for(const demo of data.demos){
  const city=cityDemos.find(r=>r.id===id);
  if(city){
    const {key,variant,thinking,result,elapsed,output,final}=city;
-   const mate=cityDemos.find(r=>r.key===key&&r.id!==id);
-   cards[id]={...qwen,name:'City Explorer',variant,thinking,source:qwen.source+' · 64k',prompt:key,
+   const setup=cityModels[city.model];
+   const context=city.limit==='65,536'?'128k':'64k';
+   const mate=cityDemos.find(r=>r.key===key&&r.thinking===thinking&&r.model!==city.model)
+     ??cityDemos.find(r=>r.key===key&&r.model===city.model&&r.id!==id);
+   cards[id]={...setup,name:'City Explorer',variant,thinking,source:setup.source+' · '+context+' context',prompt:key,
      desc:result,facts:[...runFacts(elapsed,output),['Final reply',final]],mate:mate?.id??'city'};
    continue;
  }
@@ -1198,7 +1207,7 @@ for(const demo of data.demos){
  if(oxil){
    const {key,elapsed,output,result}=oxil;
    cards[id]={name:key==='solar'?'Solar System':garden,variant:key==='garden10x'?'10x':'',
-     model:'Mistral 5 Nano 95B-A7B',source:'Pi · Local OXIL · Q3',thinking:'High',prompt:key,
+     ...mistral,thinking:'High',prompt:key,
      desc:result,facts:runFacts(elapsed,output),mate:key==='solar'?'solar':key==='garden'?oxilByPrompt.garden10x:oxilByPrompt.garden};
    continue;
  }
@@ -1232,7 +1241,7 @@ for(const demo of data.demos){
  siblings.push(id);
 }
 if(oxilRuns.length){
- groups.unshift(['mistral','Mistral 5 Nano','orbit',oxilRuns.map(r=>r.id)]);
+ groups.unshift(['mistral','Mistral 5 Nano · Solar and gardens','orbit',oxilRuns.map(r=>r.id)]);
  $('.hero [data-compare]').dataset.compare=gardenPair.join(',');
 }
 if(more.length)groups.push(['more','More results','layers',more]);
@@ -1349,8 +1358,8 @@ const followUp=data.auditFollowUp;
 const summary=(label,value,description,tone='')=>`<div class="${tone}">${label}<b>${value}</b><span>${description}</span></div>`;
 
 const isOxil=t=>t.file==='oxil.md'||t.title==='Mistral 5 Nano and Qwen4 with a 10x follow-up';
-function runTable(runs,label){
- const headers=['Test','Chrome result','Time to HTML','Output tokens','Final reply','Request'];
+function runTable(runs,label,endLabel='Final reply'){
+ const headers=['Test','Result','Time to HTML','Output tokens',endLabel,'Request'];
  const rows=runs.map(({id,name,result,elapsed,output,final},i)=>[
    id?`<button class="bare blue" data-still="${id}">${esc(name)}</button>`:esc(name),
    esc(result),...[elapsed,output,final].map((v,i)=>({body:esc(v),attr:`data-label="${headers[i+2]}"`})),
@@ -1358,16 +1367,39 @@ function runTable(runs,label){
  ]);
  return table(headers,rows,label);
 }
+function cityCharts(metric){
+ const levels=['Low','High'];
+ const shared=cityRuns.filter(r=>levels.includes(r.thinking));
+ const seconds=r=>parseFloat(r[metric].replaceAll(',',''));
+ const longest=Math.max(...shared.map(seconds),1);
+ return ['Original','Harbor'].map(variant=>{
+   const pairs=levels.map(level=>shared.filter(r=>r.variant===variant&&r.thinking===level));
+   const bars=pairs.map((pair,i)=>`<div class="paired-bars"><b>${levels[i]}</b>${pair.map(r=>`
+    <i class="${r.model==='Qwen4'?'':'alt'}" aria-hidden="true" style="--pct:${100*seconds(r)/longest}%"></i>
+    <strong><span class="sr-only">${esc(r.model)} </span>${esc(r[metric])}${r.id?'':'<small>No city</small>'}</strong>`).join('')}</div>`).join('');
+   const compare=pairs.filter(pair=>pair.length===2&&pair.every(r=>r.id)).map(pair=>
+     `<button class="bare blue" data-compare="${pair.map(r=>r.id).join(',')}">${icon('split')}Compare ${pair[0].thinking}</button>`).join('');
+   return `<div class="graph"><h3>${variant}</h3><p>${metric==='elapsed'?'Time to HTML':'Time to final reply'} · seconds</p>${bars}${compare?`<div class="difference">${compare}</div>`:''}</div>`;
+ }).join('');
+}
 function cityPanel(){
  if(!cityRuns.length)return '';
- const rows=cityRuns.map(r=>({...r,name:r.variant+' · '+r.thinking}));
+ const rows=cityRuns.map(r=>({...r,name:r.variant+' · '+r.thinking+' · '+r.model}));
  return `<section class="panel" id="city-runs">
-  <div class="panel-head"><div><h2>City Explorer · Local Qwen4</h2>
-   <p>35B-A3B Q4_K_M · Pi · llama.cpp b13171 · 64k context · December 21, 2026</p></div>
+  <div class="panel-head"><div><h2>City Explorer · Qwen4 and Mistral 5 Nano</h2>
+   <p>Pi · Apple M2 Max · December 21, 2026</p></div>
    <a class="btn small" href="#prompt-city">${icon('terminal')}Both prompts</a></div>
-  <p class="explain">Chrome rendered a flyable city in ${cityDemos.length} of ${cityRuns.length} runs. Harbor High and XHigh both reproduced the same buildings with the same seed. High lets you type a seed and rebuild the city.</p>
-  ${runTable(rows,'City Explorer test results')}
-  <p class="notes">One run per combination. Time and tokens cover the request through the last HTML change. Final reply includes the controls summary. Model loading and Chrome checks are separate. Only working previews open from the table.</p>
+  <p class="explain">Chrome showed a flyable city in ${cityDemos.length} of ${cityRuns.length} generated files. Two earlier attempts produced no file. The charts compare the two shared thinking levels. “No city” marks a file that failed to show a city in Chrome.</p>
+  <div class="panel-head">
+   <div class="legend"><span class="key">Qwen4 · llama.cpp</span><span class="key alt">Mistral 5 Nano · OXIL</span></div>
+   <label class="select"><select id="city-metric" aria-label="City Explorer timing">
+    <option value="elapsed">Time to HTML</option><option value="final">Time to final reply</option>
+   </select>${icon('down')}</label>
+  </div>
+  <div class="split charts" id="city-charts" aria-live="polite">${cityCharts('elapsed')}</div>
+  <p class="metric-info"><strong>Low used the same limits.</strong> Qwen4 and Mistral Low had 64k context and up to 32,768 output tokens per response. Mistral High and Max used 128k context and up to 65,536 output tokens. The first Harbor High and Original Max attempts reached the smaller limit without writing a file after 831.2 s and 763.5 s respectively. The table shows their retries.</p>
+  ${runTable(rows,'City Explorer test results','Run end')}
+  <p class="notes">Time to HTML and tokens cover all responses through the last file change. Tokenizers and reasoning settings differ between models. Run end includes the final reply. Model loading and Chrome checks are excluded.</p>
  </section>`;
 }
 function oxilPanel(){
@@ -1376,6 +1408,7 @@ function oxilPanel(){
   <div class="panel-head"><div><h2>Mistral 5 Nano on OXIL</h2>
    <p>95B-A7B Q3 · Pi · Thinking High · Apple M2 Max · December 20, 2026</p></div>
    <button class="btn small" data-compare="${gardenPair.join(',')}">${icon('split')}Compare gardens</button></div>
+  <p class="explain"><a class="source" href="#city-runs">Compare City Explorer with Qwen4 →</a></p>
   <p class="explain">Both gardens passed the camera and lighting checks. Asked to “make it 10 times better!!”, Mistral added a bridge, a waterfall and animated wildlife.</p>
   ${runTable(oxilRuns,'Mistral 5 Nano test results')}
   <p class="notes">Time to HTML and output tokens stop at the last file change. Final reply includes subsequent checks. Each clock starts with its own prompt, including the follow-up in the same session.</p>
@@ -1519,6 +1552,7 @@ ${hetznerPanel()}
  <p class="notes">Several settings changed between runs. The configuration notes also cite roughly 60 tokens/s on a 16 GB RTX 5080 laptop. That external reference uses different hardware and settings.</p>
  </details>
 </section>`;
+if(cityRuns.length)$('#city-metric').onchange=e=>$('#city-charts').innerHTML=cityCharts(e.target.value);
 for(const [id,rows] of [['generation-speed',speed],['response-times',times]]){
  const container=document.getElementById(id);
  container.querySelector('select').onchange=()=>drawChart(container,rows);
@@ -1526,7 +1560,7 @@ for(const [id,rows] of [['generation-speed',speed],['response-times',times]]){
 }
 const prompts=data.prompts;
 const citySetup=cityRuns.length?'<strong>Pi system instruction for both local prompts</strong><br>'+esc(prompts.citySetup):'';
-const cityMeta='Dec 21 · Local Qwen4 35B · 64k · Off, Low, High and XHigh · <a class="source" href="#city-runs">City results</a>';
+const cityMeta='Dec 21 · Qwen4 on llama.cpp (64k) and Mistral 5 Nano on OXIL (Low at 64k, High and Max at 128k) · <a class="source" href="#city-runs">City results</a>';
 const cityItems=key=>cityDemos.filter(run=>run.key===key).map(run=>run.id);
 const cityAttempts=[
  ['First attempt','Aug 22, 13:10'],
@@ -1844,7 +1878,7 @@ document.addEventListener('click',e=>{
  if(d.prompt||d.cityRun){
   const run=cityRuns[d.cityRun];
   const {name,prompt,label,facts=[]}=run?
-    {name:'City Explorer',prompt:run.key,label:run.variant+' · '+qwen.model+' · Thinking '+run.thinking}:cards[d.prompt];
+    {name:'City Explorer',prompt:run.key,label:run.variant+' · '+cityModels[run.model].model+' · Thinking '+run.thinking}:cards[d.prompt];
   const body=prompt==='city'?prompts.city[2]:prompts[prompt];
   const timing=facts.some(([k])=>k==='Pi time')?
    '<br>Pi time excludes waits for user input. Elapsed includes those waits. Both end at the last file change.':'';

@@ -126,6 +126,10 @@ async function preview(browser, html, id, archive, file) {
     page.on('pageerror', err => console.warn(`Preview ${id}: ${err.message.slice(0, 150)}`));
     await page.goto(origin + ({city:'#s=12345',sakura:'#night'}[id] || ''));
     if (id === 'blender') await page.locator('#action').click();
+    if (file.startsWith('city-explorer/city-explorer--pi--mistral-')) {
+      if (await page.locator('#startBtn').count()) await page.locator('#startBtn').click();
+      else await page.mouse.click(640, 420);
+    }
     // Enter flight mode and turn toward the skyline in the two outward-facing runs.
     if (file.startsWith('city-explorer/city-explorer--pi--qwen4-')) {
       if (file.endsWith('--harbor-off.html')) {

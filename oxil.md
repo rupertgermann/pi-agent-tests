@@ -160,6 +160,34 @@ OXIL accepts `low`, `high` and `max` for Mistral 5 and treats `off` as
 `low`, which is why the profile hides Off. The streaming endpoint returns
 reasoning as `reasoning_content` and tool calls in the OpenAI format.
 
+### City Explorer output limits
+
+The [City Explorer comparison](README.md#city-explorer) on December 21
+used Pi 1.10.0 and the model above. The initial isolated Pi profile set
+`contextWindow` to 65,536 and `maxTokens` to 32,768. Low produced both
+files. Harbor High and Original Max each used all 32,768 tokens in the
+first response without completing a write.
+
+OXIL v0.1.10 also caps each Mistral 5 chat response in
+[`mistral5_routes.rs`](https://github.com/zach0028/oxil/blob/1141909/crates/oxil-server/src/mistral5_routes.rs#L522).
+For the High and Max tests, a separate local build of commit `1141909`
+changed only the upper bound in the OpenAI chat handler.
+
+```diff
+-    let max_tokens = req.effective_max_tokens().clamp(1, 32_768);
++    let max_tokens = req.effective_max_tokens().clamp(1, 65_536);
+```
+
+The test server listened on `127.0.0.1:18087` with its own SSD cache.
+The isolated Pi profile used `contextWindow: 131072` and `maxTokens: 65536`.
+The installed server, launcher and regular Pi profile kept their defaults.
+Each request used the original prompts and the model's native effort
+setting. Pi can reduce the output allowance as the context fills up.
+
+Both server builds exited with `SIGSEGV` during shutdown. The macOS crash
+reports point to `oxil_metal_m5_slot_destroy`. Both failures came after the
+requests had finished. The recorded token counts match OXIL telemetry.
+
 ### First measurements
 
 All requests ran on the warmed-up server on 20 December 2026. The server

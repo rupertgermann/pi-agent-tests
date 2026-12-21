@@ -110,13 +110,14 @@ function readMarkdown(file, text, data, remaining) {
         });
         continue;
       }
-      if (heading === 'Local Qwen4 City Explorer' && headers[0] === 'Brief') {
+      if (heading === 'Local Qwen4 and Mistral 5 Nano' && headers[0] === 'Brief') {
         data.cityRuns = token.rows.map(([demo], i) => {
           const file = demo.tokens.find(t => t.type === 'link')?.href;
-          const [variant, thinking, result, elapsed, output, final] = rows[i];
+          const [variant, model, thinking, limit, result, elapsed, output, final] = rows[i];
           const key = {Original:'city', Harbor:'harbor'}[variant];
           if (!key) throw new Error(`Unknown City Explorer brief: ${variant}`);
-          return {file, key, variant, thinking, result, elapsed, output, final};
+          if (!['Qwen4','Mistral 5 Nano'].includes(model)) throw new Error(`Unknown City Explorer model: ${model}`);
+          return {file, key, model, variant, thinking, limit, result, elapsed, output, final};
         });
         continue;
       }

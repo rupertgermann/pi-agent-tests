@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Grid — City Explorer</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #08111f; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #e8f3ff;
+    }
+    canvas { display: block; }
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2;
+      box-shadow: inset 0 0 180px rgba(0, 5, 15, .55);
+      background: linear-gradient(180deg, rgba(4, 10, 20, .08), transparent 35%, rgba(4, 10, 20, .18));
+    }
+    #hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+    .brand { position: absolute; top: 26px; left: 30px; }
+    .brand .eyebrow {
+      color: #78e6ff; font-size: 10px; font-weight: 700; letter-spacing: .28em;
+      text-transform: uppercase; margin-bottom: 7px;
+    }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.03em; }
+    .brand .sub { margin-top: 5px; color: #8fa5b8; font-size: 11px; letter-spacing: .08em; }
+    #stats {
+      position: absolute; top: 26px; right: 30px; display: flex; gap: 22px;
+      padding: 12px 16px; border: 1px solid rgba(145, 211, 255, .16);
+      border-radius: 10px; background: rgba(7, 17, 29, .48); backdrop-filter: blur(10px);
+    }
+    .stat { min-width: 54px; }
+    .stat label { display: block; color: #7890a5; font-size: 9px; letter-spacing: .16em; text-transform: uppercase; }
+    .stat span { display: block; margin-top: 4px; color: #d9f5ff; font-size: 13px; font-variant-numeric: tabular-nums; }
+    #hint {
+      position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+      padding: 9px 14px; border-radius: 999px; white-space: nowrap;
+      color: #a9bdce; background: rgba(5, 14, 25, .62); border: 1px solid rgba(145, 211, 255, .12);
+      font-size: 11px; letter-spacing: .03em; backdrop-filter: blur(8px);
+    }
+    #hint b { color: #e6f8ff; font-weight: 600; }
+    #crosshair {
+      position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
+      transform: translate(-50%, -50%); opacity: 0; transition: opacity .2s;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ""; position: absolute; background: rgba(210, 244, 255, .8);
+    }
+    #crosshair::before { width: 1px; height: 18px; left: 8px; top: 0; }
+    #crosshair::after { height: 1px; width: 18px; left: 0; top: 8px; }
+    body.locked #crosshair { opacity: .75; }
+    #overlay {
+      position: fixed; inset: 0; z-index: 5; display: grid; place-items: center;
+      background: radial-gradient(circle at center, rgba(5, 15, 28, .18), rgba(3, 9, 18, .62));
+      cursor: pointer; transition: opacity .25s;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    .card {
+      width: min(440px, calc(100vw - 40px)); padding: 30px;
+      border: 1px solid rgba(126, 220, 255, .22); border-radius: 18px;
+      background: rgba(8, 20, 34, .82); backdrop-filter: blur(18px);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
+    }
+    .card .kicker { color: #78e6ff; font-size: 10px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; }
+    .card h2 { margin: 12px 0 8px; font-size: 30px; letter-spacing: -.04em; }
+    .card p { margin: 0; color: #9db2c4; font-size: 13px; line-height: 1.6; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin: 24px 0; }
+    .control { display: flex; align-items: center; gap: 9px; color: #b7c9d8; font-size: 12px; }
+    kbd {
+      display: inline-grid; place-items: center; min-width: 30px; height: 25px; padding: 0 7px;
+      border: 1px solid rgba(157, 211, 255, .25); border-bottom-color: rgba(157, 211, 255, .45);
+      border-radius: 5px; background: rgba(130, 190, 230, .08); color: #e8f8ff;
+      font: 600 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .enter {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 18px; border-top: 1px solid rgba(145, 211, 255, .13);
+      color: #78e6ff; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+    }
+    .enter::after { content: "↗"; font-size: 20px; font-weight: 400; }
+    @media (max-width: 600px) {
+      .brand { top: 18px; left: 18px; }
+      #stats { top: 18px; right: 18px; gap: 12px; padding: 10px; }
+      .brand .sub, #stats .stat:first-child { display: none; }
+      #hint { bottom: 14px; font-size: 9px; }
+      .card { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="vignette"></div>
+  <div id="hud">
+    <div class="brand">
+      <div class="eyebrow">Procedural flight lab</div>
+      <h1>NEON GRID</h1>
+      <div class="sub">CITY EXPLORER / GENERATED AT STARTUP</div>
+    </div>
+    <div id="stats">
+      <div class="stat"><label>Seed</label><span id="seed">--------</span></div>
+      <div class="stat"><label>Structures</label><span id="buildings">0</span></div>
+      <div class="stat"><label>Altitude</label><span id="altitude">0 m</span></div>
+      <div class="stat"><label>Mode</label><span id="mode">CRUISE</span></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="hint"><b>WASD</b> fly &nbsp;·&nbsp; <b>Mouse</b> look &nbsp;·&nbsp; <b>Q / E</b> down / up &nbsp;·&nbsp; <b>Shift</b> boost &nbsp;·&nbsp; <b>R</b> reset</div>
+  </div>
+  <div id="overlay">
+    <div class="card">
+      <div class="kicker">A procedurally generated city</div>
+      <h2>Take to the sky.</h2>
+      <p>Every block, tower, window, and street is generated when you arrive. Click to capture the mouse and fly.</p>
+      <div class="controls">
+        <div class="control"><kbd>W A S D</kbd><span>Fly & strafe</span></div>
+        <div class="control"><kbd>Mouse</kbd><span>Look around</span></div>
+        <div class="control"><kbd>Q / E</kbd><span>Descend / ascend</span></div>
+        <div class="control"><kbd>Shift</kbd><span>Boost speed</span></div>
+        <div class="control"><kbd>R</kbd><span>Reset position</span></div>
+        <div class="control"><kbd>Esc</kbd><span>Release mouse</span></div>
+      </div>
+      <div class="enter">Click to enter the city</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    // ---------- Seeded procedural city ----------
+    const params = new URLSearchParams(location.search);
+    const seed = params.has('seed')
+      ? (parseInt(params.get('seed'), 10) >>> 0)
+      : ((Math.random() * 0xffffffff) >>> 0);
+
+    function mulberry32(a) {
+      return function() {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    const random = mulberry32(seed);
+    const rand = (min, max) => min + (max - min) * random();
+    const pick = array => array[Math.floor(random() * array.length)];
+
+    const GRID = 9;
+    const BLOCK = 18;
+    const ROAD = 7;
+    const PITCH = BLOCK + ROAD;
+    const HALF = (GRID - 1) * PITCH / 2;
+    const CITY_SIZE = HALF * 2 + BLOCK;
+    const palette = [0x34414e, 0x3d4855, 0x2c3744, 0x4a4b52, 0x263442, 0x514b4a, 0x354552];
+    const buildings = [];
+    const rooftops = [];
+    const antennas = [];
+    const windows = [];
+
+    function addWindow(x, y, z, ry, width, lit) {
+      windows.push({
+        x, y, z, ry, width,
+        color: lit ? (random() < 0.78 ? 0xffd58a : 0x9fd8ff) : 0x101923
+      });
+    }
+
+    for (let gx = 0; gx < GRID; gx++) {
+      for (let gz = 0; gz < GRID; gz++) {
+        const bx = (gx - (GRID - 1) / 2) * PITCH;
+        const bz = (gz - (GRID - 1) / 2) * PITCH;
+        const pattern = random();
+        let lots;
+
+        if (pattern < 0.36) {
+          lots = [{ x: 0, z: 0, w: 13, d: 13 }];
+        } else if (pattern < 0.68) {
+          if (random() < 0.5) {
+            lots = [
+              { x: -4.5, z: 0, w: 8, d: 13 },
+              { x:  4.5, z: 0, w: 8, d: 13 }
+            ];
+          } else {
+            lots = [
+              { x: 0, z: -4.5, w: 13, d: 8 },
+              { x: 0, z:  4.5, w: 13, d: 8 }
+            ];
+          }
+        } else {
+          lots = [
+            { x: -4.5, z: -4.5, w: 8, d: 8 },
+            { x:  4.5, z: -4.5, w: 8, d: 8 },
+            { x: -4.5, z:  4.5, w: 8, d: 8 },
+            { x:  4.5, z:  4.5, w: 8, d: 8 }
+          ];
+        }
+
+        for (const lot of lots) {
+          const w = lot.w - rand(1.1, 2.3);
+          const d = lot.d - rand(1.1, 2.3);
+          const x = bx + lot.x + rand(-0.35, 0.35);
+          const z = bz + lot.z + rand(-0.35, 0.35);
+          const roll = random();
+          let h = roll < 0.12 ? rand(35, 62) : roll < 0.38 ? rand(18, 35) : rand(6, 18);
+          if (random() < 0.025) h = rand(65, 95);
+          const b = { x, z, w, d, h, color: pick(palette) };
+          buildings.push(b);
+
+          if (random() < 0.38 && h < 60) {
+            const rw = w * rand(0.25, 0.55);
+            const rd = d * rand(0.25, 0.55);
+            const rh = rand(0.5, 1.8);
+            rooftops.push({ x: x + rand(-1, 1), z: z + rand(-1, 1), y: h + 0.12 + rh / 2, w: rw, h: rh, d: rd });
+          }
+          if (h > 60) antennas.push({ x, z, base: h + 0.12, height: rand(6, 11) });
+
+          const floors = Math.max(1, Math.min(14, Math.floor(h / 3.4)));
+          const colsX = Math.max(1, Math.min(3, Math.floor(w / 3.1)));
+          const colsZ = Math.max(1, Math.min(3, Math.floor(d / 3.1)));
+          for (let floor = 0; floor < floors; floor++) {
+            const y = 2.05 + floor * 3.4;
+            if (y > h - 0.8) continue;
+            for (let side = 0; side < 4; side++) {
+              const alongX = side < 2;
+              const count = alongX ? colsX : colsZ;
+              const span = alongX ? w : d;
+              for (let col = 0; col < count; col++) {
+                const offset = (col - (count - 1) / 2) * (span / count);
+                const ww = Math.min(1.35, span / count * 0.48);
+                const lit = random() < 0.27;
+                if (side === 0) addWindow(x + offset, y, z + d / 2 + 0.025, 0, ww, lit);
+                if (side === 1) addWindow(x + offset, y, z - d / 2 - 0.025, Math.PI, ww, lit);
+                if (side === 2) addWindow(x + w / 2 + 0.025, y, z + offset, Math.PI / 2, ww, lit);
+                if (side === 3) addWindow(x - w / 2 - 0.025, y, z + offset, -Math.PI / 2, ww, lit);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // ---------- Renderer, scene, and atmosphere ----------
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x091524);
+    scene.fog = new THREE.Fog(0x0b1827, 125, 430);
+
+    const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1200);
+    camera.rotation.order = 'YXZ';
+
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(650, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          topColor: { value: new THREE.Color(0x071426) },
+          bottomColor: { value: new THREE.Color(0x26364a) }
+        },
+        vertexShader: `
+          varying vec3 vWorldPosition;
+          void main() {
+            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPosition.xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 bottomColor;
+          varying vec3 vWorldPosition;
+          void main() {
+            float h = normalize(vWorldPosition).y;
+            vec3 color = mix(bottomColor, topColor, smoothstep(-0.12, 0.65, h));
+            gl_FragColor = vec4(color, 1.0);
+          }
+        `
+      })
+    );
+    sky.renderOrder = -1;
+    scene.add(sky);
+
+    scene.add(new THREE.HemisphereLight(0xa8ceff, 0x191521, 1.35));
+    const sun = new THREE.DirectionalLight(0xffb477, 2.25);
+    sun.position.set(-90, 140, 60);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -170;
+    sun.shadow.camera.right = 170;
+    sun.shadow.camera.top = 170;
+    sun.shadow.camera.bottom = -170;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 400;
+    sun.shadow.bias = -0.0004;
+    scene.add(sun, sun.target);
+
+    const outerGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(1200, 1200),
+      new THREE.MeshStandardMaterial({ color: 0x0b151c, roughness: 1 })
+    );
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = -0.08;
+    outerGround.receiveShadow = true;
+    scene.add(outerGround);
+
+    const cityGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(CITY_SIZE + ROAD * 2, CITY_SIZE + ROAD * 2),
+      new THREE.MeshStandardMaterial({ color: 0x171e26, roughness: 0.92, metalness: 0.08 })
+    );
+    cityGround.rotation.x = -Math.PI / 2;
+    cityGround.receiveShadow = true;
+    scene.add(cityGround);
+
+    const grid = new THREE.GridHelper(500, 50, 0x24404d, 0x172b36);
+    grid.position.y = -0.04;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.32;
+    scene.add(grid);
+
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    // Sidewalk blocks.
+    const sidewalks = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
+      GRID * GRID
+    );
+    let sidewalkIndex = 0;
+    for (let gx = 0; gx < GRID; gx++) {
+      for (let gz = 0; gz < GRID; gz++) {
+        dummy.position.set((gx - 4) * PITCH, 0.06, (gz - 4) * PITCH);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(BLOCK, 0.12, BLOCK);
+        dummy.updateMatrix();
+        sidewalks.setMatrixAt(sidewalkIndex, dummy.matrix);
+        sidewalks.setColorAt(sidewalkIndex, color.setHex(random() < 0.5 ? 0x2b3540 : 0x303b45));
+        sidewalkIndex++;
+      }
+    }
+    sidewalks.receiveShadow = true;
+    scene.add(sidewalks);
+
+    // Buildings.
+    const buildingMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.18 }),
+      buildings.length
+    );
+    buildings.forEach((b, i) => {
+      dummy.position.set(b.x, b.h / 2 + 0.12, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      buildingMesh.setMatrixAt(i, dummy.matrix);
+      buildingMesh.setColorAt(i, color.setHex(b.color));
+    });
+    buildingMesh.castShadow = true;
+    buildingMesh.receiveShadow = true;
+    scene.add(buildingMesh);
+
+    // Rooftop equipment.
+    const roofMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0x252e37, roughness: 0.8, metalness: 0.25 }),
+      rooftops.length
+    );
+    rooftops.forEach((r, i) => {
+      dummy.position.set(r.x, r.y, r.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(r.w, r.h, r.d);
+      dummy.updateMatrix();
+      roofMesh.setMatrixAt(i, dummy.matrix);
+    });
+    roofMesh.castShadow = true;
+    scene.add(roofMesh);
+
+    // Windows use per-instance colors: dark glass with randomly lit rooms.
+    const windowMesh = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, side: THREE.DoubleSide }),
+      windows.length
+    );
+    windows.forEach((w, i) => {
+      dummy.position.set(w.x, w.y, w.z);
+      dummy.rotation.set(0, w.ry, 0);
+      dummy.scale.set(w.width, 1.45, 1);
+      dummy.updateMatrix();
+      windowMesh.setMatrixAt(i, dummy.matrix);
+      windowMesh.setColorAt(i, color.setHex(w.color));
+    });
+    scene.add(windowMesh);
+
+    // Antennas and warning beacons on the tallest towers.
+    const antennaMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.08, 0.13, 1, 6),
+      new THREE.MeshStandardMaterial({ color: 0x69737b, metalness: 0.7, roughness: 0.35 }),
+      antennas.length
+    );
+    const beaconMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.22, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xff5c55, toneMapped: false }),
+      antennas.length
+    );
+    antennas.forEach((a, i) => {
+      dummy.position.set(a.x, a.base + a.height / 2, a.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, a.height, 1);
+      dummy.updateMatrix();
+      antennaMesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(a.x, a.base + a.height, a.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      beaconMesh.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(antennaMesh, beaconMesh);
+
+    // Dashed lane markings on every interior road.
+    const marks = [];
+    for (let i = 0; i < GRID - 1; i++) {
+      const line = (i - (GRID - 1) / 2) * PITCH + PITCH / 2;
+      for (let p = -HALF - 10; p <= HALF + 10; p += 6) {
+        marks.push({ x: line, z: p, sx: 0.16, sz: 2.6 });
+        marks.push({ x: p, z: line, sx: 2.6, sz: 0.16 });
+      }
+    }
+    const markMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xb7a56a }),
+      marks.length
+    );
+    marks.forEach((m, i) => {
+      dummy.position.set(m.x, 0.025, m.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(m.sx, 0.02, m.sz);
+      dummy.updateMatrix();
+      markMesh.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(markMesh);
+
+    // Street lamps: geometry is instanced, bulbs are bright without many lights.
+    const lamps = [];
+    for (let i = 0; i < GRID - 1; i++) {
+      const line = (i - (GRID - 1) / 2) * PITCH + PITCH / 2;
+      for (let p = -HALF + 5; p <= HALF - 5; p += 30) {
+        for (const side of [-1, 1]) {
+          lamps.push({ x: line + side * (ROAD / 2 + 0.55), z: p });
+          lamps.push({ x: p, z: line + side * (ROAD / 2 + 0.55) });
+        }
+      }
+    }
+    const poleMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(1, 1, 1, 6),
+      new THREE.MeshStandardMaterial({ color: 0x46515a, metalness: 0.65, roughness: 0.4 }),
+      lamps.length
+    );
+    const bulbMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffd89a, toneMapped: false }),
+      lamps.length
+    );
+    lamps.forEach((l, i) => {
+      dummy.position.set(l.x, 2.12, l.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.07, 4, 0.07);
+      dummy.updateMatrix();
+      poleMesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(l.x, 4.15, l.z);
+      dummy.scale.set(0.18, 0.18, 0.18);
+      dummy.updateMatrix();
+      bulbMesh.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(poleMesh, bulbMesh);
+
+    // A few faint stars above the city.
+    const starPositions = [];
+    for (let i = 0; i < 350; i++) {
+      const theta = random() * Math.PI * 2;
+      const y = rand(0.18, 0.95);
+      const r = Math.sqrt(1 - y * y);
+      starPositions.push(Math.cos(theta) * r * 520, y * 520, Math.sin(theta) * r * 520);
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
+      color: 0xa9cfff, size: 1.25, transparent: true, opacity: 0.65, fog: false
+    }));
+    scene.add(stars);
+
+    // ---------- Flight controls ----------
+    const overlay = document.getElementById('overlay');
+    const keys = new Set();
+    let yaw = 0;
+    let pitch = -Math.atan2(22, 90);
+    let locked = false;
+
+    function resetFlight() {
+      camera.position.set(0, 35, 90);
+      yaw = 0;
+      pitch = -Math.atan2(22, 90);
+      camera.rotation.set(pitch, yaw, 0);
+    }
+    resetFlight();
+
+    function requestLock() {
+      renderer.domElement.requestPointerLock();
+    }
+    overlay.addEventListener('click', requestLock);
+    renderer.domElement.addEventListener('click', requestLock);
+
+    document.addEventListener('pointerlockchange', () => {
+      locked = document.pointerLockElement === renderer.domElement;
+      document.body.classList.toggle('locked', locked);
+      overlay.classList.toggle('hidden', locked);
+      if (!locked) keys.clear();
+    });
+
+    document.addEventListener('mousemove', event => {
+      if (!locked) return;
+      yaw -= event.movementX * 0.0022;
+      pitch -= event.movementY * 0.0022;
+      pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
+    });
+
+    document.addEventListener('keydown', event => {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
+        keys.add(event.code);
+        event.preventDefault();
+      }
+      if (event.code === 'KeyR') resetFlight();
+    });
+    document.addEventListener('keyup', event => keys.delete(event.code));
+    window.addEventListener('blur', () => keys.clear());
+
+    const forward = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    const movement = new THREE.Vector3();
+    const clock = new THREE.Clock();
+    const altitude = document.getElementById('altitude');
+    const mode = document.getElementById('mode');
+    let hudTimer = 0;
+
+    function updateFlight(dt) {
+      camera.rotation.set(pitch, yaw, 0);
+      forward.set(0, 0, -1).applyEuler(camera.rotation);
+      right.set(1, 0, 0).applyEuler(camera.rotation);
+      movement.set(0, 0, 0);
+
+      if (keys.has('KeyW')) movement.add(forward);
+      if (keys.has('KeyS')) movement.sub(forward);
+      if (keys.has('KeyD')) movement.add(right);
+      if (keys.has('KeyA')) movement.sub(right);
+      if (keys.has('KeyE')) movement.y += 1;
+      if (keys.has('KeyQ')) movement.y -= 1;
+
+      if (movement.lengthSq() > 0) {
+        movement.normalize();
+        const boosting = keys.has('ShiftLeft') || keys.has('ShiftRight');
+        camera.position.addScaledVector(movement, (boosting ? 48 : 18) * dt);
+      }
+
+      // Soft flight envelope keeps the explorer near the generated city.
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -280, 280);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -280, 280);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 2, 180);
+    }
+
+    document.getElementById('seed').textContent = seed.toString(16).toUpperCase().padStart(8, '0');
+    document.getElementById('buildings').textContent = buildings.length;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (locked) updateFlight(dt);
+      else camera.rotation.set(pitch, yaw, 0);
+
+      hudTimer += dt;
+      if (hudTimer > 0.1) {
+        hudTimer = 0;
+        altitude.textContent = `${camera.position.y.toFixed(0)} m`;
+        mode.textContent = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 'BOOST' : 'CRUISE';
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    });
+  </script>
+</body>
+</html>

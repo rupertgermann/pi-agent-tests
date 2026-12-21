@@ -58,9 +58,19 @@ test('the published page and a rebuild with new results work offline', async t =
   await page.waitForURL('**#city-runs');
   const cityRows = page.locator('#city-runs tbody tr');
   assert.equal(await cityRows.count(), reportData.cityRuns.length);
+  const timing = page.getByRole('combobox', {name:'City Explorer timing'});
+  const shared = reportData.cityRuns.filter(r => ['Low','High'].includes(r.thinking));
+  const bars = page.locator('#city-charts .paired-bars strong');
+  assert.equal(await bars.count(), shared.length);
+  for (const field of ['final','elapsed']) {
+    await timing.selectOption(field);
+    for (const [i, run] of shared.entries()) {
+      assert((await bars.nth(i).textContent()).startsWith(run.model+' '+run[field]));
+    }
+  }
   for (const [i, run] of reportData.cityRuns.entries()) {
     const row = cityRows.nth(i);
-    assert.equal(await row.locator('th').textContent(), run.variant+' · '+run.thinking);
+    assert.equal(await row.locator('th').textContent(), [run.variant,run.thinking,run.model].join(' · '));
     assert.deepEqual((await row.locator('td').allTextContents()).slice(0,4),
       [run.result, run.elapsed, run.output, run.final]);
     await row.getByRole('button', {name:'Prompt'}).click();
@@ -75,11 +85,27 @@ test('the published page and a rebuild with new results work offline', async t =
     assert.equal(await row.locator('[data-still]').getAttribute('data-still'), id);
     const card = cities.locator(`[data-id="${id}"]`);
     assert.equal(await card.locator('.thinking').textContent(), 'Thinking '+run.thinking);
+    assert((await card.locator('.model').textContent()).startsWith(run.model));
+    const mate = reportData.cityRuns.find(other => other.variant === run.variant &&
+      other.thinking === run.thinking && other.model !== run.model);
+    const counterpart = mate && reportData.demos.find(d => d.file === mate.file);
+    if (counterpart) {
+      assert.equal(await card.locator('[data-compare]').getAttribute('data-compare'), [id,counterpart.id].join(','));
+    }
+  }
+  for (const button of await page.locator('#city-runs [data-compare]').all()) {
+    await button.click();
+    const ids = await page.locator('dialog [data-pane]').evaluateAll(panes => panes.map(p => p.value));
+    const [a,b] = ids.map(id => reportData.cityRuns.find(r => r.file === reportData.demos.find(d => d.id === id).file));
+    assert.equal(a.variant, b.variant);
+    assert.equal(a.thinking, b.thinking);
+    assert.notEqual(a.model, b.model);
+    await page.getByRole('button', {name:'Close', exact:true}).click();
   }
   await page.getByRole('link', {name:'Gallery', exact:true}).click();
 
   const mistral = page.locator('[data-group="mistral"]');
-  const demos = reportData.demos.filter(d => d.model?.startsWith('Mistral 5 Nano'));
+  const demos = reportData.demos.filter(d => d.project !== 'city-explorer' && d.model?.startsWith('Mistral 5 Nano'));
   assert.deepEqual(reportData.oxil.map(run => run.file).sort(), demos.map(d => d.file).sort());
   await mistral.getByRole('link', {name:/Test results/}).click();
   await page.waitForURL('**#oxil');

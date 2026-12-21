@@ -124,12 +124,6 @@ select:focus-visible{outline-offset:-3px}
 .card-actions .btn{color:var(--blue)}
 .footnote{color:var(--muted);font-size:13px;display:flex;align-items:baseline;gap:6px;line-height:1.6;margin-top:12px}
 .footnote .bare{white-space:normal;text-align:left;display:inline;font-size:inherit;min-height:0}
-.draft{padding:8%;text-align:left;color:#cdd8f2;background:#171e30;cursor:zoom-in;font:clamp(12px,1vw,15px)/1.8 var(--mono);display:flex;flex-direction:column;justify-content:center}
-.draft b{color:#90c2ff;font-weight:500}
-.draft i{color:#9edbca;font-style:normal}
-.draft span{color:#acb3fa}
-.draft .file{padding-bottom:7%;color:#96a1b6;display:flex;gap:9px;align-items:center;font-size:.95em}
-.draft>.file svg{width:17px}
 footer{border-top:1px solid var(--line);margin-top:32px;padding:20px 0 26px;color:var(--muted);font-size:13px}
 footer>div{flex-wrap:wrap}
 footer .actions{gap:22px}
@@ -436,7 +430,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
 }
 @media(max-width:620px){
  .grid{grid-template-columns:1fr;gap:18px}.info{padding:15px 18px 0}.card-actions{margin:0 18px}
- .factrow{gap:28px}.hero .btn{padding:0 9px}.draft{font-size:13px}
+ .factrow{gap:28px}.hero .btn{padding:0 9px}
  .group-head .bare svg{display:none}.stamp time{font-size:11px}
 }
 @media(max-width:360px){
@@ -484,7 +478,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  <section id="results">
   <div class="hero flex between">
    <div><h1>Benchmark results</h1>
-   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><b>1</b> test draft</span></div></div>
+   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span></div></div>
    <div class="actions">
     <label class="select"><select id="filter" aria-label="Filter by collection"><option value="all">All collections</option></select><span data-i="down"></span></label>
     <button class="btn primary" data-compare="off,high" data-i="split">Compare demos</button>
@@ -1115,11 +1109,9 @@ const fmt=(n,f=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:f,max
 <script>
 const data=JSON.parse($("#report-data").textContent);
 const media=JSON.parse($("#previews").textContent);
-const choices=Object.keys(media);
 const reportDate=new Date(data.date+'T00:00:00Z').toLocaleDateString('en-US',{dateStyle:'long',timeZone:'UTC'});
  for(const time of $$('time')){time.dateTime=data.date;time.textContent=reportDate}
  $('#download').hidden=!/^https?:$/.test(location.protocol);
- $('#demo-count').textContent=choices.length;
 const oxilRuns=(data.oxil??[]).map(run=>({...run,id:data.demos.find(d=>d.file===run.file).id}));
 const oxilByPrompt=Object.fromEntries(oxilRuns.map(run=>[run.key,run.id]));
 const gardenPair=[oxilByPrompt.garden,oxilByPrompt.garden10x];
@@ -1132,7 +1124,7 @@ const groups=[
  ['sanctuary','Sakura Sanctuary','flower',['sakura1','sakura'],'garden'],
  ['space','Solar System','orbit',['solar','orbit'],'solar'],
  ['breakout','Breakout','game',['arcade','blender'],'game'],
- ['other','Other projects','layers',['city','pac','shooter'],'other']
+ ['other','Other projects','layers',['city'],'other']
 ];
 const garden='Voxel Pagoda Garden';
 const qwen={model:'Qwen4 35B-A3B',source:'Pi · Local llama.cpp · Q4_K_M'};
@@ -1173,10 +1165,6 @@ const cards={
  city:{...hosted,name:'City Explorer',mate:'high',prompt:'city',
    desc:'Fly through a procedural city by day or night. Reuse the preview seed to visit the same streets.',facts:[['Renderer','Three.js'],['Preview seed','12345']],
    hint:'Click to look around. Use WASD to fly, Space to climb and N for night.'},
- pac:{name:'Pac-Man',model:qwen.model,source:'Pi · Local',thinking:'High',mate:'arcade',prompt:'pac',
-   desc:'The December run produced this maze game. An earlier attempt in August produced no game file.',facts:[['Ghosts','4'],['Starting lives','3']],
-   hint:'Move with the arrow keys or WASD. Press P to pause and Enter to restart after game over.'},
- shooter:{...hosted,name:'Octopus Invaders',variant:'Test draft',desc:'The August sessions produced a set of configuration tests.',facts:[['Tests','4'],['Target','config.js']]}
 };
 const gardenRuns=(data.hetzner?.rows??[]).map((row,i)=>{
  const [name,limit,result,elapsed,output,reasoning]=row;
@@ -1228,7 +1216,7 @@ for(const demo of data.demos){
      mate:oxilByPrompt.garden10x??'high'};
  }else{
    cards[id]=standalone[file]?{...standalone[file],source:file}:{name:title,model,variant,source:[agent,provider].filter(Boolean).join(' · '),
-     desc:file,facts:date?[['Session (UTC)',date]]:[],mate:data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??choices[0]};
+     desc:file,facts:date?[['Session (UTC)',date]]:[],mate:data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??'off'};
  }
  siblings.push(id);
 }
@@ -1237,6 +1225,8 @@ if(oxilRuns.length){
  $('.hero [data-compare]').dataset.compare=gardenPair.join(',');
 }
 if(more.length)groups.push(['more','More results','layers',more]);
+const choices=groups.flatMap(([, , , items])=>items);
+$('#demo-count').textContent=choices.length;
 $('#model-count').textContent=new Set(Object.values(cards).map(c=>c.model).filter(Boolean)).size;
 for(const card of Object.values(cards)){
  const {name,variant,model,thinking,source}=card;
@@ -1248,12 +1238,10 @@ function openLink(id){
 function card(id){
   const {name,variant,model,source,thinking,desc,facts,mate,prompt}=cards[id];
   const label=esc(cards[id].label);
-  const image=id==='shooter'
-    ? `<button class="shot draft" data-text="test"><span class="file">${icon('code')}space-shooter.test.mjs</span><span><b>const</b> SHIP_LERP = <i>0.35</i>;</span><span><b>const</b> BULLET_SPEEDS =</span><span>&nbsp;&nbsp;[<i>8, 10, 12, 14</i>];</span></button>`
-    : `<button class="shot" data-still="${id}" aria-label="Enlarge preview for ${label}"><img width="1280" height="840" src="${media[id]}" alt="${label}"><span class="icon zoom">${icon('zoom')}</span></button>`;
+  const image=`<button class="shot" data-still="${id}" aria-label="Enlarge preview for ${label}"><img width="1280" height="840" src="${media[id]}" alt="${label}"><span class="icon zoom">${icon('zoom')}</span></button>`;
   return `<article class="card" data-id="${id}">${image}
    <div class="info">
-    <div class="flex between"><h3>${esc(name)}</h3>${variant?`<span class="pill ${['Repaired','Test draft'].includes(variant)?'warn':''}">${esc(variant)}</span>`:''}</div>
+    <div class="flex between"><h3>${esc(name)}</h3>${variant?`<span class="pill ${variant==='Repaired'?'warn':''}">${esc(variant)}</span>`:''}</div>
     <div class="run-meta flex between"><span class="model">${esc(model||'Model not recorded')}</span>${thinking?`<span class="thinking">Thinking ${esc(thinking)}</span>`:''}</div>
     <p class="run-source">${esc(source||'Source not recorded')}</p>
     <p class="desc">${esc(desc)}</p>
@@ -1261,8 +1249,7 @@ function card(id){
    </div>
    <div class="card-actions flex between">
     ${prompt?`<button class="bare" data-prompt="${id}">${icon('terminal')}Prompt</button>`:''}
-    ${id==='shooter'?`<button class="bare" data-text="shoot">${icon('terminal')}Prompt</button><button class="btn small" data-text="test">Read tests ${icon('code')}</button>`:
-    `<button class="bare" data-compare="${id},${mate}" aria-label="Compare ${label}">${icon('split')}Compare</button>${openLink(id)}`}
+    <button class="bare" data-compare="${id},${mate}" aria-label="Compare ${label}">${icon('split')}Compare</button>${openLink(id)}
    </div></article>`;
 }
 const links={
@@ -1546,7 +1533,7 @@ const projects=[
   body,items:i===2?['city']:[]
  }))},
  {id:'prompt-pac',name:'Pac-Man',icon:'game',entries:[
-  {title:'Single-file maze game',body:prompts.pac,items:['pac'],
+  {title:'Single-file maze game',body:prompts.pac,
    meta:'Aug 20, 16:02 · Qwen 3.8 27B on Hetzner produced no game file.<br>Dec 13, 18:44 · Qwen4 35B-A3B with Thinking High produced the demo.'}
  ]},
  {id:'prompt-shoot',name:'Octopus Invaders',icon:'code',entries:[
@@ -1806,13 +1793,13 @@ function showText(key){
  }else if(key==='credits'){
   title='Sources and licenses';
   content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, llama.cpp.md, oxil.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>
-   <p class="notes">The collection includes the original versions of Sakura and AFTERGLOW from Git, alongside the current demos. Additional results and benchmark tables come from the files shown on their cards. The local Pac-Man file matches the December 13 Pi session. The Solar System card counts the four moons drawn by the Pi demo and uses its slider range of 1–1,000 days per second. Both differ from the README summary.</p>
+   <p class="notes">The collection includes the original versions of Sakura and AFTERGLOW from Git, alongside the current demos. Additional results and benchmark tables come from the files shown on their cards. The Solar System card counts the four moons drawn by the Pi demo and uses its slider range of 1–1,000 days per second. Both differ from the README summary.</p>
    <p class="notes">Screenshots were captured in Chrome at 1,280 × 840. Random elements, dates, camera angles and gameplay may vary. The original demos include their Three.js libraries and the 3D build with its GLB model. New demos that rely on external services may need a connection. Live 3D views require WebGL. Use “Open” to run a demo in a separate tab.</p>
    <details><summary>Included files and archive revisions</summary><pre>${esc([...new Set([...data.manifest,...data.series.map(t=>t.file)])].join('\n'))}</pre></details>
    <h3>Prompt sources</h3><p class="notes"><a class="source" href="https://x.com/GoogleAI/status/1951284436739260452" target="_blank" rel="noopener">Google AI · Voxel pagoda</a> with an adapted final sentence, and <a class="source" href="https://gist.github.com/sudoingX/d2df91b5efa8f21c315501133fe22d33" target="_blank" rel="noopener">sudoingX · Octopus Invaders</a>.</p>
    <details><summary>Three.js · MIT license</summary><pre>${esc(data.license)}</pre></details></article>`;
  }else{
-  const ids=key==='other'?['city','pac','shoot']:[key];
+  const ids=key==='other'?['city','shoot']:[key];
   content=ids.map(id=>collectionMarkup(projects.find(g=>g.id==='prompt-'+id))).join('');
  }
  openModal('text',title,content);

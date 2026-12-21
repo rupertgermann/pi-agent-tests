@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harbor City Explorer</title>
+<style>
+  html, body { margin:0; padding:0; overflow:hidden; background:#000; font-family:'Segoe UI', system-ui, sans-serif; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+
+  .panel {
+    position:fixed; z-index:10; color:#e8eef5;
+    background:rgba(10,16,28,0.72); border:1px solid rgba(120,170,220,0.35);
+    border-radius:10px; padding:10px 14px; backdrop-filter:blur(6px);
+    box-shadow:0 4px 18px rgba(0,0,0,0.4);
+  }
+  #help { left:14px; bottom:14px; font-size:12.5px; line-height:1.55; max-width:300px; }
+  #help h3 { margin:0 0 6px; font-size:13px; letter-spacing:1px; color:#8fc1ff; text-transform:uppercase; }
+  #help b { color:#ffd489; font-weight:600; }
+  #help .row { display:flex; justify-content:space-between; gap:14px; }
+
+  #toolbar { top:14px; left:14px; display:flex; align-items:center; gap:8px; font-size:13px; }
+  #toolbar input {
+    width:110px; background:rgba(255,255,255,0.08); border:1px solid rgba(140,180,230,0.4);
+    color:#fff; border-radius:6px; padding:5px 8px; font-size:13px; outline:none;
+  }
+  #toolbar button {
+    background:rgba(70,120,190,0.35); color:#eaf3ff; border:1px solid rgba(140,180,230,0.5);
+    border-radius:6px; padding:5px 12px; font-size:13px; cursor:pointer;
+  }
+  #toolbar button:hover { background:rgba(90,150,225,0.55); }
+  #toolbar label { color:#9fc3ee; }
+
+  #hud { top:14px; right:14px; font-size:12px; color:#a9c6e8; text-align:right; line-height:1.6; }
+  #hud .big { color:#fff; font-size:14px; }
+
+  #startOverlay {
+    position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(4,8,16,0.55); cursor:pointer;
+  }
+  #startOverlay .card {
+    text-align:center; color:#fff; background:rgba(10,18,32,0.85);
+    border:1px solid rgba(130,180,240,0.4); border-radius:14px; padding:28px 44px;
+  }
+  #startOverlay h1 { margin:0 0 8px; font-size:22px; letter-spacing:2px; color:#ffd489; }
+  #startOverlay p { margin:4px 0; color:#bcd6f2; font-size:14px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="toolbar" class="panel">
+  <label>Seed</label>
+  <input id="seedInput" type="text" value="1337">
+  <button id="regenBtn">Regenerate</button>
+  <button id="timeBtn">Time: Sunset (T)</button>
+</div>
+
+<div id="help" class="panel">
+  <h3>Flight Controls</h3>
+  <div class="row"><span><b>Click</b> canvas</span><span>capture mouse</span></div>
+  <div class="row"><span><b>W / A / S / D</b></span><span>fly / strafe</span></div>
+  <div class="row"><span><b>Mouse</b></span><span>look around</span></div>
+  <div class="row"><span><b>Space / C</b></span><span>rise / descend</span></div>
+  <div class="row"><span><b>Shift</b></span><span>boost speed</span></div>
+  <div class="row"><span><b>T</b></span><span>day / sunset / night</span></div>
+  <div class="row"><span><b>R</b></span><span>regenerate from seed</span></div>
+  <div class="row"><span><b>H</b></span><span>hide this panel</span></div>
+</div>
+
+<div id="hud" class="panel">
+  <div class="big" id="hudPos">0, 0, 0</div>
+  <div id="hudInfo">seed —</div>
+</div>
+
+<div id="startOverlay">
+  <div class="card">
+    <h1>HARBOR CITY EXPLORER</h1>
+    <p>Procedural harbor city at sunset — downtown, waterfront, bridges &amp; moving traffic.</p>
+    <p><b>Click anywhere to start flying</b></p>
+    <p style="font-size:12px;color:#8aa8cc">WASD move · Space/C up-down · Shift boost · T day/night · R reseed</p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* ============================ RNG (reproducible from seed) ============================ */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(str){
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/* ============================ Renderer / scene ============================ */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.5, 9000);
+camera.position.set(-150, 240, 820);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ============================ Lights ============================ */
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -1100; sun.shadow.camera.right = 1100;
+sun.shadow.camera.top = 1100;   sun.shadow.camera.bottom = -1100;
+sun.shadow.camera.near = 100;   sun.shadow.camera.far = 4000;
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+
+const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x3a3f35, 0.9);
+scene.add(hemi);
+scene.fog = new THREE.Fog(0xd8935c, 500, 3000);
+
+/* ============================ Sky dome + stars ============================ */
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  uniforms: {
+    topColor:     { value: new THREE.Color(0x2a3a6e) },
+    horizonColor: { value: new THREE.Color(0xff8f4a) },
+    sunDir:       { value: new THREE.Vector3(0,1,0) },
+    sunColor:     { value: new THREE.Color(0xffc27a) },
+    glowPower:    { value: 24.0 }
+  },
+  vertexShader: `
+    varying vec3 vDir;
+    void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    varying vec3 vDir;
+    uniform vec3 topColor, horizonColor, sunColor; uniform vec3 sunDir; uniform float glowPower;
+    void main(){
+      float h = clamp(vDir.y, 0.0, 1.0);
+      vec3 col = mix(horizonColor, topColor, pow(h, 0.55));
+      float d = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
+      col += sunColor * (pow(d, glowPower) * 1.2 + pow(d, 4.0) * 0.28);
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4200, 32, 16), skyMat);
+scene.add(sky);
+
+const starGeo = new THREE.BufferGeometry();
+{
+  const n = 900, pos = new Float32Array(n*3), r = mulberry32(777);
+  for (let i=0;i<n;i++){
+    const t = r()*Math.PI*2, p = Math.acos(r()*0.92);
+    pos[i*3]   = 3900*Math.sin(p)*Math.cos(t);
+    pos[i*3+1] = 3900*Math.cos(p) + 60;
+    pos[i*3+2] = 3900*Math.sin(p)*Math.sin(t);
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+}
+const starMat = new THREE.PointsMaterial({ color:0xffffff, size:3.2, sizeAttenuation:false, transparent:true, opacity:0, fog:false, depthWrite:false });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+/* ============================ Water ============================ */
+const waterGeo = new THREE.PlaneGeometry(7000, 7000, 72, 72);
+waterGeo.rotateX(-Math.PI/2);
+const waterBase = waterGeo.attributes.position.array.slice();
+const waterMat = new THREE.MeshPhongMaterial({ color:0x1d4a66, specular:0xffb070, shininess:90, transparent:true, opacity:0.96 });
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.position.y = -1.4;
+scene.add(water);
+
+/* ============================ Time-of-day presets ============================ */
+// modes: 0 = day, 1 = sunset (default), 2 = night
+const PRESETS = [
+  { // day
+    top:new THREE.Color(0x3a72c8), horizon:new THREE.Color(0xbcd8ef), fog:new THREE.Color(0xc2d8e8),
+    sunDir:new THREE.Vector3(0.35,0.85,0.25).normalize(), sunColor:new THREE.Color(0xfff2d0),
+    sunIntensity:2.4, hemiSky:new THREE.Color(0xbfd8ff), hemiGround:new THREE.Color(0x4a5244), hemiInt:1.0,
+    water:new THREE.Color(0x2c6e8f), fogNear:600, fogFar:3200, night:0, glow:60
+  },
+  { // sunset
+    top:new THREE.Color(0x2a3a6e), horizon:new THREE.Color(0xff8f4a), fog:new THREE.Color(0xd8935c),
+    sunDir:new THREE.Vector3(0.18,0.10,0.97).normalize(), sunColor:new THREE.Color(0xffb060),
+    sunIntensity:1.9, hemiSky:new THREE.Color(0x8fa0d8), hemiGround:new THREE.Color(0x4a3a30), hemiInt:0.65,
+    water:new THREE.Color(0x1d4a66), fogNear:500, fogFar:3000, night:0.35, glow:24
+  },
+  { // night
+    top:new THREE.Color(0x04081a), horizon:new THREE.Color(0x12203a), fog:new THREE.Color(0x0a1424),
+    sunDir:new THREE.Vector3(-0.4,0.65,-0.35).normalize(), sunColor:new THREE.Color(0x9fb8dd),
+    sunIntensity:0.4, hemiSky:new THREE.Color(0x24344f), hemiGround:new THREE.Color(0x0c0f14), hemiInt:0.35,
+    water:new THREE.Color(0x0a2233), fogNear:400, fogFar:2600, night:1, glow:220
+  }
+];
+let curMode = 1, prevMode = 1, blend = 1; // blend animates prev->cur over ~2.2s
+
+function lerpC(a,b,t,out){ out.copy(a).lerp(b,t); return out; }
+function applyTimeOfDay(){
+  const A = PRESETS[prevMode], B = PRESETS[curMode], t = blend;
+  lerpC(A.top, B.top, t, skyMat.uniforms.topColor.value);
+  lerpC(A.horizon, B.horizon, t, skyMat.uniforms.horizonColor.value);
+  lerpC(A.fog, B.fog, t, scene.fog.color);
+  skyMat.uniforms.sunDir.value.copy(A.sunDir).lerp(B.sunDir, t).normalize();
+  lerpC(A.sunColor, B.sunColor, t, skyMat.uniforms.sunColor.value);
+  skyMat.uniforms.glowPower.value = A.glow + (B.glow-A.glow)*t;
+  sun.position.copy(skyMat.uniforms.sunDir.value).multiplyScalar(1600);
+  sun.intensity = A.sunIntensity + (B.sunIntensity-A.sunIntensity)*t;
+  lerpC(A.sunColor, B.sunColor, t, sun.color);
+  lerpC(A.hemiSky, B.hemiSky, t, hemi.color);
+  lerpC(A.hemiGround, B.hemiGround, t, hemi.groundColor);
+  hemi.intensity = A.hemiInt + (B.hemiInt-A.hemiInt)*t;
+  lerpC(A.water, B.water, t, waterMat.color);
+  scene.fog.near = A.fogNear + (B.fogNear-A.fogNear)*t;
+  scene.fog.far  = A.fogFar  + (B.fogFar -A.fogFar )*t;
+  const night = A.night + (B.night-A.night)*t;
+  starMat.opacity = Math.max(0, night-0.55)*2.2;
+  for (const m of nightLitMaterials) m.emissiveIntensity = night * m.userData.maxEmissive;
+  if (carLightMat) carLightMat.emissiveIntensity = night * 2.2;
+}
+
+/* ============================ Procedural city ============================ */
+const WORLD = 1000;          // half-extent of generated area
+const R = 64;                // road grid spacing
+const ROAD_HALF = 6;
+let rng = Math.random;
+
+let city = null;             // THREE.Group holding everything generated
+let carPaths = [];           // {axis, coord, min, max, dir}
+let cars = null;             // {mesh, lightMesh, data[]}
+let carLightMat = null;
+let nightLitMaterials = [];  // materials whose emissiveIntensity follows time of day
+let cityInfo = {};
+
+const geoCache = {};
+function box(w,h,d){ const k=`b${w},${h},${d}`; return geoCache[k] || (geoCache[k]=new THREE.BoxGeometry(w,h,d)); }
+
+function isWater(x, z, cfg){
+  if (z > cfg.coast(x)) return true;
+  for (const it of cfg.inlets){
+    if (Math.abs(x - it.x) < it.halfW && z > it.z0) return true;
+  }
+  return false;
+}
+
+function makeFacadeTextures(r, base, cols, rows, lit){
+  const W = 128, H = 256;
+  const c = document.createElement('canvas'); c.width=W; c.height=H;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0,0,W,H);
+  const e = document.createElement('canvas'); e.width=W; e.height=H;
+  const eg = e.getContext('2d');
+  eg.fillStyle = '#000'; eg.fillRect(0,0,W,H);
+  const mx=8, my=8, cw=(W-2*mx)/cols, ch=(H-2*my)/rows;
+  for (let i=0;i<cols;i++) for (let j=0;j<rows;j++){
+    const x = mx+i*cw+1.5, y = my+j*ch+1.5, w = cw-3, h = ch-3;
+    g.fillStyle = `rgb(${30+r()*40|0},${40+r()*40|0},${55+r()*45|0})`;
+    g.fillRect(x,y,w,h);
+    if (lit && r() < 0.42){
+      const warm = 200+r()*55|0;
+      eg.fillStyle = `rgb(${warm},${warm*0.78|0},${90+r()*60|0})`;
+      eg.fillRect(x,y,w,h);
+    }
+  }
+  const t1 = new THREE.CanvasTexture(c), t2 = new THREE.CanvasTexture(e);
+  t1.colorSpace = THREE.SRGBColorSpace; t2.colorSpace = THREE.SRGBColorSpace;
+  return { map:t1, emissiveMap:t2 };
+}
+
+function makeBuildingMaterial(cols, rows, base, tint){
+  const { map, emissiveMap } = makeFacadeTextures(rng, base, cols, rows, true);
+  const m = new THREE.MeshPhongMaterial({
+    map, emissiveMap, emissive:0xffffff, emissiveIntensity:0,
+    color:tint, specular:0x222222, shininess:24
+  });
+  m.userData.maxEmissive = 1.35;
+  nightLitMaterials.push(m);
+  return m;
+}
+
+function buildCity(seedStr){
+  // --- teardown previous city ---
+  if (city){
+    city.traverse(o => { if (o.geometry && !Object.values(geoCache).includes(o.geometry)) o.geometry.dispose?.(); });
+    scene.remove(city);
+  }
+  nightLitMaterials = [];
+  carPaths = [];
+  cars = null;
+  city = new THREE.Group();
+  scene.add(city);
+
+  const seed = hashSeed(seedStr);
+  rng = mulberry32(seed);
+  cityInfo = { seed: seedStr, buildings:0 };
+
+  /* ---------- geography config (seeded) ---------- */
+  const o1 = rng()*6.28, o2 = rng()*6.28;
+  const cfg = {
+    coast(x){ return 330 + 70*Math.sin(x*0.0045+o1) + 42*Math.sin(x*0.0012+o2); },
+    inlets: [
+      { x: 128,  halfW: 48, z0: -430 + rng()*80 },   // harbor inlet (east of center)
+      { x: -416, halfW: 48, z0: -300 + rng()*80 }    // west channel
+    ]
+  };
+  const onLand = (x,z,m=0) => !isWater(x,z,cfg) && Math.abs(x)<WORLD && Math.abs(z)<WORLD &&
+                            z < cfg.coast(x)-m;
+
+  /* ---------- land rectangles ---------- */
+  const landMat = new THREE.MeshLambertMaterial({ color:0x46523f });
+  const SEG = 16;
+  const landGeos = [];
+  for (let x0=-WORLD; x0<WORLD; x0+=SEG){
+    const xc = x0+SEG/2;
+    let zTop = Math.min(cfg.coast(xc), WORLD);
+    let blocked = false;
+    for (const it of cfg.inlets){
+      if (xc > it.x-it.halfW && xc < it.x+it.halfW){ zTop = Math.min(zTop, it.z0); blocked = true; }
+    }
+    if (zTop <= -WORLD) continue;
+    const g = new THREE.BoxGeometry(SEG, 8, zTop+WORLD);
+    g.translate(x0+SEG/2, -4, (-WORLD+zTop)/2);
+    landGeos.push(g);
+  }
+  // merge land boxes manually (positions/normals only)
+  {
+    let vc = 0, ic = 0;
+    for (const g of landGeos){ vc += g.attributes.position.count; ic += g.index.count; }
+    const pos = new Float32Array(vc*3), nor = new Float32Array(vc*3), idx = new Uint32Array(ic);
+    let vo=0, io=0;
+    for (const g of landGeos){
+      pos.set(g.attributes.position.array, vo*3);
+      nor.set(g.attributes.normal.array, vo*3);
+      const gi = g.index.array;
+      for (let i=0;i<gi.length;i++) idx[io+i] = gi[i]+vo;
+      vo += g.attributes.position.count; io += gi.length;
+      g.dispose();
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    lg.setAttribute('normal', new THREE.BufferAttribute(nor,3));
+    lg.setIndex(new THREE.BufferAttribute(idx,1));
+    const land = new THREE.Mesh(lg, landMat);
+    land.receiveShadow = true;
+    city.add(land);
+  }
+
+  /* ---------- road network ---------- */
+  const roadMat = new THREE.MeshLambertMaterial({ color:0x22262c });
+  const roadGeos = [];
+  function roadStrip(axis, fixed, a, b){ // axis 'x' -> road runs along x at z=fixed
+    const len = b-a; if (len < 24) return;
+    const g = axis==='x' ? new THREE.BoxGeometry(len, 0.12, ROAD_HALF*2)
+                         : new THREE.BoxGeometry(ROAD_HALF*2, 0.12, len);
+    if (axis==='x') g.translate((a+b)/2, 0.06, fixed); else g.translate(fixed, 0.06, (a+b)/2);
+    roadGeos.push(g);
+    if (len > 60) carPaths.push(axis==='x'
+      ? { axis:'x', coord:fixed, min:a, max:b }
+      : { axis:'z', coord:fixed, min:a, max:b });
+  }
+  for (let k=-WORLD/R; k<=WORLD/R; k++){
+    const c = k*R;
+    // east-west roads
+    { let runStart=null;
+      for (let x=-WORLD; x<=WORLD; x+=8){
+        const land = onLand(x,c,2);
+        if (land && runStart===null) runStart=x;
+        if ((!land || x===WORLD) && runStart!==null){
+          const end = land? x : x-8;
+          roadStrip('x', c, runStart, end);
+          runStart=null;
+        }
+      } }
+    // north-south roads
+    { let runStart=null;
+      for (let z=-WORLD; z<=WORLD; z+=8){
+        const land = onLand(c,z,2);
+        if (land && runStart===null) runStart=z;
+        if ((!land || z===WORLD) && runStart!==null){
+          const end = land? z : z-8;
+          roadStrip('z', c, runStart, end);
+          runStart=null;
+        }
+      } }
+  }
+  { // merge roads
+    let vc=0, ic=0;
+    for (const g of roadGeos){ vc+=g.attributes.position.count; ic+=g.index.count; }
+    const pos=new Float32Array(vc*3), nor=new Float32Array(vc*3), idx=new Uint32Array(ic);
+    let vo=0, io=0;
+    for (const g of roadGeos){
+      pos.set(g.attributes.position.array, vo*3); nor.set(g.attributes.normal.array, vo*3);
+      const gi=g.index.array; for(let i=0;i<gi.length;i++) idx[io+i]=gi[i]+vo;
+      vo+=g.attributes.position.count; io+=gi.length; g.dispose();
+    }
+    const rg=new THREE.BufferGeometry();
+    rg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    rg.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+    rg.setIndex(new THREE.BufferAttribute(idx,1));
+    city.add(new THREE.Mesh(rg, roadMat));
+  }
+
+  /* ---------- bridges over inlets ---------- */
+  {
+    const deckMat = new THREE.MeshLambertMaterial({ color:0x50565e });
+    const pierMat = new THREE.MeshLambertMaterial({ color:0x3a3f46 });
+    const railMat = new THREE.MeshLambertMaterial({ color:0xc8b89a });
+    for (const it of cfg.inlets){
+      for (let z=Math.ceil(it.z0/R)*R; z<cfg.coast(it.x); z+=R){
+        const x0 = it.x-it.halfW-28, x1 = it.x+it.halfW+28, cx=(x0+x1)/2, len=x1-x0;
+        const deck = new THREE.Mesh(box(len,2,ROAD_HALF*2+2), deckMat);
+        deck.position.set(cx,-0.9,z); deck.castShadow=true; city.add(deck);
+        for (const px of [it.x-it.halfW+6, it.x+it.halfW-6]){
+          const pier = new THREE.Mesh(box(6,14,ROAD_HALF*2), pierMat);
+          pier.position.set(px,-7,z); city.add(pier);
+        }
+        for (const side of [-1,1]){
+          const rail = new THREE.Mesh(box(len,1.6,0.5), railMat);
+          rail.position.set(cx,0.9,z+side*(ROAD_HALF+0.6)); city.add(rail);
+        }
+        // little suspension towers for flavor
+        for (const px of [it.x-it.halfW+6, it.x+it.halfW-6]){
+          const tower = new THREE.Mesh(box(2.4,26,2.4), railMat);
+          tower.position.set(px,12,z); tower.castShadow=true; city.add(tower);
+        }
+        // traffic path across the bridge so cars actually use it
+        carPaths.push({ axis:'x', coord:z, min:x0, max:x1 });
+      }
+    }
+  }
+
+  /* ---------- districts & buildings ---------- */
+  const matsTall   = makeBuildingMaterial(3, 8, '#5a6270', 0xffffff);
+  const matsMid    = makeBuildingMaterial(4, 5, '#6a6a62', 0xf2ede2);
+  const matsLow    = makeBuildingMaterial(5, 3, '#7a6a58', 0xffffff);
+  const roofMat    = new THREE.MeshLambertMaterial({ color:0x24272c });
+  const houseMat   = new THREE.MeshLambertMaterial({ color:0xffffff });
+  const roofHouseMat = new THREE.MeshLambertMaterial({ color:0xffffff });
+  const trunkMat   = new THREE.MeshLambertMaterial({ color:0x5a432e });
+  const leafMat    = new THREE.MeshLambertMaterial({ color:0x3f6b34 });
+  const parkMat    = new THREE.MeshLambertMaterial({ color:0x4d7a3c });
+  const containerMats = [0xc0533b, 0x3b6fc0, 0x3ba05a, 0xc0a23b, 0x8a8f96].map(c =>
+    new THREE.MeshLambertMaterial({ color:c }));
+
+  const towerM = [], towerC = [], midM = [], midC = [], lowM = [], lowC = [];
+  const roofM = [], houseM = [], houseC = [], roofHC = [];
+  const trunkM = [], leafM = [], leafS = [], parkR = [];
+  const dummy = new THREE.Object3D();
+  const tmpC = new THREE.Color();
+
+  const DTC = { x:-320, z:-352 }; // downtown center
+
+  function addTree(x,z,s=1){
+    dummy.position.set(x, 3*s, z); dummy.rotation.set(0,0,0); dummy.scale.set(s,s,s);
+    dummy.updateMatrix(); trunkM.push(dummy.matrix.clone());
+    dummy.position.set(x, 8.5*s, z); dummy.scale.set(s, s*(0.9+rng()*0.5), s);
+    dummy.updateMatrix(); leafM.push(dummy.matrix.clone());
+  }
+
+  for (let kx=-WORLD/R; kx<WORLD/R; kx++){
+    for (let kz=-WORLD/R; kz<WORLD/R; kz++){
+      const x0=kx*R+ROAD_HALF+3, x1=(kx+1)*R-ROAD_HALF-3;
+      const z0=kz*R+ROAD_HALF+3, z1=(kz+1)*R-ROAD_HALF-3;
+      const cx=(x0+x1)/2, cz=(z0+z1)/2;
+      // skip block if any corner is water
+      if (!onLand(x0,z0)||!onLand(x1,z0)||!onLand(x0,z1)||!onLand(x1,z1)) continue;
+      if (Math.abs(cx)>WORLD-40 || cz>WORLD-40 || cz<-WORLD+40) continue;
+
+      const dDowntown = Math.hypot(cx-DTC.x, cz-DTC.z);
+      const nearCoast = cz > cfg.coast(cx)-190;
+      const isPark = rng() < 0.07;
+
+      if (isPark){
+        const g = new THREE.BoxGeometry(x1-x0, 0.3, z1-z0);
+        g.translate(cx, 0.15, cz); parkR.push(g);
+        const n = 6 + (rng()*8|0);
+        for (let i=0;i<n;i++) addTree(x0+6+rng()*(x1-x0-12), z0+6+rng()*(z1-z0-12), 0.8+rng()*0.9);
+        continue;
+      }
+
+      if (!nearCoast && dDowntown < 300){
+        // ----- DOWNTOWN: tall towers on 2x2 lots -----
+        const lots = 2;
+        const lw = (x1-x0)/lots;
+        for (let i=0;i<lots;i++) for (let j=0;j<lots;j++){
+          if (rng()<0.12) { addTree(x0+i*lw+lw/2, z0+j*lw+lw/2, 1); continue; }
+          const w = lw*(0.55+rng()*0.3), d = lw*(0.55+rng()*0.3);
+          const bx = x0+i*lw+lw/2 + (rng()-0.5)*4, bz = z0+j*lw+lw/2 + (rng()-0.5)*4;
+          const falloff = 1 - Math.min(dDowntown/300, 1)*0.65;
+          const h = (46 + rng()*120) * falloff + 14;
+          const m = { x:bx, z:bz, w, d, h };
+          if (h > 60){ towerM.push(m); }
+          else if (h > 26){ midM.push(m); }
+          else { lowM.push(m); }
+          tmpC.setHSL(0.58+rng()*0.06, 0.10+rng()*0.15, 0.55+rng()*0.3);
+          (h>60?towerC : h>26?midC : lowC).push(tmpC.clone());
+          roofM.push({ x:bx, z:bz, w:w+0.8, d:d+0.8, y:h, t:1 });
+          cityInfo.buildings++;
+        }
+      } else if (!nearCoast){
+        // ----- RESIDENTIAL: small houses -----
+        const n = 3 + (rng()*3|0);
+        for (let i=0;i<n;i++){
+          const w = 8+rng()*6, d = 8+rng()*6, h = 5+rng()*4;
+          const bx = x0+6+rng()*(x1-x0-12), bz = z0+6+rng()*(z1-z0-12);
+          houseM.push({x:bx,z:bz,w,d,h});
+          tmpC.setHSL(0.07+rng()*0.06, 0.35+rng()*0.3, 0.55+rng()*0.25);
+          houseC.push(tmpC.clone());
+          roofHC.push(tmpC.clone().offsetHSL(0, -0.15, -0.28));
+          cityInfo.buildings++;
+          if (rng()<0.6) addTree(bx+(rng()-0.5)*20, bz+(rng()-0.5)*20, 0.7+rng()*0.6);
+        }
+      } else {
+        // ----- WATERFRONT: warehouses + containers -----
+        const nw = 1 + (rng()*2|0);
+        for (let i=0;i<nw;i++){
+          const w = 22+rng()*14, d = 12+rng()*8, h = 7+rng()*5;
+          const bx = x0+8+rng()*(x1-x0-16), bz = z0+8+rng()*(z1-z0-16);
+          lowM.push({x:bx,z:bz,w,d,h});
+          tmpC.setHSL(0.08+rng()*0.05, 0.12, 0.5+rng()*0.2);
+          lowC.push(tmpC.clone());
+          roofM.push({x:bx,z:bz,w:w+0.6,d:d+0.6,y:h,t:1});
+          cityInfo.buildings++;
+        }
+        const nc = 3 + (rng()*7|0);
+        for (let i=0;i<nc;i++){
+          const bx = x0+5+rng()*(x1-x0-10), bz = z0+5+rng()*(z1-z0-10);
+          const cm = containerMats[(rng()*containerMats.length)|0];
+          const stack = rng()<0.3?2:1;
+          dummy.position.set(bx, 1.3*stack, bz); dummy.rotation.set(0, rng()<0.5?0:Math.PI/2, 0);
+          dummy.scale.set(1, stack, 1); dummy.updateMatrix();
+          (city.userData.containers ||= []).push({ m:dummy.matrix.clone(), mat:cm });
+        }
+      }
+    }
+  }
+
+  /* ---------- instantiate buildings ---------- */
+  function instBoxes(list, mats, colors, castS=true){
+    if (!list.length) return null;
+    const im = new THREE.InstancedMesh(box(1,1,1), mats, list.length);
+    for (let i=0;i<list.length;i++){
+      const b=list[i];
+      dummy.position.set(b.x, b.y!==undefined? b.y : b.h/2, b.z);
+      dummy.rotation.set(0,0,0);
+      dummy.scale.set(b.w, b.h ?? b.t, b.d);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      if (colors) im.setColorAt(i, colors[i]);
+    }
+    im.castShadow = castS; im.receiveShadow = true;
+    city.add(im);
+    return im;
+  }
+  instBoxes(towerM, matsTall, towerC);
+  instBoxes(midM, matsMid, midC);
+  instBoxes(lowM, matsLow, lowC);
+  instBoxes(roofM, roofMat, null, false);
+
+  // houses: bodies + pyramid roofs
+  if (houseM.length){
+    const hb = new THREE.InstancedMesh(box(1,1,1), houseMat, houseM.length);
+    const hr = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75,1,4), roofHouseMat, houseM.length);
+    for (let i=0;i<houseM.length;i++){
+      const b=houseM[i];
+      dummy.position.set(b.x,b.h/2,b.z); dummy.rotation.set(0,0,0); dummy.scale.set(b.w,b.h,b.d);
+      dummy.updateMatrix(); hb.setMatrixAt(i,dummy.matrix); hb.setColorAt(i,houseC[i]);
+      dummy.position.set(b.x,b.h+2.2,b.z); dummy.rotation.set(0,Math.PI/4,0);
+      dummy.scale.set(Math.max(b.w,b.d)*1.05, 4.4, Math.max(b.w,b.d)*1.05);
+      dummy.updateMatrix(); hr.setMatrixAt(i,dummy.matrix); hr.setColorAt(i,roofHC[i]);
+    }
+    hb.castShadow=hr.castShadow=true; hb.receiveShadow=hr.receiveShadow=true;
+    city.add(hb,hr);
+  }
+  // trees
+  function instSimple(geos, mat, matrices){
+    if (!geos.length && !matrices?.length) return;
+    if (matrices){
+      const im = new THREE.InstancedMesh(geos, mat, matrices.length);
+      matrices.forEach((m,i)=>im.setMatrixAt(i,m));
+      im.castShadow = true; city.add(im);
+    } else {
+      // merge simple geos
+      let vc=0,ic=0;
+      for(const g of geos){vc+=g.attributes.position.count;ic+=g.index.count;}
+      const pos=new Float32Array(vc*3),nor=new Float32Array(vc*3),idx=new Uint32Array(ic);
+      let vo=0,io=0;
+      for(const g of geos){
+        pos.set(g.attributes.position.array,vo*3);nor.set(g.attributes.normal.array,vo*3);
+        const gi=g.index.array;for(let i=0;i<gi.length;i++)idx[io+i]=gi[i]+vo;
+        vo+=g.attributes.position.count;io+=gi.length;g.dispose();
+      }
+      const mg=new THREE.BufferGeometry();
+      mg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+      mg.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+      mg.setIndex(new THREE.BufferAttribute(idx,1));
+      const mesh=new THREE.Mesh(mg,mat); mesh.receiveShadow=true; city.add(mesh);
+    }
+  }
+  instSimple(new THREE.CylinderGeometry(0.6,0.9,6,5), trunkMat, trunkM);
+  instSimple(new THREE.ConeGeometry(3.4,8,6), leafMat, leafM);
+  instSimple(parkR, parkMat, null);
+
+  // containers (few, individual meshes fine)
+  for (const c of (city.userData.containers||[])){
+    const m = new THREE.Mesh(box(6,2.6,2.6), c.mat);
+    m.applyMatrix4(c.m); m.castShadow=true; city.add(m);
+  }
+  delete city.userData.containers;
+
+  /* ---------- piers, boats, harbor ---------- */
+  {
+    const pierMat = new THREE.MeshLambertMaterial({ color:0x6b5a42 });
+    for (let i=0;i<5;i++){
+      const px = -820 + rng()*1600;
+      const cz = cfg.coast(px);
+      if (isWater(px, cz+10, cfg) === false) continue;
+      const len = 50+rng()*60;
+      const pier = new THREE.Mesh(box(16,2,len), pierMat);
+      pier.position.set(px, -0.4, cz+len/2-6);
+      pier.castShadow=true; city.add(pier);
+      // boat
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(box(7,3,20), new THREE.MeshLambertMaterial({ color:[0x8a2f2f,0x2f4a8a,0x3a3a3a][(rng()*3)|0] }));
+      const cabin = new THREE.Mesh(box(5,3,6), new THREE.MeshLambertMaterial({ color:0xd8d2c4 }));
+      cabin.position.set(0,3,-4);
+      boat.add(hull,cabin);
+      boat.position.set(px+(rng()<0.5?-14:14), -0.6, cz+len*0.4+rng()*30);
+      boat.rotation.y = rng()*Math.PI;
+      city.add(boat);
+    }
+  }
+
+  /* ---------- cars ---------- */
+  {
+    const nPer = 2, total = Math.min(carPaths.length*nPer, 420);
+    const carMat = new THREE.MeshPhongMaterial({ color:0xffffff, specular:0x555555, shininess:60 });
+    carLightMat = new THREE.MeshPhongMaterial({ color:0x111111, emissive:0xffedb0, emissiveIntensity:0 });
+    const cm = new THREE.InstancedMesh(box(2.4,1.4,5), carMat, total);
+    const lm = new THREE.InstancedMesh(box(2.0,0.5,0.4), carLightMat, total);
+    cm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    lm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    cm.castShadow = true;
+    const data = [];
+    for (let i=0;i<total;i++){
+      const p = carPaths[(rng()*carPaths.length)|0];
+      const dir = rng()<0.5?1:-1;
+      const lane = dir * 2.8;
+      data.push({
+        p, dir, lane,
+        pos: p.min + rng()*(p.max-p.min),
+        speed: 22 + rng()*26
+      });
+      tmpC.setHSL(rng(), 0.55+rng()*0.3, 0.45+rng()*0.25);
+      cm.setColorAt(i, tmpC);
+    }
+    city.add(cm, lm);
+    cars = { mesh:cm, lightMesh:lm, data };
+  }
+
+  document.getElementById('hudInfo').textContent =
+    `seed ${seedStr} · ${cityInfo.buildings} buildings · ${carPaths.length} road spans`;
+}
+
+/* ============================ Car update ============================ */
+const _cd = new THREE.Object3D();
+function updateCars(dt){
+  if (!cars) return;
+  const { mesh, lightMesh, data } = cars;
+  for (let i=0;i<data.length;i++){
+    const c = data[i];
+    c.pos += c.speed * c.dir * dt;
+    if (c.pos > c.p.max) c.pos = c.p.min;
+    if (c.pos < c.p.min) c.pos = c.p.max;
+    const p = c.p;
+    if (p.axis==='x'){
+      _cd.position.set(c.pos, 0.85, p.coord + c.lane);
+      _cd.rotation.set(0, c.dir>0? Math.PI/2 : -Math.PI/2, 0);
+    } else {
+      _cd.position.set(p.coord + c.lane, 0.85, c.pos);
+      _cd.rotation.set(0, c.dir>0? 0 : Math.PI, 0);
+    }
+    _cd.updateMatrix();
+    mesh.setMatrixAt(i,_cd.matrix);
+    // headlight bar at front of car
+    const fx = p.axis==='x'? c.dir*2.6 : 0, fz = p.axis==='z'? c.dir*2.6 : 0;
+    _cd.position.x += fx; _cd.position.z += fz;
+    _cd.updateMatrix();
+    lightMesh.setMatrixAt(i,_cd.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  lightMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ============================ Water animation ============================ */
+let wTime = 0;
+function animateWater(dt){
+  wTime += dt;
+  const pos = water.geometry.attributes.position;
+  const arr = pos.array;
+  for (let i=0;i<arr.length;i+=3){
+    const x = waterBase[i], z = waterBase[i+2];
+    arr[i+1] = Math.sin(x*0.02 + wTime*1.1)*0.5 + Math.cos(z*0.024 + wTime*0.8)*0.45;
+  }
+  pos.needsUpdate = true;
+}
+
+/* ============================ Flight controls ============================ */
+const keys = {};
+let yaw = 0.1, pitch = -0.25, locked = false;
+let speed = 70;
+
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code==='KeyT') cycleTime();
+  if (e.code==='KeyH') document.getElementById('help').classList.toggle('hidden');
+  if (e.code==='KeyR'){ document.getElementById('seedInput').value = String((hashSeed(document.getElementById('seedInput').value)*16807)%2147483647); regen(); }
+});
+addEventListener('keyup', e => keys[e.code]=false);
+
+const overlay = document.getElementById('startOverlay');
+overlay.addEventListener('click', () => renderer.domElement.requestPointerLock());
+renderer.domElement.addEventListener('click', () => { if (!locked) renderer.domElement.requestPointerLock(); });
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  overlay.classList.toggle('hidden', locked);
+});
+addEventListener('mousemove', e => {
+  if (!locked) return;
+  yaw   -= e.movementX * 0.0022;
+  pitch -= e.movementY * 0.0022;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+});
+
+function updateFlight(dt){
+  const boost = keys['ShiftLeft']||keys['ShiftRight'] ? 4 : 1;
+  const v = speed * boost * dt;
+  const fwd = new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
+  const right = new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const mv = new THREE.Vector3();
+  if (keys['KeyW']) mv.add(fwd);
+  if (keys['KeyS']) mv.sub(fwd);
+  if (keys['KeyA']) mv.sub(right);
+  if (keys['KeyD']) mv.add(right);
+  if (keys['Space']) mv.y += 1;
+  if (keys['KeyC']) mv.y -= 1;
+  if (mv.lengthSq()>0){
+    mv.normalize().multiplyScalar(v);
+    camera.position.add(mv);
+  }
+  camera.position.y = Math.max(3, Math.min(1200, camera.position.y));
+  camera.position.x = Math.max(-2600, Math.min(2600, camera.position.x));
+  camera.position.z = Math.max(-2600, Math.min(2600, camera.position.z));
+  camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+}
+
+/* ============================ Time cycling UI ============================ */
+const MODE_NAMES = ['Day','Sunset','Night'];
+function cycleTime(){
+  prevMode = curMode;
+  curMode = (curMode+1)%3;
+  blend = 0;
+  document.getElementById('timeBtn').textContent = `Time: ${MODE_NAMES[curMode]} (T)`;
+}
+document.getElementById('timeBtn').addEventListener('click', cycleTime);
+
+function regen(){
+  const s = document.getElementById('seedInput').value.trim() || '0';
+  buildCity(s);
+  applyTimeOfDay();
+}
+document.getElementById('regenBtn').addEventListener('click', regen);
+document.getElementById('seedInput').addEventListener('keydown', e => {
+  if (e.key==='Enter') regen();
+  e.stopPropagation();
+});
+
+/* ============================ Main loop ============================ */
+buildCity(document.getElementById('seedInput').value);
+applyTimeOfDay();
+
+const clock = new THREE.Clock();
+const hudPos = document.getElementById('hudPos');
+let hudTick = 0;
+
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (blend < 1){ blend = Math.min(1, blend + dt/2.2); applyTimeOfDay(); }
+  updateFlight(dt);
+  updateCars(dt);
+  animateWater(dt);
+  sky.position.copy(camera.position);
+  stars.position.copy(camera.position);
+  hudTick += dt;
+  if (hudTick > 0.15){
+    hudTick = 0;
+    const p = camera.position;
+    hudPos.textContent = `${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}`;
+  }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

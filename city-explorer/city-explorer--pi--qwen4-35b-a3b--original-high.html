@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procedural City Explorer</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #05070d; height: 100%; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    font-family: 'Segoe UI', system-ui, sans-serif; color: #cfe0ff;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(5,8,16,0.35), rgba(5,8,16,0.8));
+    transition: opacity 0.4s;
+  }
+  #hud.hidden { opacity: 0; }
+  #panel {
+    text-align: center; padding: 36px 48px; border: 1px solid rgba(140,170,255,0.25);
+    border-radius: 14px; background: rgba(8,12,24,0.75); backdrop-filter: blur(6px);
+    box-shadow: 0 0 60px rgba(60,100,255,0.15);
+  }
+  #panel h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: 3px; font-weight: 600; color: #eaf1ff; }
+  #panel p.sub { margin: 0 0 18px; color: #7f96c9; font-size: 13px; letter-spacing: 1px; }
+  .keys { display: grid; grid-template-columns: auto auto; gap: 6px 18px; font-size: 14px; text-align: left; justify-content: center; }
+  .keys b { color: #ffd58a; font-weight: 600; }
+  #clickhint { margin-top: 20px; font-size: 13px; color: #9fb6e8; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% {opacity: 0.5;} 50% {opacity: 1;} }
+  #stats {
+    position: fixed; left: 12px; bottom: 10px; font-family: monospace; font-size: 12px;
+    color: rgba(180,205,255,0.75); pointer-events: none; text-shadow: 0 1px 2px #000;
+  }
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
+    border-radius: 50%; background: rgba(255,255,255,0.5); pointer-events: none; display: none;
+  }
+  #crosshair.on { display: block; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud">
+  <div id="panel">
+    <h1>CITY EXPLORER</h1>
+    <p class="sub">procedurally generated night city</p>
+    <div class="keys">
+      <span><b>Click</b></span><span>start flying (mouse look)</span>
+      <span><b>W A S D</b></span><span>move</span>
+      <span><b>Mouse</b></span><span>look around</span>
+      <span><b>Space / C</b></span><span>ascend / descend</span>
+      <span><b>Shift</b></span><span>boost</span>
+      <span><b>Esc</b></span><span>release mouse</span>
+    </div>
+    <div id="clickhint">— click anywhere to fly —</div>
+  </div>
+</div>
+<div id="stats"></div>
+<div id="crosshair"></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ---------------------------------------------------------------
+// Config
+// ---------------------------------------------------------------
+const GRID = 22;          // blocks per side
+const BLOCK = 46;         // block size (buildable area)
+const ROAD = 16;          // road width
+const CELL = BLOCK + ROAD;
+const HALF = GRID * CELL / 2;
+const PARK_CHANCE = 0.08;
+
+// ---------------------------------------------------------------
+// Renderer / Scene / Camera
+// ---------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070a14);
+scene.fog = new THREE.Fog(0x0a0e1c, 120, 950);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.5, 6000);
+camera.rotation.order = 'YXZ';
+camera.position.set(0, 120, HALF * 0.85);
+
+// ---------------------------------------------------------------
+// Lights
+// ---------------------------------------------------------------
+scene.add(new THREE.HemisphereLight(0x2c3e66, 0x0c0d12, 0.85));
+const moon = new THREE.DirectionalLight(0x9db4ff, 0.55);
+moon.position.set(-400, 600, -300);
+scene.add(moon);
+
+// Moon disc + glow
+const moonMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(60, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false })
+);
+moonMesh.position.set(-2200, 2600, -1800);
+scene.add(moonMesh);
+
+// ---------------------------------------------------------------
+// Stars
+// ---------------------------------------------------------------
+{
+  const n = 1600, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const t = Math.random() * Math.PI * 2;
+    const p = Math.acos(Math.random() * 0.95); // upper dome
+    const r = 4500;
+    pos[i*3]   = r * Math.sin(p) * Math.cos(t);
+    pos[i*3+1] = r * Math.cos(p) + 100;
+    pos[i*3+2] = r * Math.sin(p) * Math.sin(t);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({
+    color: 0xbfd0ff, size: 2, sizeAttenuation: false, fog: false,
+    transparent: true, opacity: 0.85
+  })));
+}
+
+// ---------------------------------------------------------------
+// Ground texture (roads + sidewalks, tiles per city cell)
+// ---------------------------------------------------------------
+function makeGroundTexture() {
+  const S = 256, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const inset = Math.round((ROAD / 2 / CELL) * S);
+
+  ctx.fillStyle = '#15161c';            // asphalt
+  ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = '#23252e';            // sidewalk / block base
+  ctx.fillRect(inset, inset, S - inset * 2, S - inset * 2);
+  ctx.strokeStyle = '#2c2f3a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(inset, inset, S - inset * 2, S - inset * 2);
+
+  // dashed lane lines along tile edges (road centerlines)
+  ctx.fillStyle = '#b99a4e';
+  const dash = 12, gap = 12, w = 3;
+  for (let y = 0; y < S; y += dash + gap) {
+    ctx.fillRect(0, y, w, dash);                 // vertical line at x = 0
+    ctx.fillRect(S - w, y, w, dash);
+    ctx.fillRect(y, 0, dash, w);                 // horizontal line at y = 0
+    ctx.fillRect(y, S - w, dash, w);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(GRID, GRID);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(GRID * CELL, GRID * CELL),
+  new THREE.MeshLambertMaterial({ map: makeGroundTexture() })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// ---------------------------------------------------------------
+// Building facade textures (diffuse + emissive lit windows)
+// ---------------------------------------------------------------
+function makeFacadeTextures() {
+  const S = 128;
+  const cA = document.createElement('canvas'); cA.width = cA.height = S;
+  const cB = document.createElement('canvas'); cB.width = cB.height = S;
+  const a = cA.getContext('2d'), b = cB.getContext('2d');
+
+  a.fillStyle = '#d8dce2'; a.fillRect(0, 0, S, S);   // light facade, tinted by instance color
+  b.fillStyle = '#000000'; b.fillRect(0, 0, S, S);   // emissive base
+
+  const cols = 8, rows = 8, m = 10;
+  const cw = (S - m * 2) / cols, ch = (S - m * 2) / rows;
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) {
+      const x = m + i * cw + cw * 0.18, y = m + j * ch + ch * 0.18;
+      const w = cw * 0.64, h = ch * 0.64;
+      a.fillStyle = '#39404e';
+      a.fillRect(x, y, w, h);
+      if (Math.random() < 0.32) {
+        const warm = Math.random();
+        b.fillStyle = warm < 0.75 ? '#ffb060' : (warm < 0.9 ? '#cfe2ff' : '#9fe8c8');
+        b.fillRect(x, y, w, h);
+      }
+    }
+  }
+  const map = new THREE.CanvasTexture(cA);
+  const emissive = new THREE.CanvasTexture(cB);
+  map.colorSpace = THREE.SRGBColorSpace;
+  emissive.colorSpace = THREE.SRGBColorSpace;
+  return { map, emissive };
+}
+
+// ---------------------------------------------------------------
+// Procedural buildings (InstancedMesh)
+// ---------------------------------------------------------------
+const rand = (a, b) => a + Math.random() * (b - a);
+const palette = [0x8f9aa8, 0x6b7686, 0x9a8f80, 0x5d6b7d, 0x7d8a99, 0xa8a294, 0x4e5a68, 0x86786a];
+
+const buildings = [];
+const parkBlocks = [];
+for (let i = 0; i < GRID; i++) {
+  for (let j = 0; j < GRID; j++) {
+    const bx = i * CELL - HALF + ROAD / 2;   // block min corner
+    const bz = j * CELL - HALF + ROAD / 2;
+    const cx = bx + BLOCK / 2, cz = bz + BLOCK / 2;
+    const dist = Math.hypot(cx, cz);
+    const centerF = Math.max(0, 1 - dist / (HALF * 1.05));
+
+    if (Math.random() < PARK_CHANCE) { parkBlocks.push({ bx, bz }); continue; }
+
+    // subdivide block into 1x1, 2x1, 1x2 or 2x2 lots
+    const cols = Math.random() < 0.55 ? 2 : 1;
+    const rows = Math.random() < 0.55 ? 2 : 1;
+    for (let cxi = 0; cxi < cols; cxi++) {
+      for (let czj = 0; czj < rows; czj++) {
+        if (Math.random() < 0.1) continue; // occasional empty lot
+        const lw = BLOCK / cols, lh = BLOCK / rows;
+        const pad = rand(1.5, 5);
+        const w = lw - pad * 2, d = lh - pad * 2;
+        if (w < 6 || d < 6) continue;
+        const x = bx + cxi * lw + lw / 2 + rand(-1, 1);
+        const z = bz + czj * lh + lh / 2 + rand(-1, 1);
+        const h = 10 + Math.pow(Math.random(), 1.6) * (26 + centerF * 150) + centerF * 8;
+        buildings.push({ x, z, w, d, h, color: palette[(Math.random() * palette.length) | 0] });
+      }
+    }
+  }
+}
+
+const { map: facadeMap, emissive: facadeEmissive } = makeFacadeTextures();
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+{ // map roof/floor faces to an untextored facade corner
+  const uv = boxGeo.attributes.uv;
+  for (let i = 8; i < 16; i++) uv.setXY(i, 0.03, 0.03);
+}
+const buildingMat = new THREE.MeshStandardMaterial({
+  map: facadeMap, emissiveMap: facadeEmissive,
+  emissive: 0xffffff, emissiveIntensity: 1.25,
+  roughness: 0.85, metalness: 0.15
+});
+const cityMesh = new THREE.InstancedMesh(boxGeo, buildingMat, buildings.length);
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  buildings.forEach((b, i) => {
+    m.compose(new THREE.Vector3(b.x, b.h / 2, b.z), q, new THREE.Vector3(b.w, b.h, b.d));
+    cityMesh.setMatrixAt(i, m);
+    cityMesh.setColorAt(i, col.setHex(b.color).multiplyScalar(rand(0.75, 1.0)));
+  });
+}
+scene.add(cityMesh);
+
+// ---------------------------------------------------------------
+// Parks + trees
+// ---------------------------------------------------------------
+const grassMat = new THREE.MeshLambertMaterial({ color: 0x1c3a24 });
+const trunkGeo = new THREE.CylinderGeometry(0.5, 0.7, 5, 5);
+const leafGeo = new THREE.ConeGeometry(3.2, 9, 6);
+const trunkMat = new THREE.MeshLambertMaterial({ color: 0x3a2b1e });
+const leafMat = new THREE.MeshLambertMaterial({ color: 0x245c30 });
+const treeSpots = [];
+for (const p of parkBlocks) {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK, BLOCK), grassMat);
+  g.rotation.x = -Math.PI / 2;
+  g.position.set(p.bx + BLOCK / 2, 0.06, p.bz + BLOCK / 2);
+  scene.add(g);
+  const n = 10 + (Math.random() * 14 | 0);
+  for (let k = 0; k < n; k++) {
+    treeSpots.push([p.bx + rand(3, BLOCK - 3), p.bz + rand(3, BLOCK - 3), rand(0.7, 1.5)]);
+  }
+}
+if (treeSpots.length) {
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treeSpots.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  treeSpots.forEach(([x, z, s], i) => {
+    m.compose(new THREE.Vector3(x, 2.5 * s, z), q, new THREE.Vector3(s, s, s));
+    trunks.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(x, (5 + 4.5) * s, z), q, new THREE.Vector3(s, s, s));
+    leaves.setMatrixAt(i, m);
+  });
+  scene.add(trunks, leaves);
+}
+
+// ---------------------------------------------------------------
+// Traffic (glowing instanced cars)
+// ---------------------------------------------------------------
+const CARS = 160;
+const carGeo = new THREE.BoxGeometry(1.6, 1, 3.4);
+const carMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const cars = new THREE.InstancedMesh(carGeo, carMat, CARS);
+const carData = [];
+{
+  const col = new THREE.Color();
+  for (let i = 0; i < CARS; i++) {
+    const axis = Math.random() < 0.5 ? 'x' : 'z';
+    const roadIdx = (Math.random() * (GRID + 1) | 0) * CELL - HALF;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    carData.push({
+      axis, line: roadIdx + dir * 3.2, dir,
+      t: rand(-HALF, HALF), speed: rand(18, 42)
+    });
+    cars.setColorAt(i, col.setHex(Math.random() < 0.5 ? 0xffe9c4 : 0xff4433));
+  }
+}
+scene.add(cars);
+
+// ---------------------------------------------------------------
+// Fly controls
+// ---------------------------------------------------------------
+const keys = {};
+let yaw = Math.PI, pitch = -0.12;
+const velocity = new THREE.Vector3();
+const hud = document.getElementById('hud');
+const crosshair = document.getElementById('crosshair');
+const stats = document.getElementById('stats');
+
+renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock());
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  hud.classList.toggle('hidden', locked);
+  crosshair.classList.toggle('on', locked);
+});
+document.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  yaw -= e.movementX * 0.0022;
+  pitch -= e.movementY * 0.0022;
+  pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+});
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function updateFlight(dt) {
+  camera.rotation.set(pitch, yaw, 0);
+  const boost = keys['ShiftLeft'] || keys['ShiftRight'] ? 4 : 1;
+  const accel = 220 * boost;
+  const fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd);
+  const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+  const wish = new THREE.Vector3();
+  if (keys['KeyW']) wish.add(fwd);
+  if (keys['KeyS']) wish.sub(fwd);
+  if (keys['KeyD']) wish.add(right);
+  if (keys['KeyA']) wish.sub(right);
+  if (keys['Space']) wish.y += 1;
+  if (keys['KeyC']) wish.y -= 1;
+  if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(accel);
+  velocity.addScaledVector(wish, dt);
+  velocity.multiplyScalar(Math.max(0, 1 - 3.2 * dt)); // drag
+  camera.position.addScaledVector(velocity, dt);
+
+  const lim = HALF + 300;
+  camera.position.x = Math.max(-lim, Math.min(lim, camera.position.x));
+  camera.position.z = Math.max(-lim, Math.min(lim, camera.position.z));
+  camera.position.y = Math.max(2.5, Math.min(900, camera.position.y));
+}
+
+// ---------------------------------------------------------------
+// Loop
+// ---------------------------------------------------------------
+const clock = new THREE.Clock();
+const carMat4 = new THREE.Matrix4();
+const carQuat = new THREE.Quaternion();
+const carScale = new THREE.Vector3(1, 1, 1);
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  updateFlight(dt);
+
+  // traffic
+  for (let i = 0; i < CARS; i++) {
+    const c = carData[i];
+    c.t += c.speed * c.dir * dt;
+    if (c.t > HALF) c.t = -HALF; else if (c.t < -HALF) c.t = HALF;
+    if (c.axis === 'x') {
+      carQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+      carMat4.compose(new THREE.Vector3(c.t, 0.8, c.line), carQuat, carScale);
+    } else {
+      carMat4.compose(new THREE.Vector3(c.line, 0.8, c.t), carQuat.identity(), carScale);
+    }
+    cars.setMatrixAt(i, carMat4);
+  }
+  cars.instanceMatrix.needsUpdate = true;
+
+  stats.textContent =
+    `pos ${camera.position.x.toFixed(0)}, ${camera.position.y.toFixed(0)}, ${camera.position.z.toFixed(0)}  |  ` +
+    `speed ${velocity.length().toFixed(0)} u/s  |  buildings ${buildings.length}`;
+
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

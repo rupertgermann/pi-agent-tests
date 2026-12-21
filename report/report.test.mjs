@@ -53,6 +53,31 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.equal(await page.locator('dialog pre').textContent(), reportData.prompts.garden10x);
   await page.getByRole('button', {name:'Close', exact:true}).click();
 
+  const cities = page.locator('[data-group="cities"]');
+  await cities.getByRole('link', {name:/City results/}).click();
+  await page.waitForURL('**#city-runs');
+  const cityRows = page.locator('#city-runs tbody tr');
+  assert.equal(await cityRows.count(), reportData.cityRuns.length);
+  for (const [i, run] of reportData.cityRuns.entries()) {
+    const row = cityRows.nth(i);
+    assert.equal(await row.locator('th').textContent(), run.variant+' · '+run.thinking);
+    assert.deepEqual((await row.locator('td').allTextContents()).slice(0,4),
+      [run.result, run.elapsed, run.output, run.final]);
+    await row.getByRole('button', {name:'Prompt'}).click();
+    assert.equal(await page.locator('dialog pre').textContent(),
+      run.variant === 'Original' ? reportData.prompts.city[2] : reportData.prompts.harbor);
+    await page.getByRole('button', {name:'Close', exact:true}).click();
+    if (run.file.endsWith('.txt')) {
+      assert.equal(await row.locator('[data-still]').count(), 0);
+      continue;
+    }
+    const id = reportData.demos.find(d => d.file === run.file).id;
+    assert.equal(await row.locator('[data-still]').getAttribute('data-still'), id);
+    const card = cities.locator(`[data-id="${id}"]`);
+    assert.equal(await card.locator('.thinking').textContent(), 'Thinking '+run.thinking);
+  }
+  await page.getByRole('link', {name:'Gallery', exact:true}).click();
+
   const mistral = page.locator('[data-group="mistral"]');
   const demos = reportData.demos.filter(d => d.model?.startsWith('Mistral 5 Nano'));
   assert.deepEqual(reportData.oxil.map(run => run.file).sort(), demos.map(d => d.file).sort());
@@ -150,7 +175,8 @@ test('the published page and a rebuild with new results work offline', async t =
   const browse = page.getByRole('combobox',{name:'Browse prompts'});
   await browse.selectOption('prompt-city');
   await page.locator('#prompt-city').waitFor();
-  assert.deepEqual(await page.locator('#prompt-city pre').allTextContents(),reportData.prompts.city);
+  assert.deepEqual(await page.locator('#prompt-city pre').allTextContents(),
+    [...reportData.prompts.city, reportData.prompts.harbor]);
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
     writeText:async text=>{window.copied=text}
   }}));

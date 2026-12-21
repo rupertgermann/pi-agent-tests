@@ -8,7 +8,7 @@ the instructions Pi inserts when a skill runs are omitted.
 | Project | What the prompt started |
 | --- | --- |
 | [Solar System](#solar-system) | Four local Pi runs with the same prompt |
-| [City Explorer](#city-explorer) | Three attempts, including the run that produced tickets #1–#5 |
+| [City Explorer](#city-explorer) | Three Hetzner attempts and two local Qwen4 prompts at four thinking levels each |
 | [AFTERGLOW](#afterglow) | The original 2D game, its 3D rewrite and Neon Breakout |
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4, four Hetzner models and local Mistral 5 Nano using the same garden prompt |
@@ -49,7 +49,7 @@ write a solar system simulation that i can run in my browser
 
 ## City Explorer
 
-All three Pi sessions used Qwen 3.8 27B via Hetzner.
+The first three Pi sessions used Qwen 3.8 27B via Hetzner.
 
 **2026-08-22 13:10** · First attempt
 
@@ -69,6 +69,24 @@ skill. The next message supplied the brief that led to the
 
 ```text
 create city explorer with three.js where i can fly around. city should be generated procedurally at start
+```
+
+**2026-12-21 · Local Qwen4** · The [Original runs](README.md#local-qwen4-city-explorer)
+reused the third prompt verbatim in fresh Pi sessions without the skill.
+Pi ran both Original and Harbor with Thinking Off, Low, High and XHigh.
+
+### City Explorer Harbor
+
+```text
+create city explorer with three.js where i can fly around. city should be generated procedurally at start. Build a harbor city at sunset with a waterfront, bridges, distinct downtown and residential districts, moving traffic and a day/night toggle. Show the flight controls on screen. Make the city reproducible from a seed.
+```
+
+### City Explorer setup
+
+Pi appended this system instruction to all eight local runs.
+
+```text
+Work only in index.html in the current empty directory. Use the write tool to create one self-contained HTML page with inline CSS and JavaScript. For Three.js use only the ES module at https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js (no other external resources). No shell or browser is available. Finish with a brief description of the controls.
 ```
 
 ## AFTERGLOW

@@ -103,7 +103,7 @@ function imageDemo(file) {
 }
 
 // Only the supplied document is reachable. No file:// access, outbound requests or shared browser state.
-async function preview(browser, html, id, archive) {
+async function preview(browser, html, id, archive, file) {
   const context = await browser.newContext({viewport:{width:1280,height:840}, serviceWorkers:'block'});
   try {
     const origin = 'https://preview.invalid/';
@@ -126,6 +126,30 @@ async function preview(browser, html, id, archive) {
     page.on('pageerror', err => console.warn(`Preview ${id}: ${err.message.slice(0, 150)}`));
     await page.goto(origin + ({city:'#s=12345',sakura:'#night'}[id] || ''));
     if (id === 'blender') await page.locator('#action').click();
+    // Enter flight mode and turn toward the skyline in the two outward-facing runs.
+    if (file.startsWith('city-explorer/city-explorer--pi--qwen4-')) {
+      if (file.endsWith('--harbor-off.html')) {
+        await page.locator('#start-btn').click();
+        await page.mouse.move(110, 420);
+        await page.mouse.down();
+        await page.mouse.move(1157, 420, {steps: 6});
+        await page.mouse.up();
+      } else {
+        await page.mouse.click(640, 420);
+        if (file.endsWith('--original-high.html')) {
+          await page.waitForFunction(() => document.pointerLockElement);
+          await page.mouse.move(2068, 530, {steps: 6});
+        } else if (file.endsWith('--original-off.html')) {
+          // This demo starts between towers and climbs half a unit per frame.
+          await page.keyboard.down('Space');
+          await page.evaluate(async () => {
+            for (let i = 0; i < 100; i++) await new Promise(requestAnimationFrame);
+          });
+          await page.keyboard.up('Space');
+          await page.mouse.move(650, 437, {steps: 3});
+        }
+      }
+    }
     if (html.includes('id="btnDay"') && html.includes('id="loader"')) {
       await page.locator('#loader').waitFor({state:'hidden'});
     }
@@ -168,7 +192,7 @@ async function generate({files, readSource, date, template, browser}) {
     if (!image) bundleAddons(source, archive.addons);
     if (sources[id] === source && media[id]) continue;
     console.log(`Capturing ${file}`);
-    media[id] = await preview(browser, source, id, archive);
+    media[id] = await preview(browser, source, id, archive, file);
     sources[id] = source;
   }
   delete data.metadata;

@@ -17,6 +17,7 @@ const charts = [
 
 const projects = new Map([
   ['Solar System', ['solar']], ['Solar System 2', ['orbit']], ['AFTERGLOW', ['arcade', 'blender']],
+  ['City Explorer Harbor', ['harbor']], ['City Explorer setup', ['citySetup']],
   ['Sakura Sanctuary', ['garden']], ['Voxel Pagoda Garden Ultra', ['ultra']],
   ['Voxel Pagoda Garden 10x', ['garden10x']],
   ['Space Shooter', ['shooter']],
@@ -109,6 +110,16 @@ function readMarkdown(file, text, data, remaining) {
         });
         continue;
       }
+      if (heading === 'Local Qwen4 City Explorer' && headers[0] === 'Brief') {
+        data.cityRuns = token.rows.map(([demo], i) => {
+          const file = demo.tokens.find(t => t.type === 'link')?.href;
+          const [variant, thinking, result, elapsed, output, final] = rows[i];
+          const key = {Original:'city', Harbor:'harbor'}[variant];
+          if (!key) throw new Error(`Unknown City Explorer brief: ${variant}`);
+          return {file, key, variant, thinking, result, elapsed, output, final};
+        });
+        continue;
+      }
       if (heading === 'Hetzner and local Qwen4' && headers[0] === 'Model and run') {
         const demos = token.rows.map(([model]) => model.tokens.find(t => t.type === 'link')?.href ?? null);
         data.hetzner = { ...table, demos };
@@ -181,6 +192,7 @@ export function refreshInputs(data, files, read) {
   data.series = [];
   delete data.hetzner;
   delete data.oxil;
+  delete data.cityRuns;
   data.briefs = [];
   data.metadata = Object.create(null);
   const remaining = new Set(charts);
@@ -194,6 +206,11 @@ export function refreshInputs(data, files, read) {
   if (remaining.size) throw new Error(`Missing chart sources in llama.cpp.md: ${[...remaining].map(c => c[1]).join(', ')}`);
   for (const {file, key} of data.oxil ?? []) {
     if (!files.includes(file) || !data.prompts[key]) throw new Error(`Missing OXIL demo or prompt: ${file}`);
+  }
+  for (const {file, key} of data.cityRuns ?? []) {
+    if (!files.includes(file) || !data.prompts[key] || !data.prompts.citySetup) {
+      throw new Error(`Missing City Explorer demo or prompt: ${file}`);
+    }
   }
   data.models = JSON.parse(read('breakout/assets/models.json')).assets;
   data.test = read('space-shooter.test.mjs');

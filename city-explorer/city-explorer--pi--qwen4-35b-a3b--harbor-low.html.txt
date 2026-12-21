@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harbor City Explorer</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #000; font-family: 'Segoe UI', system-ui, sans-serif; }
+  #app { width: 100%; height: 100%; }
+  .panel {
+    position: fixed; color: #fff; background: rgba(10, 14, 30, 0.72);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 10px;
+    padding: 12px 16px; backdrop-filter: blur(6px); user-select: none;
+    font-size: 13px; line-height: 1.55;
+  }
+  #help { left: 14px; bottom: 14px; }
+  #help h1 { margin: 0 0 6px; font-size: 15px; letter-spacing: 1px; }
+  #help kbd {
+    display: inline-block; min-width: 18px; text-align: center;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 4px; padding: 0 5px; margin-right: 2px; font-family: monospace; font-size: 12px;
+  }
+  #hud { right: 14px; top: 14px; text-align: right; }
+  #hud b { color: #ffd27f; }
+  #seedbar {
+    position: fixed; left: 14px; top: 14px; display: flex; gap: 8px; align-items: center;
+  }
+  #seedbar input {
+    background: rgba(10,14,30,0.8); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; width: 140px; outline: none;
+  }
+  #seedbar button {
+    background: rgba(255, 190, 90, 0.9); color: #201500; border: none; border-radius: 8px;
+    padding: 8px 14px; font-weight: 700; cursor: pointer; font-size: 13px;
+  }
+  #seedbar button:hover { background: #ffd27f; }
+  #timebtn {
+    position: fixed; right: 14px; bottom: 14px;
+    background: rgba(20, 24, 46, 0.85); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px; padding: 10px 16px; cursor: pointer; font-size: 14px;
+  }
+  #timebtn:hover { background: rgba(255, 190, 90, 0.25); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="seedbar">
+  <input id="seedInput" type="text" value="HARBOR-42" title="City seed">
+  <button id="regenBtn">Regenerate</button>
+</div>
+
+<div class="panel" id="hud">
+  <div>Seed: <b id="seedLabel">-</b></div>
+  <div>Altitude: <b id="altLabel">-</b></div>
+  <div>Speed: <b id="spdLabel">-</b></div>
+  <div>Time: <b id="timeLabel">Sunset</b></div>
+</div>
+
+<div class="panel" id="help">
+  <h1>FLIGHT CONTROLS</h1>
+  <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;·&nbsp; <kbd>Q</kbd>/<kbd>E</kbd> down/up &nbsp;·&nbsp; <kbd>Space</kbd> up</div>
+  <div><kbd>Shift</kbd> boost &nbsp;·&nbsp; mouse drag or <kbd>M</kbd>+move to look &nbsp;·&nbsp; scroll to change speed</div>
+  <div><kbd>N</kbd> day/night toggle &nbsp;·&nbsp; <kbd>R</kbd> regenerate &nbsp;·&nbsp; <kbd>Esc</kbd> release mouse</div>
+</div>
+
+<button id="timebtn">🌙 Toggle Day/Night (N)</button>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ---------- Seeded RNG (mulberry32 + string hash) ----------
+function hashSeed(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return (h >>> 0) || 1;
+}
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- Config ----------
+const CITY = 1400;           // city extent
+const WATER_Y = 0;
+const GROUND_Y = 2;
+const HARBOR = { x0: -CITY/2, x1: CITY/2, z0: -CITY/2, z1: -CITY/2 + 380 }; // water strip along north edge
+const ROAD_STEP = 100;
+const ROAD_W = 16;
+
+let scene, camera, renderer, clock;
+let sun, sunLight, hemi, ambient;
+let cityGroup = null;
+let waterMesh, trafficCars = [];
+let isNight = false;
+let dayMix = 0; // 0 = sunset/day, 1 = night (animated)
+let speedMul = 1;
+
+// flight state
+const keys = {};
+const flight = { yaw: -Math.PI * 0.75, pitch: -0.18, pos: new THREE.Vector3(0, 120, 620), vel: new THREE.Vector3() };
+let pointerDown = false, mouseLocked = false;
+
+init();
+animate();
+
+function init() {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.5, 6000);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById('app').appendChild(renderer.domElement);
+  clock = new THREE.Clock();
+
+  // lights
+  sun = new THREE.Mesh(
+    new THREE.SphereGeometry(60, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffb347, fog: false })
+  );
+  scene.add(sun);
+  sunLight = new THREE.DirectionalLight(0xffa860, 2.2);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  const sc = sunLight.shadow.camera;
+  sc.left = -800; sc.right = 800; sc.top = 800; sc.bottom = -800; sc.far = 3000;
+  scene.add(sunLight); scene.add(sunLight.target);
+  hemi = new THREE.HemisphereLight(0xffc09a, 0x203040, 0.7);
+  scene.add(hemi);
+  ambient = new THREE.AmbientLight(0x30405a, 0.35);
+  scene.add(ambient);
+
+  scene.fog = new THREE.Fog(0xf2a06a, 600, 3200);
+
+  buildCity(document.getElementById('seedInput').value);
+  setupInput();
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+}
+
+// ---------- City generation ----------
+function buildCity(seedStr) {
+  if (cityGroup) {
+    scene.remove(cityGroup);
+    cityGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  }
+  trafficCars = [];
+  const rng = mulberry32(hashSeed(seedStr));
+  cityGroup = new THREE.Group();
+  scene.add(cityGroup);
+  document.getElementById('seedLabel').textContent = seedStr;
+
+  // districts layout (grid coordinates: gx, gz). gz 0 = harbor front.
+  const gxMax = Math.floor(CITY / ROAD_STEP);      // 14
+  const gzMax = Math.floor((CITY - 380) / ROAD_STEP); // ~10
+
+  // land
+  const landMat = new THREE.MeshStandardMaterial({ color: 0x3d4a3a, roughness: 1 });
+  const landDepth = CITY - 380;
+  const land = new THREE.Mesh(new THREE.BoxGeometry(CITY + 400, 4, landDepth + 400), landMat);
+  land.position.set(0, GROUND_Y - 2, HARBOR.z1 + landDepth/2 + 200 - 400 + 400);
+  land.position.z = HARBOR.z1 + (landDepth + 400)/2 - 200;
+  land.receiveShadow = true;
+  cityGroup.add(land);
+
+  // quay / waterfront promenade
+  const quay = new THREE.Mesh(
+    new THREE.BoxGeometry(CITY + 40, 5, 26),
+    new THREE.MeshStandardMaterial({ color: 0x8b8578, roughness: 0.9 })
+  );
+  quay.position.set(0, GROUND_Y + 0.5, HARBOR.z1 + 13);
+  quay.receiveShadow = true;
+  cityGroup.add(quay);
+
+  // water (extends all around north + beyond city)
+  if (!waterMesh) {
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x2a5d7a, roughness: 0.25, metalness: 0.55 });
+    waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1), waterMat);
+    waterMesh.rotation.x = -Math.PI/2;
+    waterMesh.position.y = WATER_Y;
+    scene.add(waterMesh);
+  }
+  waterMesh.position.z = CITY/2; // big water plane, mostly north of land
+
+  // roads (instanced)
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.95 });
+  const roadGeoH = new THREE.BoxGeometry(CITY, 0.5, ROAD_W);
+  const roadGeoV = new THREE.BoxGeometry(ROAD_W, 0.5, landDepth + 200);
+  for (let gz = 0; gz <= gzMax; gz++) {
+    const z = HARBOR.z1 + gz * ROAD_STEP;
+    const r = new THREE.Mesh(roadGeoH, roadMat);
+    r.position.set(0, GROUND_Y + 0.3, z); r.receiveShadow = true;
+    cityGroup.add(r);
+  }
+  for (let gx = 0; gx <= gxMax; gx++) {
+    const x = -CITY/2 + gx * ROAD_STEP;
+    const r = new THREE.Mesh(roadGeoV, roadMat);
+    r.position.set(x, GROUND_Y + 0.3, HARBOR.z1 + landDepth/2 - 100 + 100); r.receiveShadow = true;
+    cityGroup.add(r);
+  }
+
+  // --- Buildings via instancing, one bucket per material palette ---
+  const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
+  buildingGeo.translate(0, 0.5, 0); // base at y=0
+
+  const downtownPal = [0x9fb4c7, 0x7f96ad, 0xb8c4cf, 0x6d8296, 0xc9d4de, 0x51708c];
+  const residentialPal = [0xc9a17a, 0xb5836a, 0xd9b48f, 0xa8745a, 0xc2b280, 0x9c6b4f];
+  const warehousePal = [0x7a7f85, 0x8d8478, 0x6b7076, 0x99907e];
+
+  const buckets = new Map(); // color -> matrices
+  function addBuilding(x, z, w, d, h, color) {
+    if (!buckets.has(color)) buckets.set(color, []);
+    const m = new THREE.Matrix4();
+    m.compose(new THREE.Vector3(x, GROUND_Y, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d));
+    buckets.get(color).push(m);
+  }
+
+  const downtownCenter = new THREE.Vector3(0, 0, HARBOR.z1 + landDepth * 0.55);
+  const districts = [];
+  for (let gx = 0; gx < gxMax; gx++) {
+    districts[gx] = [];
+    for (let gz = 0; gz < gzMax; gz++) {
+      const cx = -CITY/2 + gx*ROAD_STEP + ROAD_STEP/2;
+      const cz = HARBOR.z1 + gz*ROAD_STEP + ROAD_STEP/2;
+      const distDowntown = Math.hypot(cx - downtownCenter.x, cz - downtownCenter.z);
+      let type;
+      if (gz <= 1) type = 'port';                       // harbor front row: warehouses
+      else if (distDowntown < 260 + rng()*80) type = 'downtown';
+      else type = 'residential';
+      districts[gx][gz] = type;
+
+      const padW = ROAD_STEP - ROAD_W - 6, padD = ROAD_STEP - ROAD_W - 6;
+      if (type === 'downtown') {
+        const n = 1 + Math.floor(rng()*2);
+        for (let i = 0; i < n; i++) {
+          const w = padW * (0.45 + rng()*0.5), d = padD * (0.45 + rng()*0.5);
+          const falloff = Math.max(0.25, 1 - distDowntown / 420);
+          const h = 40 + falloff * falloff * (150 + rng()*90);
+          const ox = (rng()-0.5) * (padW - w), oz = (rng()-0.5) * (padD - d);
+          addBuilding(cx + ox, cz + oz, w, d, h, downtownPal[Math.floor(rng()*downtownPal.length)]);
+        }
+      } else if (type === 'residential') {
+        const n = 3 + Math.floor(rng()*4);
+        for (let i = 0; i < n; i++) {
+          const w = 12 + rng()*14, d = 12 + rng()*14;
+          const h = 10 + rng()*26;
+          const ox = (rng()-0.5) * (padW - w), oz = (rng()-0.5) * (padD - d);
+          addBuilding(cx + ox, cz + oz, w, d, h, residentialPal[Math.floor(rng()*residentialPal.length)]);
+        }
+      } else { // port
+        const n = 1 + Math.floor(rng()*2);
+        for (let i = 0; i < n; i++) {
+          const w = padW * (0.5 + rng()*0.4), d = padD * (0.35 + rng()*0.3);
+          const h = 10 + rng()*12;
+          const ox = (rng()-0.5) * (padW - w), oz = (rng()-0.5) * (padD - d);
+          addBuilding(cx + ox, cz + oz, w, d, h, warehousePal[Math.floor(rng()*warehousePal.length)]);
+        }
+      }
+    }
+  }
+
+  const dummyMat = new THREE.Matrix4();
+  for (const [color, mats] of buckets) {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
+    const im = new THREE.InstancedMesh(buildingGeo, mat, mats.length);
+    mats.forEach((m, i) => im.setMatrixAt(i, m));
+    im.castShadow = true; im.receiveShadow = true;
+    cityGroup.add(im);
+  }
+
+  // --- Port: cranes, containers, docks, ships ---
+  const containerPal = [0xd94f3d, 0x3d7dd9, 0x3da85c, 0xd9b23d, 0x8a4fd9];
+  const containerGeo = new THREE.BoxGeometry(12, 5, 5);
+  const craneMat = new THREE.MeshStandardMaterial({ color: 0xe0a030, roughness: 0.6 });
+  for (let i = 0; i < 14; i++) {
+    const x = -CITY/2 + 60 + i * (CITY-120)/13 + (rng()-0.5)*30;
+    const z = HARBOR.z1 + 6;
+    // container stacks
+    const stacks = 1 + Math.floor(rng()*3);
+    for (let s = 0; s < stacks; s++) {
+      const rows = 1 + Math.floor(rng()*2);
+      for (let r = 0; r < rows; r++) {
+        const h = 1 + Math.floor(rng()*3);
+        for (let k = 0; k < h; k++) {
+          const cm = new THREE.Mesh(containerGeo, new THREE.MeshStandardMaterial({ color: containerPal[Math.floor(rng()*containerPal.length)] }));
+          cm.position.set(x + s*14, GROUND_Y + 2.5 + k*5, z - 30 - r*6);
+          cm.castShadow = true;
+          cityGroup.add(cm);
+        }
+      }
+    }
+    // crane
+    if (rng() > 0.35) {
+      const crane = new THREE.Group();
+      const leg = new THREE.BoxGeometry(2, 34, 2);
+      const l1 = new THREE.Mesh(leg, craneMat); l1.position.set(-6, 17, 0);
+      const l2 = new THREE.Mesh(leg, craneMat); l2.position.set(6, 17, 0);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 40), craneMat);
+      beam.position.set(0, 34, -12);
+      crane.add(l1, l2, beam);
+      crane.position.set(x, GROUND_Y, z - 8);
+      crane.children.forEach(c => c.castShadow = true);
+      cityGroup.add(crane);
+    }
+  }
+  // docks jutting into water
+  for (let i = 0; i < 4; i++) {
+    const x = -CITY/2 + 180 + i * (CITY-360)/3;
+    const dock = new THREE.Mesh(new THREE.BoxGeometry(90, 4, 160), new THREE.MeshStandardMaterial({ color: 0x6e6255, roughness: 1 }));
+    dock.position.set(x, GROUND_Y, HARBOR.z1 - 80);
+    dock.receiveShadow = true; dock.castShadow = true;
+    cityGroup.add(dock);
+    // ship alongside
+    const ship = makeShip(rng);
+    ship.position.set(x + (rng()>0.5? 60 : -60), WATER_Y, HARBOR.z1 - 90 + (rng()-0.5)*40);
+    ship.rotation.y = (rng()-0.5)*0.15;
+    cityGroup.add(ship);
+  }
+
+  // --- Bridges across the harbor (two of them) ---
+  const bridgeXs = [-CITY*0.28, CITY*0.25];
+  for (const bx of bridgeXs) buildBridge(bx, rng);
+
+  // --- Park block in residential ---
+  let parkPlaced = false;
+  for (let gx = 0; gx < gxMax && !parkPlaced; gx++) {
+    for (let gz = 2; gz < gzMax && !parkPlaced; gz++) {
+      if (districts[gx][gz] === 'residential' && rng() > 0.85) {
+        const cx = -CITY/2 + gx*ROAD_STEP + ROAD_STEP/2;
+        const cz = HARBOR.z1 + gz*ROAD_STEP + ROAD_STEP/2;
+        const park = new THREE.Mesh(new THREE.BoxGeometry(ROAD_STEP-ROAD_W, 0.6, ROAD_STEP-ROAD_W),
+          new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 1 }));
+        park.position.set(cx, GROUND_Y + 0.4, cz);
+        cityGroup.add(park);
+        // trees
+        for (let t = 0; t < 10; t++) {
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.2, 6), new THREE.MeshStandardMaterial({ color: 0x5b4331 }));
+          trunk.position.y = 3;
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(4.5, 11, 7), new THREE.MeshStandardMaterial({ color: 0x2f5d33 }));
+          crown.position.y = 10; crown.castShadow = true;
+          tree.add(trunk, crown);
+          tree.position.set(cx + (rng()-0.5)*70, GROUND_Y, cz + (rng()-0.5)*70);
+          cityGroup.add(tree);
+        }
+        parkPlaced = true;
+      }
+    }
+  }
+
+  // --- Traffic on roads ---
+  buildTraffic(rng);
+
+  applyTimeOfDay(true);
+}
+
+function makeShip(rng) {
+  const ship = new THREE.Group();
+  const len = 70 + rng()*50;
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(16, 10, len),
+    new THREE.MeshStandardMaterial({ color: rng() > 0.5 ? 0x8c2f2f : 0x2f4b8c, roughness: 0.7 }));
+  hull.position.y = 3; hull.castShadow = true;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(14, 2, len*0.8),
+    new THREE.MeshStandardMaterial({ color: 0x888178 }));
+  deck.position.y = 9;
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 12),
+    new THREE.MeshStandardMaterial({ color: 0xe8e4da }));
+  bridge.position.set(0, 14, len*0.28); bridge.castShadow = true;
+  ship.add(hull, deck, bridge);
+  // containers on deck
+  const pal = [0xd94f3d, 0x3d7dd9, 0x3da85c];
+  for (let i = 0; i < 5; i++) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(11, 5, 11), new THREE.MeshStandardMaterial({ color: pal[i%3] }));
+    c.position.set(0, 12.5, -len*0.25 + i*12); c.castShadow = true;
+    ship.add(c);
+  }
+  return ship;
+}
+
+function buildBridge(x, rng) {
+  const bridge = new THREE.Group();
+  const spanLen = 480; // crosses water strip (380) + margins
+  const zCenter = HARBOR.z1 - spanLen/2 + 120;
+  const deckY = 14;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.6 });
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.4 });
+
+  // deck with gap for navigation channel
+  const seg = spanLen * 0.36;
+  for (const side of [-1, 1]) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 6, 2, seg), mat);
+    d.position.set(0, deckY, zCenter + side * (spanLen/2 - seg/2));
+    d.castShadow = true; d.receiveShadow = true;
+    bridge.add(d);
+    // approach ramps
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 6, 1.5, 90), mat);
+    ramp.position.set(0, deckY/2 + 1, zCenter + side * (spanLen/2 + 44));
+    ramp.rotation.x = side * -0.13;
+    ramp.castShadow = true;
+    bridge.add(ramp);
+  }
+  // two towers + main cables (suspension look)
+  const towerZ = [zCenter - seg*0.9, zCenter + seg*0.9];
+  for (const tz of towerZ) {
+    for (const s of [-1, 1]) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(3, 70, 5), cableMat);
+      t.position.set(s * (ROAD_W/2 + 4), deckY + 33, tz);
+      t.castShadow = true;
+      bridge.add(t);
+    }
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 14, 3, 4), cableMat);
+    cross.position.set(0, deckY + 55, tz);
+    bridge.add(cross);
+  }
+  // main catenary cable as tube segments
+  const cablePts = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i/24;
+    const z = towerZ[0] + t * (towerZ[1]-towerZ[0]);
+    const sag = Math.sin(t * Math.PI) * 34;
+    cablePts.push(new THREE.Vector3(0, deckY + 66 - sag, z));
+  }
+  const cable = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 32, 0.7, 6),
+    cableMat
+  );
+  bridge.add(cable);
+  // piers
+  for (const tz of towerZ) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(4, 5, deckY + 8, 10), mat);
+    p.position.set(0, (deckY + 8)/2 - 4, tz);
+    bridge.add(p);
+  }
+  bridge.position.x = x;
+  cityGroup.add(bridge);
+}
+
+function buildTraffic(rng) {
+  const carGeo = new THREE.BoxGeometry(3, 2, 6);
+  const carPal = [0xffcf3f, 0xd94f3d, 0x4f8fd9, 0xe8e8e8, 0x3a3a3a, 0x4fae6a];
+  const lanes = [];
+  const landDepth = CITY - 380;
+  // horizontal lanes
+  for (let gz = 0; gz <= Math.floor((CITY-380)/ROAD_STEP); gz++) {
+    lanes.push({ axis: 'x', z: HARBOR.z1 + gz*ROAD_STEP });
+  }
+  // vertical lanes
+  for (let gx = 0; gx <= Math.floor(CITY/ROAD_STEP); gx++) {
+    lanes.push({ axis: 'z', x: -CITY/2 + gx*ROAD_STEP });
+  }
+  const count = 90;
+  for (let i = 0; i < count; i++) {
+    const lane = lanes[Math.floor(rng()*lanes.length)];
+    const mat = new THREE.MeshStandardMaterial({ color: carPal[Math.floor(rng()*carPal.length)], roughness: 0.5 });
+    const car = new THREE.Mesh(carGeo, mat);
+    car.castShadow = true;
+    const dir = rng() > 0.5 ? 1 : -1;
+    const speed = 14 + rng()*20;
+    const offset = (lane.axis === 'x' ? 4 : -4) * dir;
+    const t = { mesh: car, axis: lane.axis, dir, speed, p: (rng()-0.5)*CITY };
+    if (lane.axis === 'x') { t.fixed = lane.z + offset * 0.6; }
+    else { t.fixed = lane.x + offset * 0.6; }
+    car.rotation.y = lane.axis === 'x' ? Math.PI/2 * dir : (dir > 0 ? 0 : Math.PI);
+    cityGroup.add(car);
+    trafficCars.push(t);
+  }
+}
+
+function updateTraffic(dt) {
+  const half = CITY/2 + 60;
+  for (const t of trafficCars) {
+    t.p += t.dir * t.speed * dt;
+    if (t.p > half) t.p = -half;
+    if (t.p < -half) t.p = half;
+    if (t.axis === 'x') t.mesh.position.set(t.p, GROUND_Y + 1.2, t.fixed);
+    else t.mesh.position.set(t.fixed, GROUND_Y + 1.2, t.p + HARBOR.z1 + (CITY-380)/2 - 100 + 100 - 0 );
+    // keep vertical cars on land strip
+    if (t.axis === 'z') {
+      const z = HARBOR.z1 + ((t.p + half) % (CITY - 380));
+      t.mesh.position.z = z;
+    }
+  }
+}
+
+// ---------- Day / night ----------
+const DAY = {
+  sky: new THREE.Color(0xff9a5c), horizon: new THREE.Color(0xffc98a),
+  fog: new THREE.Color(0xf2a06a), sunColor: new THREE.Color(0xffb347),
+  sunInt: 2.2, hemiInt: 0.7, ambInt: 0.35, water: new THREE.Color(0x2a5d7a),
+  sunPos: new THREE.Vector3(-900, 140, -1400)
+};
+const NIGHT = {
+  sky: new THREE.Color(0x0a1026), horizon: new THREE.Color(0x1a2440),
+  fog: new THREE.Color(0x0c1428), sunColor: new THREE.Color(0x9db4ff),
+  sunInt: 0.35, hemiInt: 0.15, ambInt: 0.22, water: new THREE.Color(0x0c1e33),
+  sunPos: new THREE.Vector3(700, 900, -600)
+};
+const _c1 = new THREE.Color(), _v1 = new THREE.Vector3();
+
+function applyTimeOfDay(instant) {
+  const a = instant ? (isNight ? 1 : 0) : null;
+  const target = isNight ? 1 : 0;
+  const m = dayMix;
+  scene.background = _c1.copy(DAY.sky).lerp(NIGHT.sky, m);
+  scene.fog.color.copy(DAY.fog).lerp(NIGHT.fog, m);
+  sunLight.color.copy(DAY.sunColor).lerp(NIGHT.sunColor, m);
+  sunLight.intensity = THREE.MathUtils.lerp(DAY.sunInt, NIGHT.sunInt, m);
+  hemi.intensity = THREE.MathUtils.lerp(DAY.hemiInt, NIGHT.hemiInt, m);
+  ambient.intensity = THREE.MathUtils.lerp(DAY.ambInt, NIGHT.ambInt, m);
+  waterMesh.material.color.copy(DAY.water).lerp(NIGHT.water, m);
+  sun.material.color.copy(DAY.sunColor).lerp(NIGHT.sunColor, m);
+  _v1.copy(DAY.sunPos).lerp(NIGHT.sunPos, m);
+  sun.position.copy(_v1);
+  sunLight.position.copy(_v1).multiplyScalar(0.6);
+  sunLight.target.position.set(0, 0, 0);
+  sun.scale.setScalar(THREE.MathUtils.lerp(1, 0.4, m));
+  document.getElementById('timeLabel').textContent = isNight ? 'Night' : 'Sunset';
+}
+
+function toggleTime() {
+  isNight = !isNight;
+}
+
+// ---------- Input / flight ----------
+function setupInput() {
+  addEventListener('keydown', e => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    keys[e.code] = true;
+    if (e.code === 'KeyN') toggleTime();
+    if (e.code === 'KeyR') regenerate();
+  });
+  addEventListener('keyup', e => keys[e.code] = false);
+
+  const cv = renderer.domElement;
+  cv.addEventListener('mousedown', () => { pointerDown = true; });
+  addEventListener('mouseup', () => pointerDown = false);
+  addEventListener('mousemove', e => {
+    if (mouseLocked || pointerDown) {
+      const dx = e.movementX || 0, dy = e.movementY || 0;
+      flight.yaw -= dx * 0.0024;
+      flight.pitch = THREE.MathUtils.clamp(flight.pitch - dy * 0.0024, -1.45, 1.45);
+    }
+  });
+  cv.addEventListener('wheel', e => {
+    speedMul = THREE.MathUtils.clamp(speedMul * (e.deltaY > 0 ? 0.85 : 1.18), 0.2, 12);
+  }, { passive: true });
+  cv.addEventListener('click', () => { if (!mouseLocked) cv.requestPointerLock?.(); });
+  document.addEventListener('pointerlockchange', () => { mouseLocked = document.pointerLockElement === cv; });
+
+  document.getElementById('regenBtn').addEventListener('click', regenerate);
+  document.getElementById('timebtn').addEventListener('click', toggleTime);
+  document.getElementById('seedInput').addEventListener('keydown', e => { if (e.key === 'Enter') regenerate(); e.stopPropagation(); });
+}
+
+function regenerate() {
+  const v = document.getElementById('seedInput').value.trim() || 'HARBOR-1';
+  document.getElementById('seedInput').value = v;
+  buildCity(v);
+}
+
+function updateFlight(dt) {
+  const boost = (keys['ShiftLeft'] || keys['ShiftRight']) ? 3.2 : 1;
+  const base = 55 * speedMul * boost;
+  const fwd = new THREE.Vector3(-Math.sin(flight.yaw), 0, -Math.cos(flight.yaw));
+  const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  const wish = new THREE.Vector3();
+  if (keys['KeyW']) wish.add(fwd);
+  if (keys['KeyS']) wish.sub(fwd);
+  if (keys['KeyD']) wish.sub(right);
+  if (keys['KeyA']) wish.add(right);
+  if (keys['KeyE'] || keys['Space']) wish.y += 1;
+  if (keys['KeyQ']) wish.y -= 1;
+  if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(base);
+  flight.vel.lerp(wish, 1 - Math.pow(0.001, dt)); // smooth
+  flight.pos.addScaledVector(flight.vel, dt);
+  flight.pos.y = Math.max(6, flight.pos.y);
+
+  camera.position.copy(flight.pos);
+  camera.rotation.set(0, 0, 0);
+  camera.rotateY(flight.yaw);
+  camera.rotateX(flight.pitch);
+
+  document.getElementById('altLabel').textContent = flight.pos.y.toFixed(0) + ' m';
+  document.getElementById('spdLabel').textContent = flight.vel.length().toFixed(0) + ' m/s';
+}
+
+// ---------- Loop ----------
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // animate day/night blend
+  const target = isNight ? 1 : 0;
+  if (Math.abs(dayMix - target) > 0.001) {
+    dayMix += (target - dayMix) * Math.min(1, dt * 2.2);
+    applyTimeOfDay(false);
+  }
+
+  // gentle water shimmer
+  if (waterMesh) waterMesh.position.y = WATER_Y + Math.sin(t * 0.6) * 0.15;
+
+  updateTraffic(dt);
+  updateFlight(dt);
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>

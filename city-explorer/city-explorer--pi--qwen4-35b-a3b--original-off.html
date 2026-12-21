@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural City Explorer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ff88;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+            pointer-events: none;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+        
+        #controls h3 {
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #00ffaa;
+        }
+        
+        .key {
+            display: inline-block;
+            background: rgba(0, 255, 136, 0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin-right: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="controls">
+        <h3>⌨️ Flight Controls</h3>
+        <div><span class="key">W A S D</span> Move forward/left/back/right</div>
+        <div><span class="key">Space</span> Ascend | <span class="key">Shift</span> Descend</div>
+        <div><span class="key">Mouse</span> Look around (click to lock)</div>
+        <div><span class="key">Esc</span> Release mouse</div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a1a);
+        scene.fog = new THREE.Fog(0x0a0a1a, 50, 400);
+
+        const camera = new THREE.PerspectiveCamera(
+            75,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            2000
+        );
+        camera.position.set(0, 30, 80);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+        scene.add(ambientLight);
+
+        const moonLight = new THREE.DirectionalLight(0xaaccff, 0.8);
+        moonLight.position.set(100, 200, 50);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 2048;
+        moonLight.shadow.mapSize.height = 2048;
+        moonLight.shadow.camera.left = -200;
+        moonLight.shadow.camera.right = 200;
+        moonLight.shadow.camera.top = 200;
+        moonLight.shadow.camera.bottom = -200;
+        scene.add(moonLight);
+
+        const pointLight1 = new THREE.PointLight(0x00ff88, 2, 150);
+        pointLight1.position.set(-50, 30, -50);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xff6600, 2, 150);
+        pointLight2.position.set(50, 40, 50);
+        scene.add(pointLight2);
+
+        // Ground
+        const groundGeometry = new THREE.PlaneGeometry(1000, 1000);
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x1a1a2e,
+            roughness: 0.8,
+            metalness: 0.2
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Grid helper for streets
+        const gridHelper = new THREE.GridHelper(1000, 50, 0x00ff88, 0x004422);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+
+        // Procedural city generation
+        const buildings = [];
+        const CITY_SIZE = 400;
+        const BLOCK_SIZE = 20;
+        const BUILDING_DENSITY = 0.7;
+
+        function createBuilding(x, z) {
+            const height = Math.random() * 60 + 10;
+            const width = Math.random() * 8 + 6;
+            const depth = Math.random() * 8 + 6;
+            
+            const geometry = new THREE.BoxGeometry(width, height, depth);
+            
+            // Random building color with neon variations
+            const hue = Math.random();
+            const color = new THREE.Color().setHSL(hue, 0.7, 0.3);
+            
+            const material = new THREE.MeshStandardMaterial({
+                color: color,
+                emissive: new THREE.Color().setHSL(hue, 0.9, 0.1),
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            
+            const building = new THREE.Mesh(geometry, material);
+            building.position.set(x, height / 2, z);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            
+            // Add windows (emissive strips)
+            if (Math.random() > 0.3) {
+                const windowGeometry = new THREE.BoxGeometry(width * 1.01, height * 0.8, depth * 0.1);
+                const windowMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xffff99,
+                    emissive: 0xffff66,
+                    emissiveIntensity: 0.5
+                });
+                
+                for (let i = 0; i < 3; i++) {
+                    const window = new THREE.Mesh(windowGeometry, windowMaterial);
+                    window.position.set(x, height / 2 + (i - 1) * height * 0.3, z + depth / 2 + 0.1);
+                    scene.add(window);
+                }
+            }
+            
+            // Random antenna on top
+            if (Math.random() > 0.7) {
+                const antennaGeometry = new THREE.CylinderGeometry(0.1, 0.1, height * 0.3, 8);
+                const antennaMaterial = new THREE.MeshStandardMaterial({ color: 0x888888 });
+                const antenna = new THREE.Mesh(antennaGeometry, antennaMaterial);
+                antenna.position.set(x, height + height * 0.15, z);
+                scene.add(antenna);
+                
+                // Antenna light
+                const lightGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+                const lightMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xff0000,
+                    emissive: 0xff0000,
+                    emissiveIntensity: 2
+                });
+                const light = new THREE.Mesh(lightGeometry, lightMaterial);
+                light.position.set(x, height + height * 0.3, z);
+                scene.add(light);
+            }
+            
+            return building;
+        }
+
+        function generateCity() {
+            const halfSize = CITY_SIZE / 2;
+            
+            for (let x = -halfSize; x < halfSize; x += BLOCK_SIZE) {
+                for (let z = -halfSize; z < halfSize; z += BLOCK_SIZE) {
+                    // Skip center area for spawn point
+                    if (Math.abs(x) < 40 && Math.abs(z) < 40) continue;
+                    
+                    // Random building placement within block
+                    const numBuildings = Math.floor(Math.random() * 3) + 1;
+                    
+                    for (let i = 0; i < numBuildings; i++) {
+                        if (Math.random() > BUILDING_DENSITY) continue;
+                        
+                        const offsetX = (Math.random() - 0.5) * (BLOCK_SIZE - 10);
+                        const offsetZ = (Math.random() - 0.5) * (BLOCK_SIZE - 10);
+                        
+                        const building = createBuilding(x + offsetX, z + offsetZ);
+                        scene.add(building);
+                        buildings.push(building);
+                    }
+                }
+            }
+        }
+
+        generateCity();
+
+        // Flying controls
+        const controls = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            up: false,
+            down: false,
+            speed: 0.5,
+            turnSpeed: 0.03
+        };
+
+        let yaw = 0;
+        let pitch = 0;
+        let isLocked = false;
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'KeyW': controls.forward = true; break;
+                case 'KeyS': controls.backward = true; break;
+                case 'KeyA': controls.left = true; break;
+                case 'KeyD': controls.right = true; break;
+                case 'Space': controls.up = true; e.preventDefault(); break;
+                case 'ShiftLeft':
+                case 'ShiftRight': controls.down = true; break;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': controls.forward = false; break;
+                case 'KeyS': controls.backward = false; break;
+                case 'KeyA': controls.left = false; break;
+                case 'KeyD': controls.right = false; break;
+                case 'Space': controls.up = false; break;
+                case 'ShiftLeft':
+                case 'ShiftRight': controls.down = false; break;
+            }
+        });
+
+        // Mouse controls with pointer lock
+        renderer.domElement.addEventListener('click', () => {
+            renderer.domElement.requestPointerLock();
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            isLocked = document.pointerLockElement === renderer.domElement;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isLocked) return;
+            
+            yaw -= e.movementX * controls.turnSpeed;
+            pitch -= e.movementY * controls.turnSpeed;
+            pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch));
+        });
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Update camera rotation
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+
+            // Calculate movement direction
+            const direction = new THREE.Vector3();
+            const rightVector = new THREE.Vector3();
+            
+            camera.getWorldDirection(direction);
+            rightVector.crossVectors(camera.up, direction).normalize();
+
+            // Apply movement
+            if (controls.forward) camera.position.addScaledVector(direction, controls.speed);
+            if (controls.backward) camera.position.addScaledVector(direction, -controls.speed);
+            if (controls.left) camera.position.addScaledVector(rightVector, -controls.speed);
+            if (controls.right) camera.position.addScaledVector(rightVector, controls.speed);
+            if (controls.up) camera.position.y += controls.speed;
+            if (controls.down) camera.position.y -= controls.speed;
+
+            // Animate lights
+            const time = Date.now() * 0.001;
+            pointLight1.position.x = Math.sin(time * 0.5) * 80;
+            pointLight1.position.z = Math.cos(time * 0.5) * 80;
+            pointLight2.position.x = Math.cos(time * 0.3) * 80;
+            pointLight2.position.z = Math.sin(time * 0.3) * 80;
+
+            renderer.render(scene, camera);
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>

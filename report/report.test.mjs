@@ -40,6 +40,17 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.equal(await page.locator('.card img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth > 0).length), ids.length);
   assert.deepEqual(errors, []);
 
+  const cards = page.locator('.card');
+  assert.equal(await cards.locator('.model').count(), ids.length + 1); // Includes the test draft.
+  const gardenCards = page.locator('[data-group="gardens"] .card');
+  assert.deepEqual(new Set(await gardenCards.locator('h3').allTextContents()), new Set(['Voxel Pagoda Garden']));
+  assert.deepEqual(new Set(await gardenCards.locator('.thinking').allTextContents()),
+    new Set(['Thinking Off', 'Thinking High', 'Thinking Low', 'Thinking Max']));
+  const followUp = gardenCards.filter({hasText:'10x · 128k'});
+  await followUp.getByRole('button', {name:'Prompt', exact:true}).click();
+  assert.equal(await page.locator('dialog pre').textContent(), reportData.prompts.garden10x);
+  await page.getByRole('button', {name:'Close', exact:true}).click();
+
   const mistral = page.locator('[data-group="mistral"]');
   const demos = reportData.demos.filter(d => d.model?.startsWith('Mistral 5 Nano'));
   assert.deepEqual(reportData.oxil.map(run => run.file).sort(), demos.map(d => d.file).sort());

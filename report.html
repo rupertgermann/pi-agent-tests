@@ -92,7 +92,7 @@ select:focus-visible{outline-offset:-3px}
 .group-head>svg{width:23px;height:23px;color:var(--blue)}
 .grid{display:grid;grid-template-columns:repeat(var(--columns,3),minmax(0,1fr));gap:20px}
 .card,.panel,.brief{min-width:0;border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
-.card{display:flex;flex-direction:column}
+.card{display:flex;flex-direction:column;container-type:inline-size}
 .shot{display:block;width:100%;aspect-ratio:32/21;position:relative;cursor:zoom-in;background:#101522;overflow:hidden}
 .shot img{display:block;width:100%;height:100%;object-fit:contain}
 .shot:focus-visible{outline-offset:-4px}
@@ -100,6 +100,9 @@ select:focus-visible{outline-offset:-3px}
 .shot:is(:hover,:focus-visible) .zoom{opacity:1}
 .info{padding:18px 20px 0;display:flex;flex-direction:column;flex:1}
 .info .flex{gap:7px;flex-wrap:wrap}
+.run-meta{margin-top:9px;font-size:14px;font-weight:600;color:var(--blue)}
+.thinking{white-space:nowrap;color:var(--fg);font-size:12px;font-weight:550}
+.run-source{margin:4px 0 6px;color:var(--muted);font-size:12px}
 .pill{display:inline-flex;font-size:11.5px;font-weight:600;line-height:1.4;background:var(--soft);border-radius:6px;padding:4px 8px;white-space:nowrap;color:var(--muted)}
 .pill.more{background:var(--light);color:var(--blue)}
 .pill.warn,.cut{background:var(--warm);color:var(--amber)}
@@ -111,7 +114,7 @@ select:focus-visible{outline-offset:-3px}
 .new-series .value:before{inset-block:26%}
 #download{font-weight:550}
 #download:hover{color:var(--blue)}
-.factrow{display:flex;gap:clamp(14px,2.4vw,36px);margin-top:auto;margin-bottom:16px}
+.factrow{display:flex;flex-wrap:wrap;gap:clamp(14px,2.4vw,36px);margin-top:auto;margin-bottom:16px}
 .factrow dt{font-size:12px;color:var(--muted);margin-bottom:3px}
 .factrow dd{font-weight:620;font-size:16px;letter-spacing:-.015em}
 .card-actions{border-top:1px solid var(--line);margin:0 20px;padding:13px 0;gap:10px;flex-wrap:wrap}
@@ -445,6 +448,17 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .nav{gap:18px}.nav a{gap:5px;font-size:13px}.stamp time{display:none}.hero .btn{gap:5px}
  .footnote{display:block}.group-head>svg,.nav svg{display:none}.select select{padding-left:9px}
  .dialog-head h2{font-size:14px;overflow-wrap:anywhere;min-width:0}.switch button{padding:7px}.factrow{gap:16px}
+}
+@container (max-width:330px){
+ .card-actions .bare svg{display:none}
+ .card-actions .bare{font-size:13px}
+ .info .flex{gap:5px}
+ .info h3{font-size:17px}
+ .run-meta{font-size:13px}
+ .thinking{font-size:11.5px}
+ .factrow{gap:12px}
+ .factrow dt{font-size:11px}
+ .factrow dd{font-size:14px}
 }
 @media print{
  .prompt-layout{display:block}
@@ -1106,9 +1120,6 @@ const reportDate=new Date(data.date+'T00:00:00Z').toLocaleDateString('en-US',{da
  for(const time of $$('time')){time.dateTime=data.date;time.textContent=reportDate}
  $('#download').hidden=!/^https?:$/.test(location.protocol);
  $('#demo-count').textContent=choices.length;
- const modelKey=name=>name.toLowerCase().replace(/q4_k_m/g,'').replace(/[^a-z0-9]/g,'');
- const modelNames=['GPT-6.1-sol','Qwen 3.8 27B','Qwen4 35B-A3B',...data.demos.map(d=>d.model)];
- $('#model-count').textContent=new Set(modelNames.filter(Boolean).map(modelKey)).size;
 const oxilRuns=(data.oxil??[]).map(run=>({...run,id:data.demos.find(d=>d.file===run.file).id}));
 const oxilByPrompt=Object.fromEntries(oxilRuns.map(run=>[run.key,run.id]));
 const gardenPair=[oxilByPrompt.garden,oxilByPrompt.garden10x];
@@ -1117,30 +1128,56 @@ if(!oxilRuns.length){
  $('#oxil-label').remove();
 }
 const groups=[
- ['gardens','Voxel Pagoda Garden','cube','Pi · Qwen4 35B-A3B',['off','high','ultra'],'garden'],
- ['sanctuary','Sakura Sanctuary','flower','Pi · GPT-6.1-sol',['sakura1','sakura'],'garden'],
- ['space','Solar System','orbit','Qwen 3.8 27B · Q4_K_M',['solar','orbit'],'solar'],
- ['breakout','AFTERGLOW','game','Pi · GPT-6.1-sol',['arcade','blender'],'game'],
- ['other','Other projects','layers','Pi · Qwen',['city','pac','shooter'],'other']
+ ['gardens','Voxel Pagoda Garden','cube',['off','high','ultra'],'garden'],
+ ['sanctuary','Sakura Sanctuary','flower',['sakura1','sakura'],'garden'],
+ ['space','Solar System','orbit',['solar','orbit'],'solar'],
+ ['breakout','Breakout','game',['arcade','blender'],'game'],
+ ['other','Other projects','layers',['city','pac','shooter'],'other']
 ];
+const garden='Voxel Pagoda Garden';
+const qwen={model:'Qwen4 35B-A3B',source:'Pi · Local llama.cpp · Q4_K_M'};
+const gpt={model:'GPT-6.1-sol',source:'Pi · OpenAI'};
+const hosted={model:'Qwen 3.8 27B',source:'Pi · Hetzner'};
+function runFacts(elapsed,output){
+ const seconds=parseFloat(String(elapsed).replaceAll(',',''));
+ return [['Time to HTML',Number.isFinite(seconds)?fmt(seconds,1)+' s':'–'],['Output tokens',output]];
+}
 const gardenFacts=data.gardens.map(([name,time,input,out,total,cache,rate,bytes])=>[
- ['Time to HTML',Math.floor(time/60)+'m '+fmt(time%60,1)+'s'],['Output tokens',fmt(out)],['HTML',fmt(bytes/1000,1)+' kB']
+ ...runFacts(time,fmt(out)),['HTML',fmt(bytes/1000,1)+' kB']
 ]);
 const cards={
- off:['Thinking Off','Three tiers, six cherry trees and a camera that circles the garden.',gardenFacts[0],'high','Garden · Thinking Off','Pi · Qwen4 35B-A3B · Off','The camera moves automatically.'],
- high:['Thinking High','Five tiers, a torii gate and an arched bridge spanning a stream.',gardenFacts[1],'off','Garden · Thinking High','Pi · Qwen4 35B-A3B · High','Drag to orbit and scroll to zoom.'],
- ultra:['Ultra','Finer roof tiles, a tea house and a rowboat among the lily pads.',gardenFacts[2],'high','Garden · Ultra','Pi · Qwen4 35B-A3B · High · Follow-up','Drag to orbit and scroll to zoom.'],
- sakura1:['Original garden','A floating island with a five-tier pagoda, cherry blossoms and a koi pond.',[['Blocks','21,350'],['Draw calls','145'],['Commit','ed3c3f4']],'sakura','Sakura · Original','Pi · GPT-6.1-sol · Oct 4, 2026','Drag to orbit and scroll to zoom.'],
- sakura:['Expanded garden','Waterfalls, four camera tours and three lighting modes. The preview shows Lantern Night.',[['Blocks','40,003'],['Day draw calls','38'],['Night draw calls','113']],'sakura1','Sakura · Expanded','Pi · GPT-6.1-sol · Oct 4, 2026','Press N for Lantern Night, G for Golden Hour or 1–4 for camera tours.'],
- solar:['Pi · Top-down view','Elliptical orbits start at today’s date. Click a planet to inspect its distance, diameter and orbital period.',[['Moons shown','4'],['Asteroids','420'],['Days per second','1–1,000']],'orbit','Solar System · Pi','Pi · Qwen 3.8 27B · llama.cpp','Press Space to pause, 1–8 to track a planet or F to fit all orbits.'],
- orbit:['LM Studio · Orbit camera','Rotate the view around simplified circular orbits. The simulation starts at year one, day zero.',[['Moons shown','1'],['Asteroids','700'],['Days per second','0–365']],'solar','Solar System · LM Studio','LM Studio · Qwen 3.8 27B · Local','Drag to orbit and scroll to zoom. Click a planet to follow it.'],
- arcade:['Neon Breakout · 2D','The original game features five sectors, four power-ups and a combo multiplier.',[['Renderer','Canvas 2D'],['Physics','240 Hz'],['Commit','44e4462']],'blender','AFTERGLOW · 2D','Pi · GPT-6.1-sol · Oct 2, 2026','Move with the mouse or arrow keys. Press Space to launch and P to pause.'],
- blender:['Breakout · 3D','Ten Blender models bring the cabinet, bricks, paddle, ball and power-ups into 3D.',[['Renderer','Three.js'],['Physics','240 Hz'],['Models','10']],'arcade','AFTERGLOW · 3D','Pi · GPT-6.1-sol · Oct 3, 2026','Move with the mouse or arrow keys. Press Space to launch and P to pause.'],
- city:['City Explorer','Fly through a procedural city by day or night. Seed 12345 reproduces the layout in the preview.',[['Model','Qwen 3.8 27B'],['Provider','Hetzner']],'high','City Explorer','Pi · Qwen 3.8 27B · Hetzner','Click to look around. Use WASD to fly, Space to climb and N for night.'],
- pac:['Pac-Man','The December run produced this maze game locally. An earlier attempt in August produced no game file.',[['Model','Qwen4 35B-A3B'],['Thinking','High']],'arcade','Pac-Man','Pi · Qwen4 35B-A3B · Local · High','Move with the arrow keys or WASD. Press P to pause and Enter to restart after game over.'],
- shooter:['Octopus Invaders','The August sessions produced a draft with four configuration tests.',[['Model','Qwen 3.8 27B'],['Provider','Hetzner']]]
+ off:{...qwen,name:garden,thinking:'Off',facts:gardenFacts[0],mate:'high',prompt:'garden',
+   desc:'Three tiers, six cherry trees and a camera that circles the garden.',hint:'The camera moves automatically.'},
+ high:{...qwen,name:garden,thinking:'High',facts:gardenFacts[1],mate:'off',prompt:'garden',
+   desc:'Five tiers, a torii gate and an arched bridge spanning a stream.',hint:'Drag to orbit and scroll to zoom.'},
+ ultra:{...qwen,name:garden,variant:'Ultra',thinking:'High',facts:gardenFacts[2],mate:'high',prompt:'ultra',
+   desc:'Finer roof tiles, a tea house and a rowboat among the lily pads.',hint:'Drag to orbit and scroll to zoom.'},
+ sakura1:{...gpt,name:'Sakura Sanctuary',variant:'Original',mate:'sakura',prompt:'garden',
+   desc:'A floating island with a five-tier pagoda, cherry blossoms and a koi pond.',facts:[['Blocks','21,350'],['Draw calls','145'],['Commit','ed3c3f4']],
+   hint:'Drag to orbit and scroll to zoom.'},
+ sakura:{...gpt,name:'Sakura Sanctuary',variant:'Expanded',mate:'sakura1',
+   desc:'Waterfalls, four camera tours and three lighting modes. The preview shows Lantern Night.',facts:[['Blocks','40,003'],['Day draw calls','38'],['Night draw calls','113']],
+   hint:'Press N for Lantern Night, G for Golden Hour or 1–4 for camera tours.'},
+ solar:{name:'Solar System',variant:'Top-down',model:'Qwen 3.8 27B',source:'Pi · llama.cpp · Q4_K_M',mate:'orbit',prompt:'solar',
+   desc:'Elliptical orbits start at today’s date. Click a planet to inspect its distance, diameter and orbital period.',facts:[['Moons shown','4'],['Asteroids','420'],['Days per second','1–1,000']],
+   hint:'Press Space to pause, 1–8 to track a planet or F to fit all orbits.'},
+ orbit:{name:'Solar System',variant:'Orbit camera',model:'Qwen 3.8 27B',source:'LM Studio · Local · Q4_K_M',mate:'solar',prompt:'orbit',
+   desc:'Rotate the view around simplified circular orbits. The simulation starts at year one, day zero.',facts:[['Moons shown','1'],['Asteroids','700'],['Days per second','0–365']],
+   hint:'Drag to orbit and scroll to zoom. Click a planet to follow it.'},
+ arcade:{...gpt,name:'AFTERGLOW',variant:'2D',mate:'blender',prompt:'arcade',
+   desc:'The original game features five sectors, four power-ups and a combo multiplier.',facts:[['Renderer','Canvas 2D'],['Physics','240 Hz'],['Commit','44e4462']],
+   hint:'Move with the mouse or arrow keys. Press Space to launch and P to pause.'},
+ blender:{...gpt,name:'AFTERGLOW',variant:'3D',mate:'arcade',prompt:'blender',
+   desc:'Ten Blender models bring the cabinet, bricks, paddle, ball and power-ups into 3D.',facts:[['Renderer','Three.js'],['Physics','240 Hz'],['Models','10']],
+   hint:'Move with the mouse or arrow keys. Press Space to launch and P to pause.'},
+ city:{...hosted,name:'City Explorer',mate:'high',prompt:'city',
+   desc:'Fly through a procedural city by day or night. Reuse the preview seed to visit the same streets.',facts:[['Renderer','Three.js'],['Preview seed','12345']],
+   hint:'Click to look around. Use WASD to fly, Space to climb and N for night.'},
+ pac:{name:'Pac-Man',model:qwen.model,source:'Pi · Local',thinking:'High',mate:'arcade',prompt:'pac',
+   desc:'The December run produced this maze game. An earlier attempt in August produced no game file.',facts:[['Ghosts','4'],['Starting lives','3']],
+   hint:'Move with the arrow keys or WASD. Press P to pause and Enter to restart after game over.'},
+ shooter:{...hosted,name:'Octopus Invaders',variant:'Test draft',desc:'The August sessions produced a set of configuration tests.',facts:[['Tests','4'],['Target','config.js']]}
 };
-const tag={off:'Same prompt',high:'Same prompt',ultra:'High · Follow-up',sakura1:'Archive',sakura:'Expanded',arcade:'Archive',blender:'Follow-up',shooter:'Test draft'};
 const gardenRuns=(data.hetzner?.rows??[]).map((row,i)=>{
  const [name,limit,result,elapsed,output,reasoning]=row;
  const file=data.hetzner.demos[i];
@@ -1152,58 +1189,80 @@ if(!gardenRuns.length){
  $('#hosted-label').remove();
 }
 
-// Named projects retain their original ordering. Unfamiliar results are still selectable in both panes.
- const more=[];
- for(const demo of data.demos){
-   const {id,file,project,title,agent,model,variant,provider,date}=demo;
-   const oxil=oxilRuns.find(r=>r.id===id);
-   if(oxil){
-     const {name,key,elapsed,output,result}=oxil;
-     const mate=key==='solar'?'solar':key==='garden'?oxilByPrompt.garden10x:oxilByPrompt.garden;
-     tag[id]=esc(oxil.task);
-     cards[id]=[esc(name),esc(result),[['Time to HTML',esc(elapsed)],['Output tokens',esc(output)]],
-       mate,esc(name)+' · Mistral 5 Nano',esc(model)+' · Thinking High',esc(result)];
-     continue;
-   }
-   const group=groups.find(g=>g[4].some(key=>data.entries[key]?.split('/').pop().split('--')[0]===project));
-   const siblings=group?.[4]??more;
-   const mate=data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??choices[0];
-   const details=[agent,model,variant,provider,date].filter(Boolean).join(' · ');
-   const label=[title,agent,model,variant].filter(Boolean).join(' · ');
-   cards[id]=[esc(title),esc(file),[['Agent',esc(agent||'–')],['Model',esc(model||'–')]],mate,
-     esc(label),esc(details||title),esc(file)];
-   if(variant)tag[id]=esc(variant);
-   const run=gardenRuns.find(r=>r.id===id);
-   if(run){
-     const note=run.result==='Terrain only'?'Chrome showed only the terrain. The 10x follow-up completed the garden.':
-       run.repaired?'The original failed in Chrome. This preview shows the corrected file.':'Chrome rendered the original HTML without edits.';
-     tag[id]=run.name.startsWith('Local')?'Local · llama.cpp':run.repaired?'Hetzner · Repaired':'Hetzner';
-     cards[id]=[esc(title),note,[['Elapsed',esc(run.elapsed)],['Output tokens',esc(run.output)],['Limit',esc(run.limit)]],
-       'high',esc(title+' · '+tag[id]),esc(details),note];
-   }
-   if(group)group[3]='Multiple runs';
-   siblings.push(id);
+const standalone={
+ 'breakout/breakout.html':{name:'Neon Breakout',variant:'2D',mate:'arcade',desc:'Smash bricks with the paddle. Click or press Space to launch the ball.',facts:[['Renderer','Canvas 2D'],['Starting lives','3']]},
+ 'solar-system/solar-system.html':{name:'Solar System',variant:'Simulation',mate:'solar',desc:'Drag to pan, scroll to zoom and hover over a planet to see its details.',facts:[['Renderer','Canvas 2D'],['Days per second','0.1–2,000']]},
+ 'space-shooter/index.html':{name:'Octopus Invaders',variant:'Game',mate:'arcade',prompt:'shooter',desc:'Dodge ink and upgrade your weapons as waves of octopuses approach.',facts:[['Renderer','Canvas 2D'],['Weapon tiers','4']]}
+};
+const more=[];
+for(const demo of data.demos){
+ const {id,file,project,title,agent,model,variant,provider,date}=demo;
+ const oxil=oxilRuns.find(r=>r.id===id);
+ if(oxil){
+   const {key,elapsed,output,result}=oxil;
+   cards[id]={name:key==='solar'?'Solar System':garden,variant:key==='garden10x'?'10x':'',
+     model:'Mistral 5 Nano 95B-A7B',source:'Pi · Local OXIL · Q3',thinking:'High',prompt:key,
+     desc:result,facts:runFacts(elapsed,output),mate:key==='solar'?'solar':key==='garden'?oxilByPrompt.garden10x:oxilByPrompt.garden};
+   continue;
  }
- if(oxilRuns.length){
-   groups.unshift(['mistral','Mistral 5 Nano','orbit','Pi · Local OXIL Q3 · Thinking High',oxilRuns.map(r=>r.id)]);
-   $('.hero [data-compare]').dataset.compare=gardenPair.join(',');
+ const run=gardenRuns.find(r=>r.id===id);
+ const followUp=project==='voxel-pagoda-garden-10x';
+ const collection=followUp?'gardens':file==='space-shooter/index.html'?'other':null;
+ const group=groups.find(([id,,,items])=>id===collection||
+   items.some(key=>data.entries[key]?.split('/').pop().split('--')[0]===project));
+ const siblings=group?.[3]??more;
+ if(run){
+   const local=model==='Qwen4-35B-A3B-Q4_K_M'&&variant==='thinking high 128k';
+   const setup=model==='Qwen4 35B A3B FP8'?{model:qwen.model,source:[agent,provider,'FP8'].join(' · ')}:
+     {model,source:[agent,provider].filter(Boolean).join(' · ')};
+   const desc=run.repaired?'The original failed in Chrome. This preview shows the corrected file.':
+     run.result==='Terrain only'?'Chrome showed only the terrain. The 10x follow-up completed the garden.':
+     run.result==='Static'?'Chrome rendered a static scene without camera controls.':'Chrome rendered the interactive scene without edits.';
+   cards[id]={name:garden,variant:run.repaired?'Repaired':local?'128k':'',prompt:'garden',
+     ...(local?qwen:setup),thinking:run.name.match(/\b(Off|Low|High|Max)\b/)?.[1],
+     desc,facts:[...runFacts(run.elapsed,run.output),['Output limit',run.limit]],mate:'high'};
+ }else if(followUp&&model==='Qwen4-35B-A3B-Q4_K_M'&&variant==='thinking high 128k'&&demo.comparison){
+   const {elapsed,output,voxels}=demo.comparison;
+   cards[id]={...qwen,name:garden,variant:'10x · 128k',thinking:'High',prompt:'garden10x',
+     desc:'The follow-up rendered the missing pagoda and trees, and added a waterfall and bridge.',facts:[...runFacts(elapsed,output),['Static voxels',voxels]],
+     mate:oxilByPrompt.garden10x??'high'};
+ }else{
+   cards[id]=standalone[file]?{...standalone[file],source:file}:{name:title,model,variant,source:[agent,provider].filter(Boolean).join(' · '),
+     desc:file,facts:date?[['Session (UTC)',date]]:[],mate:data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??choices[0]};
  }
- if(more.length)groups.push(['more','More results','layers','',more,null]);
+ siblings.push(id);
+}
+if(oxilRuns.length){
+ groups.unshift(['mistral','Mistral 5 Nano','orbit',oxilRuns.map(r=>r.id)]);
+ $('.hero [data-compare]').dataset.compare=gardenPair.join(',');
+}
+if(more.length)groups.push(['more','More results','layers',more]);
+$('#model-count').textContent=new Set(Object.values(cards).map(c=>c.model).filter(Boolean)).size;
+for(const card of Object.values(cards)){
+ const {name,variant,model,thinking,source}=card;
+ card.label=[name,variant,model,thinking&&'Thinking '+thinking,source].filter(Boolean).join(' · ');
+}
 function openLink(id){
-  return `<a class="btn small" data-open="${id}" target="_blank" rel="noopener" aria-label="Open ${cards[id][4]} in a new tab"><span>Open</span>${icon('open')}</a>`;
+  return `<a class="btn small" data-open="${id}" target="_blank" rel="noopener" aria-label="Open ${esc(cards[id].label)} in a new tab"><span>Open</span>${icon('open')}</a>`;
 }
 function card(id){
-  const [name,desc,facts,mate,label]=cards[id];
-  const run=oxilRuns.find(r=>r.id===id);
+  const {name,variant,model,source,thinking,desc,facts,mate,prompt}=cards[id];
+  const label=esc(cards[id].label);
   const image=id==='shooter'
     ? `<button class="shot draft" data-text="test"><span class="file">${icon('code')}space-shooter.test.mjs</span><span><b>const</b> SHIP_LERP = <i>0.35</i>;</span><span><b>const</b> BULLET_SPEEDS =</span><span>&nbsp;&nbsp;[<i>8, 10, 12, 14</i>];</span></button>`
     : `<button class="shot" data-still="${id}" aria-label="Enlarge preview for ${label}"><img width="1280" height="840" src="${media[id]}" alt="${label}"><span class="icon zoom">${icon('zoom')}</span></button>`;
   return `<article class="card" data-id="${id}">${image}
-   <div class="info"><div class="flex between"><h3>${name}</h3>${tag[id]?`<span class="pill ${id==='shooter'?'warn':id==='ultra'?'more':''}">${tag[id]}</span>`:''}</div>
-   <p class="desc">${desc}</p><dl class="factrow">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>
+   <div class="info">
+    <div class="flex between"><h3>${esc(name)}</h3>${variant?`<span class="pill ${['Repaired','Test draft'].includes(variant)?'warn':''}">${esc(variant)}</span>`:''}</div>
+    <div class="run-meta flex between"><span class="model">${esc(model||'Model not recorded')}</span>${thinking?`<span class="thinking">Thinking ${esc(thinking)}</span>`:''}</div>
+    <p class="run-source">${esc(source||'Source not recorded')}</p>
+    <p class="desc">${esc(desc)}</p>
+    <dl class="factrow">${facts.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+   </div>
    <div class="card-actions flex between">
+    ${prompt?`<button class="bare" data-prompt="${id}">${icon('terminal')}Prompt</button>`:''}
     ${id==='shooter'?`<button class="bare" data-text="shoot">${icon('terminal')}Prompt</button><button class="btn small" data-text="test">Read tests ${icon('code')}</button>`:
-    `${run?`<button class="bare" data-text="oxil-${run.key}">${icon('terminal')}Prompt</button>`:''}<button class="bare" data-compare="${id},${mate}" aria-label="Compare ${label}">${icon('split')}Compare</button>${openLink(id)}`}
+    `<button class="bare" data-compare="${id},${mate}" aria-label="Compare ${label}">${icon('split')}Compare</button>${openLink(id)}`}
    </div></article>`;
 }
 const links={
@@ -1211,10 +1270,10 @@ const links={
  sanctuary:'<button class="bare blue" data-compare="sakura1,high">Compare GPT and Qwen4 on the same prompt →</button>',
  breakout:'<a class="bare blue" href="#rendering">See rendering metrics and model details →</a>'
 };
-for(const [id,title,symbol,by,items,prompt] of groups){
+for(const [id,title,symbol,items,prompt] of groups){
   $('#filter').add(new Option(title,id));
   $('#gallery').insertAdjacentHTML('beforeend',`<section class="group" data-group="${id}">
-   <div class="group-head flex">${icon(symbol)}<h2>${title}</h2>${by?`<span class="by">${by}</span>`:""}
+   <div class="group-head flex">${icon(symbol)}<h2>${title}</h2><span class="by">${items.length} result${items.length===1?'':'s'}</span>
    ${id==='mistral'?'<a class="bare blue" href="#oxil">Test results and timings →</a>':''}
    ${id==='gardens'&&gardenRuns.length?'<a class="bare blue" href="#hetzner">Hetzner results →</a>':''}
    ${prompt?`<button class="bare" data-text="${prompt}">${icon('terminal')}Prompts</button>`:""}</div>
@@ -1225,8 +1284,8 @@ for(const [id,title,symbol,by,items,prompt] of groups){
 $('#filter').onchange=()=>{
  const id=$('#filter').value;
  for(const el of $$('.group')) el.hidden=id!=='all' && id!==el.dataset.group;
- const items=oxilRuns.length&&(id==='all'||id==='mistral')?gardenPair:groups.find(g=>g[0]===id)?.[4]||choices;
- $('.hero [data-compare]').dataset.compare=[items[0],items[1]??cards[items[0]][3]].join(',');
+ const items=oxilRuns.length&&(id==='all'||id==='mistral')?gardenPair:groups.find(g=>g[0]===id)?.[3]||choices;
+ $('.hero [data-compare]').dataset.compare=[items[0],items[1]??cards[items[0]].mate].join(',');
 };
 function table(head,rows,label){
  const cells=(row,top=false)=>row.map((v,i)=>{
@@ -1294,10 +1353,10 @@ const isOxil=t=>t.file==='oxil.md'||t.title==='Mistral 5 Nano and Qwen4 with a 1
 function oxilPanel(){
  if(!oxilRuns.length)return '';
  const headers=['Test','Chrome result','Time to HTML','Output tokens','Final reply','Request'];
- const rows=oxilRuns.map(({id,name,result,elapsed,output,final,key})=>[
+ const rows=oxilRuns.map(({id,name,result,elapsed,output,final})=>[
    `<button class="bare blue" data-still="${id}">${esc(name)}</button>`,
    esc(result),...[elapsed,output,final].map((v,i)=>({body:esc(v),attr:`data-label="${headers[i+2]}"`})),
-   `<button class="bare blue" data-text="oxil-${key}">${icon('terminal')}Prompt</button>`
+   `<button class="bare blue" data-prompt="${id}">${icon('terminal')}Prompt</button>`
  ]);
  return `<section class="panel" id="oxil">
   <div class="panel-head"><div><h2>Mistral 5 Nano on OXIL</h2>
@@ -1400,8 +1459,8 @@ ${oxilPanel()}
  <div class="panel-head"><div><h2>Voxel Pagoda Garden</h2><p>Pi · Qwen4 35B-A3B · Time from prompt to finished HTML</p></div>
   <button class="btn small" data-compare="high,ultra">${icon('split')}Compare High and Ultra</button></div>
  <div class="garden-grid">${['off','high','ultra'].map((id,i)=>`<div class="garden-item">
-  <button data-still="${id}" aria-label="Preview ${cards[id][4]}"><img loading="lazy" src="${media[id]}" alt=""></button>
-  <div><h3>${cards[id][0]}</h3><b>${fmt(gardens[i][1],1)} s</b><span>${fmt(gardens[i][3])} output tokens</span></div>
+  <button data-still="${id}" aria-label="Preview ${esc(cards[id].label)}"><img loading="lazy" src="${media[id]}" alt=""></button>
+  <div><h3>${cards[id].variant||'Thinking '+cards[id].thinking}</h3><b>${fmt(gardens[i][1],1)} s</b><span>${fmt(gardens[i][3])} output tokens</span></div>
  </div>`).join('')}</div>
  <p class="metric-info">With the same prompt, High took <strong>${fmt(gardens[1][1]/gardens[0][1],1)}×</strong> as long as Off. Ultra was a follow-up in the High session with <strong>${fmt(voxels[1]/voxels[0],1)}×</strong> as many static voxels.</p>
  <details><summary>Run times, tokens and cache use</summary>
@@ -1518,8 +1577,8 @@ function briefMarkup({title,body,meta,items=[],rows,source}){
  const full=`<pre class="prompt-body">${esc(body)}</pre>`;
  const text=long?`<p class="prompt-body excerpt">${excerpt(body,'')}</p>
   <details><summary>Read full prompt · ${fmt(body.length)} characters</summary>${full}</details>`:full;
- const previews=items.map(id=>`<button data-still="${id}" aria-label="Preview ${cards[id][4]}">
-  <img loading="lazy" src="${media[id]}" width="1280" height="840" alt=""><span>${cards[id][4]} ${icon('zoom')}</span></button>`).join('');
+ const previews=items.map(id=>`<button data-still="${id}" aria-label="Preview ${esc(cards[id].label)}">
+  <img loading="lazy" src="${media[id]}" width="1280" height="840" alt=""><span>${esc(cards[id].label)} ${icon('zoom')}</span></button>`).join('');
  return `<article class="brief">
   <div class="brief-head flex between"><h3>${esc(title)}</h3>
    <button class="btn small" data-copy aria-live="polite">${icon('copy')}${rows?'Copy with data':'Copy'}</button>
@@ -1685,21 +1744,21 @@ function renderPane(index){
  select.value=id;
  const a=pane.querySelector('a');
  a.dataset.open=id;
- a.setAttribute('aria-label','Open '+card[4]+' in a new tab');
+ a.setAttribute('aria-label','Open '+card.label+' in a new tab');
  if(urls[id])a.href=urls[id];
  const stage=pane.querySelector('.stage');
  sizeObserver.unobserve(stage);
  if(live){
    const frame=document.createElement('iframe');
-   frame.title=card[4];
+   frame.title=card.label;
    frame.allowFullscreen=true;
    frame.src=urls[id];
    stage.replaceChildren(frame);
    sizeObserver.observe(stage);
  }else{
-   stage.innerHTML=`<img width="1280" height="840" alt="${card[4]}" src="${media[id]}">`;
+   stage.innerHTML=`<img width="1280" height="840" alt="${esc(card.label)}" src="${media[id]}">`;
  }
- pane.querySelector('.caption').innerHTML=`<b>${card[5]}</b><span>${live?card[6]:card[1]}</span>`;
+ pane.querySelector('.caption').innerHTML=`<b>${esc(card.label)}</b><span>${esc(live&&card.hint||card.desc)}</span>`;
 }
 function showView(isLive){
  live=isLive;
@@ -1720,7 +1779,7 @@ function openModal(view,title,content){
 function viewer(ids){
  panes=ids;
  const single=ids.length===1;
- const options=choices.map(id=>`<option value="${id}">${cards[id][4]}</option>`).join('');
+ const options=choices.map(id=>`<option value="${id}">${esc(cards[id].label)}</option>`).join('');
  const blocks=ids.map((id,i)=>`<div class="pane">
   <div class="flex pick">${single?'':`<b class="id">${'AB'[i]}</b>`}<label class="select"><select aria-label="Demo ${'AB'[i]}" data-pane="${i}">${options}</select>${icon('down')}</label>
   ${single?`<button class="btn small" id="add" aria-label="Compare this demo">${icon('split')}<span>Compare</span></button>`:''}${openLink(id)}</div>
@@ -1744,9 +1803,6 @@ function showText(key){
   title='space-shooter.test.mjs';
 
   content=`<article><p class="log-copy">The original tests target <code>space-shooter/js/config.js</code>.</p><pre>${esc(data.test)}</pre></article>`;
- }else if(key.startsWith('oxil-')){
-  const run=oxilRuns.find(r=>'oxil-'+r.key===key);
-  content=briefMarkup({title:run.name,body:prompts[run.key],meta:'Mistral 5 Nano · OXIL · Thinking High',items:[run.id]});
  }else if(key==='credits'){
   title='Sources and licenses';
   content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, llama.cpp.md, oxil.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>
@@ -1768,9 +1824,14 @@ document.addEventListener('click',e=>{
  if('copy' in d)copyPrompt(button);
  if(d.compare)viewer(d.compare.split(','));
  if(d.still)viewer([d.still]);
+ if(d.prompt){
+  const {name,prompt,label}=cards[d.prompt];
+  const body=prompt==='city'?prompts.city[2]:prompts[prompt];
+  openModal('text','Original prompt',briefMarkup({title:name,body,meta:esc(label),items:[d.prompt]}));
+ }
  if(d.text)showText(d.text);
  if(d.mode)showView(d.mode==='live');
- if(button.id==='add')viewer([panes[0],cards[panes[0]][3]]);
+ if(button.id==='add')viewer([panes[0],cards[panes[0]].mate]);
  if(button.id==='close')modal.close();
  if(button.id==='top')window.scrollTo(0,0);
 });

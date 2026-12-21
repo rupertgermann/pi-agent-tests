@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Harbor City Explorer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #edf5f6;
+      --muted: #a7b8c1;
+      --accent: #ffbd78;
+      --cyan: #8ce6e8;
+      --panel: rgba(12, 22, 33, .78);
+      --line: rgba(190, 225, 232, .18);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: #111827; color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    canvas { display: block; position: fixed; inset: 0; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    #ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+    .panel {
+      background: linear-gradient(135deg, rgba(19, 32, 45, .86), rgba(8, 17, 28, .68));
+      border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, .18);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .brand { position: absolute; left: 24px; top: 22px; padding: 18px 20px; max-width: 390px; }
+    .eyebrow { color: var(--cyan); font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 7px 0 5px; font-size: 25px; line-height: 1; letter-spacing: .04em; font-weight: 750; }
+    .brand p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: #c4d1d6; font-size: 10px; letter-spacing: .04em; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot.downtown { background: #8cc9e8; box-shadow: 0 0 10px #8cc9e8; }
+    .dot.residential { background: #e7a36f; box-shadow: 0 0 10px #e7a36f; }
+    .top-right { position: absolute; right: 24px; top: 22px; width: 282px; padding: 14px; pointer-events: auto; }
+    .top-right label { display: block; margin-bottom: 7px; }
+    input {
+      width: 100%; padding: 10px 11px; border: 1px solid rgba(180, 220, 230, .25); border-radius: 8px;
+      outline: none; background: rgba(3, 12, 22, .62); color: var(--ink);
+      font: 600 12px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .04em;
+    }
+    input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(140, 230, 232, .1); }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+    button {
+      appearance: none; border: 1px solid rgba(180, 220, 230, .22); border-radius: 8px;
+      padding: 9px 10px; background: rgba(110, 180, 195, .12); color: var(--ink);
+      font: 700 10px/1.2 inherit; letter-spacing: .1em; cursor: pointer; transition: background .18s, border-color .18s, transform .18s;
+    }
+    button:hover { background: rgba(140, 230, 232, .22); border-color: rgba(140, 230, 232, .55); }
+    button:active { transform: translateY(1px); }
+    .light-btn { width: 100%; margin-top: 9px; display: flex; align-items: center; justify-content: space-between; color: var(--accent); }
+    kbd {
+      display: inline-block; padding: 3px 6px; border: 1px solid rgba(200, 230, 235, .25); border-radius: 5px;
+      background: rgba(255, 255, 255, .06); color: #e5f1f2; font: 700 10px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .04em; white-space: nowrap;
+    }
+    .controls { position: absolute; left: 24px; bottom: 24px; width: 300px; padding: 14px 16px; }
+    .control-title { display: flex; justify-content: space-between; gap: 10px; color: var(--cyan); font-size: 10px; font-weight: 750; letter-spacing: .14em; }
+    .control-title span { color: var(--muted); font-size: 9px; letter-spacing: .06em; }
+    .control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin-top: 13px; }
+    .control-grid > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .control-grid span { color: var(--muted); font-size: 11px; }
+    .status { position: absolute; right: 24px; bottom: 24px; min-width: 220px; padding: 12px 14px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+    .status .mode { color: var(--accent); font-weight: 800; letter-spacing: .12em; }
+    .status .seed { color: #d9e7e9; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 250px; }
+    #reticle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: rgba(220, 245, 245, .65); font: 300 22px/1 ui-monospace, monospace; text-shadow: 0 0 8px rgba(140, 230, 232, .5); }
+    #toast {
+      position: absolute; left: 50%; bottom: 30px; transform: translate(-50%, 10px); opacity: 0;
+      padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(8, 18, 28, .82);
+      color: #d9e9eb; font-size: 11px; letter-spacing: .04em; transition: opacity .25s, transform .25s; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #boot {
+      position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center;
+      background: #111827; color: var(--cyan); font-size: 11px; letter-spacing: .18em; pointer-events: none;
+      transition: opacity .5s, visibility .5s; z-index: 5;
+    }
+    #boot.hidden { opacity: 0; visibility: hidden; }
+    .boot-mark { width: 34px; height: 34px; margin: auto; border: 1px solid var(--cyan); border-radius: 50%; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { transform: scale(.72); opacity: .45; } }
+    @media (max-width: 720px) {
+      .brand { left: 12px; top: 12px; padding: 13px; max-width: 250px; }
+      h1 { font-size: 20px; }
+      .brand p, .legend { display: none; }
+      .top-right { right: 12px; top: 12px; width: 220px; padding: 11px; }
+      .controls { left: 12px; bottom: 12px; width: 260px; padding: 12px; }
+      .status { right: 12px; bottom: 12px; min-width: 180px; padding: 10px; }
+      #toast { bottom: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div class="brand panel">
+      <div class="eyebrow">Seeded flight lab · 01</div>
+      <h1>HARBOR CITY</h1>
+      <p>Sunset over the water. Fly the skyline.</p>
+      <div class="legend">
+        <span><i class="dot downtown"></i>WEST BANK · DOWNTOWN</span>
+        <span><i class="dot residential"></i>EAST BANK · RESIDENTIAL</span>
+      </div>
+    </div>
+
+    <div class="top-right panel">
+      <label class="eyebrow" for="seedInput">City seed</label>
+      <input id="seedInput" value="HARBOR-01" maxlength="48" spellcheck="false" autocomplete="off" />
+      <div class="button-row">
+        <button id="generateBtn" type="button">REBUILD</button>
+        <button id="randomBtn" type="button">RANDOM</button>
+      </div>
+      <button id="lightBtn" class="light-btn" type="button" aria-pressed="false">
+        <span id="lightBtnLabel">NIGHTFALL</span><kbd>N</kbd>
+      </button>
+    </div>
+
+    <div class="controls panel">
+      <div class="control-title">FLIGHT CONTROLS <span>DRAG MOUSE TO LOOK</span></div>
+      <div class="control-grid">
+        <div><kbd>W A S D</kbd><span>Fly</span></div>
+        <div><kbd>Q / E</kbd><span>Down / up</span></div>
+        <div><kbd>SHIFT</kbd><span>Boost</span></div>
+        <div><kbd>N</kbd><span>Day / night</span></div>
+        <div><kbd>R</kbd><span>Reset view</span></div>
+        <div><kbd>DRAG</kbd><span>Look around</span></div>
+      </div>
+    </div>
+
+    <div class="status panel">
+      <div class="mode" id="modeLabel">SUNSET</div>
+      <div class="seed" id="seedLabel">HARBOR-01</div>
+      <div id="countLabel">Generating harbor…</div>
+    </div>
+    <div id="reticle">+</div>
+    <div id="toast">Drag to look · WASD to fly</div>
+  </div>
+  <div id="boot"><div class="boot-mark"></div><div>ASSEMBLING HARBOR…</div></div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const $ = (id) => document.getElementById(id);
+    const seedInput = $('seedInput');
+    const initialSeed = new URLSearchParams(location.search).get('seed') || seedInput.value;
+    seedInput.value = initialSeed;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x8b6c79, 240, 1100);
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2200);
+    camera.rotation.order = 'YXZ';
+
+    // A shader sky keeps the sunset horizon and the night sky self-contained.
+    const skyUniforms = {
+      topColor: { value: new THREE.Color(0x33466d) },
+      horizonColor: { value: new THREE.Color(0xf29a72) },
+      bottomColor: { value: new THREE.Color(0x4a3b58) },
+      sunColor: { value: new THREE.Color(0xffd28a) },
+      sunDirection: { value: new THREE.Vector3(-0.65, 0.16, -0.75).normalize() },
+      sunStrength: { value: 1 }
+    };
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(900, 32, 16),
+      new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 horizonColor;
+          uniform vec3 bottomColor;
+          uniform vec3 sunColor;
+          uniform vec3 sunDirection;
+          uniform float sunStrength;
+          varying vec3 vDir;
+          void main() {
+            vec3 dir = normalize(vDir);
+            float h = dir.y;
+            vec3 col = mix(horizonColor, topColor, smoothstep(0.0, 0.75, h));
+            col = mix(bottomColor, col, smoothstep(-0.35, 0.05, h));
+            float sd = max(dot(dir, normalize(sunDirection)), 0.0);
+            float disc = smoothstep(0.9982, 0.9994, sd);
+            float glow = pow(sd, 180.0) * 0.35 + pow(sd, 12.0) * 0.12;
+            col += sunColor * (disc * 1.4 + glow) * sunStrength;
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `
+      })
+    );
+    sky.frustumCulled = false;
+    sky.renderOrder = -10;
+    scene.add(sky);
+
+    // The water has a small procedural wave displacement and a sun glint.
+    const waterUniforms = {
+      uTime: { value: 0 },
+      deepColor: { value: new THREE.Color(0x123d52) },
+      shallowColor: { value: new THREE.Color(0x2b7280) },
+      sunColor: { value: new THREE.Color(0xffc27a) },
+      sunDirection: { value: new THREE.Vector3(-0.65, 0.16, -0.75).normalize() }
+    };
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(1600, 1600, 64, 64),
+      new THREE.ShaderMaterial({
+        uniforms: waterUniforms,
+        vertexShader: `
+          uniform float uTime;
+          varying vec3 vWorldPosition;
+          void main() {
+            vec3 p = position;
+            p.z += sin(p.x * 0.09 + uTime * 0.8) * 0.18 + cos(p.y * 0.12 + uTime * 0.6) * 0.12;
+            vec4 worldPosition = modelMatrix * vec4(p, 1.0);
+            vWorldPosition = worldPosition.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 deepColor;
+          uniform vec3 shallowColor;
+          uniform vec3 sunColor;
+          uniform vec3 sunDirection;
+          varying vec3 vWorldPosition;
+          void main() {
+            vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+            float wave = sin(vWorldPosition.x * 0.11 + uTime) * cos(vWorldPosition.z * 0.09 - uTime * 0.7);
+            vec3 normal = normalize(vec3(wave * 0.08, 1.0, wave * 0.06));
+            float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.0);
+            vec3 col = mix(deepColor, shallowColor, 0.35 + fresnel * 0.65);
+            vec3 reflected = reflect(-viewDir, normal);
+            float spec = pow(max(dot(reflected, normalize(sunDirection)), 0.0), 120.0);
+            col += sunColor * spec * 0.7;
+            float glint = pow(max(0.0, sin(vWorldPosition.x * 0.4 + vWorldPosition.z * 0.3 + uTime)), 24.0) * 0.025;
+            col += glint;
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `
+      })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -3.2;
+    water.frustumCulled = false;
+    scene.add(water);
+
+    const hemi = new THREE.HemisphereLight(0xaac4ff, 0x3b2b38, 1.15);
+    scene.add(hemi);
+    const sunLight = new THREE.DirectionalLight(0xffb46b, 2.4);
+    sunLight.position.set(-180, 180, -220);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.left = -360;
+    sunLight.shadow.camera.right = 360;
+    sunLight.shadow.camera.top = 360;
+    sunLight.shadow.camera.bottom = -360;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 900;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.camera.updateProjectionMatrix();
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+    const rimLight = new THREE.DirectionalLight(0x6e8cff, 0.45);
+    rimLight.position.set(180, 100, 180);
+    scene.add(rimLight);
+
+    let starField = null;
+    let world = null;
+    let cityRefs = null;
+    let rng = mulberry32(1);
+    let traffic = [];
+    let boats = [];
+    let nightLights = [];
+    let buildingCount = 0;
+    let nightMode = false;
+    const ROAD_Y = 0.14;
+    const BRIDGE_Y = 2.25;
+    const sunsetDirection = new THREE.Vector3(-0.65, 0.16, -0.75).normalize();
+    const moonDirection = new THREE.Vector3(0.35, 0.62, -0.55).normalize();
+
+    function hashSeed(value) {
+      let h = 2166136261;
+      const str = String(value);
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function positiveMod(value, divisor) {
+      return ((value % divisor) + divisor) % divisor;
+    }
+
+    function makeInstances(geometry, material, items, parent) {
+      if (!items.length) return null;
+      const mesh = new THREE.InstancedMesh(geometry, material, items.length);
+      const dummy = new THREE.Object3D();
+      items.forEach((item, index) => {
+        dummy.position.set(item.p[0], item.p[1], item.p[2]);
+        dummy.scale.set(item.s[0], item.s[1], item.s[2]);
+        dummy.rotation.set(0, item.ry || 0, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+        if (item.c) mesh.setColorAt(index, item.c);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.frustumCulled = false;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function createStars(seed) {
+      if (starField) {
+        scene.remove(starField);
+        starField.geometry.dispose();
+        starField.material.dispose();
+      }
+      const starRng = mulberry32(hashSeed(seed + '::stars'));
+      const positions = [];
+      for (let i = 0; i < 700; i++) {
+        const theta = starRng() * Math.PI * 2;
+        const y = 0.08 + starRng() * 0.92;
+        const radial = Math.sqrt(1 - y * y);
+        positions.push(Math.cos(theta) * radial * 750, y * 750, Math.sin(theta) * radial * 750);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const material = new THREE.PointsMaterial({
+        color: 0xd5e7ff, size: 1.7, transparent: true, opacity: 0, depthWrite: false
+      });
+      starField = new THREE.Points(geometry, material);
+      starField.frustumCulled = false;
+      starField.renderOrder = -9;
+      scene.add(starField);
+    }
+
+    function disposeWorld() {
+      if (!world) return;
+      scene.remove(world);
+      world.traverse((object) => {
+        if (object.geometry) object.geometry.dispose();
+        if (object.material) {
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => {
+            if (material.map) material.map.dispose();
+            material.dispose();
+          });
+        }
+      });
+      world = null;
+      cityRefs = null;
+      traffic = [];
+      boats = [];
+      nightLights = [];
+    }
+
+    function applyLighting() {
+      const top = nightMode ? 0x050d1d : 0x33466d;
+      const horizon = nightMode ? 0x1c2c48 : 0xf29a72;
+      const bottom = nightMode ? 0x070b14 : 0x4a3b58;
+      skyUniforms.topColor.value.set(top);
+      skyUniforms.horizonColor.value.set(horizon);
+      skyUniforms.bottomColor.value.set(bottom);
+      skyUniforms.sunColor.value.set(nightMode ? 0xbcd8ff : 0xffd28a);
+      skyUniforms.sunDirection.value.copy(nightMode ? moonDirection : sunsetDirection);
+      skyUniforms.sunStrength.value = nightMode ? 0.8 : 1;
+
+      waterUniforms.deepColor.value.set(nightMode ? 0x061522 : 0x123d52);
+      waterUniforms.shallowColor.value.set(nightMode ? 0x102c42 : 0x2b7280);
+      waterUniforms.sunColor.value.set(nightMode ? 0x9ccfff : 0xffc27a);
+      waterUniforms.sunDirection.value.copy(nightMode ? moonDirection : sunsetDirection);
+
+      hemi.color.set(nightMode ? 0x233c68 : 0xaac4ff);
+      hemi.groundColor.set(nightMode ? 0x080b14 : 0x3b2b38);
+      hemi.intensity = nightMode ? 0.55 : 1.15;
+      sunLight.color.set(nightMode ? 0x8fb9ff : 0xffb46b);
+      sunLight.intensity = nightMode ? 0.45 : 2.4;
+      sunLight.position.set(nightMode ? 180 : -180, nightMode ? 240 : 180, nightMode ? -160 : -220);
+      rimLight.intensity = nightMode ? 0.25 : 0.45;
+      scene.fog.color.set(nightMode ? 0x0b1424 : 0x8b6c79);
+      renderer.toneMappingExposure = nightMode ? 0.88 : 1.08;
+      if (starField) starField.material.opacity = nightMode ? 0.85 : 0;
+
+      if (cityRefs) {
+        cityRefs.windowMat.emissiveIntensity = nightMode ? 2.0 : 0.22;
+        cityRefs.lampMat.emissiveIntensity = nightMode ? 3.0 : 0.25;
+        cityRefs.headlightMat.emissiveIntensity = nightMode ? 3.0 : 0.35;
+        cityRefs.taillightMat.emissiveIntensity = nightMode ? 2.0 : 0.4;
+      }
+      nightLights.forEach((light) => { light.intensity = nightMode ? 22 : 0; });
+      $('lightBtnLabel').textContent = nightMode ? 'SUNSET MODE' : 'NIGHTFALL';
+      $('lightBtn').setAttribute('aria-pressed', String(nightMode));
+      $('modeLabel').textContent = nightMode ? 'NIGHT' : 'SUNSET';
+      document.body.classList.toggle('night', nightMode);
+    }
+
+    let toastTimer;
+    function showToast(message) {
+      const toast = $('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+    }
+
+    function buildCity(seed) {
+      seed = String(seed || 'HARBOR-01').trim() || 'HARBOR-01';
+      disposeWorld();
+      createStars(seed);
+      world = new THREE.Group();
+      scene.add(world);
+      rng = mulberry32(hashSeed(seed));
+      traffic = [];
+      boats = [];
+      nightLights = [];
+      buildingCount = 0;
+
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const cylinderGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+      const sphereGeo = new THREE.SphereGeometry(1, 12, 8);
+      const roofGeo = new THREE.ConeGeometry(1, 1, 4);
+      const BASE = 0.14;
+      const standard = (color, options = {}) => new THREE.MeshStandardMaterial({
+        color, roughness: 0.72, metalness: 0.05, ...options
+      });
+      const box = (parent, w, h, d, material, x, y, z, cast = true) => {
+        const mesh = new THREE.Mesh(boxGeo, material);
+        mesh.scale.set(w, h, d);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = cast;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      };
+
+      const landMat = standard(0x59616a, { roughness: 0.95 });
+      const downtownGroundMat = standard(0x46535e, { roughness: 0.9 });
+      const residentialGroundMat = standard(0x68675f, { roughness: 0.95 });
+      const pavingMat = standard(0x8b8b83, { roughness: 0.9 });
+      const concreteMat = standard(0x7c8588, { roughness: 0.85 });
+      const roadMat = standard(0x303943, { roughness: 0.88 });
+      const laneMat = new THREE.MeshBasicMaterial({ color: 0xd8c58a });
+      const railMat = standard(0x9aa5a8, { metalness: 0.5, roughness: 0.4 });
+      const darkMat = standard(0x202a33, { roughness: 0.8 });
+      const grassMat = standard(0x48634f, { roughness: 1 });
+      const trunkMat = standard(0x5b4638, { roughness: 1 });
+      const leafMat = standard(0xffffff, { roughness: 0.9 });
+      const bridgeMat = standard(0x7c8588, { roughness: 0.8 });
+      const bridgeRoadMat = standard(0x303943, { roughness: 0.85 });
+      const cableMat = standard(0x9aa6a8, { metalness: 0.6, roughness: 0.35 });
+      const archMat = standard(0xc47b55, { metalness: 0.4, roughness: 0.45 });
+      const pilingMat = standard(0x4c5558, { roughness: 0.9 });
+
+      const downtownMats = [0x40566b, 0x586b7a, 0x6d7880, 0x354a60, 0x7a6b66].map((color) =>
+        standard(color, { metalness: 0.45, roughness: 0.3 })
+      );
+      const residentialMats = [0xb56f55, 0xc18b67, 0x8c6c62, 0x77847a, 0xd19a72, 0x9c7b70].map((color) =>
+        standard(color, { roughness: 0.82 })
+      );
+      const roofMats = [0x6e4c46, 0x4e5b5c, 0x83594b, 0x596b65].map((color) => standard(color, { roughness: 0.85 }));
+      const roofMat = standard(0x4a5558, { metalness: 0.35, roughness: 0.5 });
+      const windowMat = standard(0xffffff, {
+        emissive: 0xffb85c, emissiveIntensity: 0.22, roughness: 0.35, metalness: 0.1
+      });
+      const lampMat = standard(0xffe0a0, {
+        emissive: 0xffb44d, emissiveIntensity: 0.25, roughness: 0.3
+      });
+      const headlightMat = standard(0xfff1c4, {
+        emissive: 0xffd28a, emissiveIntensity: 0.35, roughness: 0.25
+      });
+      const taillightMat = standard(0xff5b4f, {
+        emissive: 0xff2218, emissiveIntensity: 0.4, roughness: 0.25
+      });
+      const carMats = [0xc75c4e, 0x4f8fa3, 0xd5b26a, 0x6c7d8c, 0x8c5d83, 0x5b8b6a].map((color) =>
+        standard(color, { metalness: 0.35, roughness: 0.35 })
+      );
+      const boatHullMat = standard(0x8c4f3f, { roughness: 0.65 });
+      const boatCabinMat = standard(0xd7c6a5, { roughness: 0.75 });
+      const wakeMat = new THREE.MeshBasicMaterial({
+        color: 0xb7e4e8, transparent: true, opacity: 0.18, depthWrite: false
+      });
+      cityRefs = { windowMat, lampMat, headlightMat, taillightMat, wakeMat };
+
+      // Two land masses leave a navigable harbor channel through the city.
+      box(world, 302, 4, 720, landMat, -209, -2, 0);
+      box(world, 302, 4, 720, landMat, 209, -2, 0);
+      box(world, 154, 0.12, 650, downtownGroundMat, -135, 0.06, 0, false);
+      box(world, 148, 0.12, 650, residentialGroundMat, -286, 0.06, 0, false);
+      box(world, 302, 0.12, 650, residentialGroundMat, 209, 0.06, 0, false);
+
+      const verticalXs = [-298, -258, -214, -166, -118, -72, 72, 118, 166, 214, 262, 318];
+      const horizontalZs = [-320, -253, -207, -161, -115, -69, -23, 0, 23, 69, 115, 161, 207, 253, 320];
+      for (const x of verticalXs) box(world, 8, 0.16, 690, roadMat, x, 0.18, 0, false);
+      for (const z of horizontalZs) {
+        box(world, 302, 0.16, 8, roadMat, -209, 0.18, z, false);
+        box(world, 302, 0.16, 8, roadMat, 209, 0.18, z, false);
+      }
+
+      const laneItems = [];
+      for (const x of verticalXs) {
+        for (let z = -330; z <= 330; z += 18) {
+          laneItems.push({ p: [x, 0.29, z], s: [0.18, 0.04, 7] });
+        }
+      }
+      for (const z of horizontalZs) {
+        for (const side of [-1, 1]) {
+          const from = side < 0 ? -350 : 70;
+          const to = side < 0 ? -70 : 350;
+          for (let x = from; x <= to; x += 18) {
+            laneItems.push({ p: [x, 0.29, z], s: [7, 0.04, 0.18] });
+          }
+        }
+      }
+
+      // Waterfront promenades, quay walls, railings and lamps.
+      box(world, 10, 0.35, 690, pavingMat, -63, 0.18, 0, false);
+      box(world, 10, 0.35, 690, pavingMat, 63, 0.18, 0, false);
+      box(world, 2, 3, 720, concreteMat, -58, -1.5, 0);
+      box(world, 2, 3, 720, concreteMat, 58, -1.5, 0);
+      const railItems = [];
+      for (const side of [-1, 1]) {
+        for (let z = -340; z <= 340; z += 12) {
+          railItems.push({ p: [side * 58.5, 1.35, z], s: [0.16, 2.5, 0.16] });
+        }
+        box(world, 0.16, 0.16, 680, railMat, side * 58.5, 2.55, 0, false);
+        box(world, 0.16, 0.16, 680, railMat, side * 58.5, 1.35, 0, false);
+      }
+
+      // Small piers make the waterfront read as a working harbor.
+      for (const side of [-1, 1]) {
+        for (const z of [-260, 260]) {
+          box(world, 38, 1.2, 8, bridgeMat, side * 37, -1.4, z);
+          for (const px of [side * 20, side * 54]) {
+            for (const pz of [z - 3, z + 3]) {
+              const piling = new THREE.Mesh(cylinderGeo, pilingMat);
+              piling.scale.set(0.45, 4, 0.45);
+              piling.position.set(px, -1.5, pz);
+              piling.castShadow = true;
+              world.add(piling);
+            }
+          }
+        }
+      }
+
+      const poleItems = [];
+      const bulbItems = [];
+      for (const side of [-1, 1]) {
+        for (let z = -300; z <= 300; z += 50) {
+          const x = side * 65;
+          poleItems.push({ p: [x, BASE + 2.9, z], s: [0.16, 5.8, 0.16] });
+          bulbItems.push({ p: [x, BASE + 5.9, z], s: [0.42, 0.42, 0.42] });
+          if (z === -200 || z === 0 || z === 200) {
+            const light = new THREE.PointLight(0xffb65c, 0, 52, 2);
+            light.position.set(x, BASE + 6, z);
+            world.add(light);
+            nightLights.push(light);
+          }
+        }
+      }
+
+      const windowItems = [];
+      const trunkItems = [];
+      const leafItems = [];
+      const windowPalette = [0xffd58a, 0xffc36b, 0x9ed8ff, 0xffe5b0].map((color) => new THREE.Color(color));
+      const leafPalette = [0x4f7b58, 0x5d8b62, 0x396b55, 0x729563].map((color) => new THREE.Color(color));
+
+      function addTree(x, z, scale) {
+        trunkItems.push({ p: [x, BASE + 1.5 * scale, z], s: [0.35 * scale, 3 * scale, 0.35 * scale] });
+        leafItems.push({
+          p: [x, BASE + 3.8 * scale, z],
+          s: [2.1 * scale, 2.6 * scale, 2.1 * scale],
+          c: leafPalette[Math.floor(rng() * leafPalette.length)]
+        });
+      }
+
+      function addPark(x, z) {
+        box(world, 34, 0.16, 34, grassMat, x, BASE + 0.02, z, false);
+        const count = 4 + Math.floor(rng() * 3);
+        for (let i = 0; i < count; i++) {
+          const angle = rng() * Math.PI * 2;
+          const radius = 5 + rng() * 10;
+          addTree(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, 0.75 + rng() * 0.65);
+        }
+        box(world, 8, 0.5, 1.2, trunkMat, x, BASE + 0.45, z + 12, false);
+      }
+
+      function addBuilding(x, z, w, d, h, kind) {
+        const materials = kind === 'downtown' ? downtownMats : residentialMats;
+        const bodyMat = materials[Math.floor(rng() * materials.length)];
+        box(world, w, h, d, bodyMat, x, BASE + h / 2, z);
+
+        if (kind === 'downtown') {
+          box(world, w * 0.55, 2.2, d * 0.55, roofMat, x, BASE + h + 1.1, z);
+          if (h > 100) {
+            box(world, 0.35, 10, 0.35, railMat, x, BASE + h + 7, z, false);
+            const beacon = new THREE.Mesh(sphereGeo, taillightMat);
+            beacon.scale.set(0.6, 0.6, 0.6);
+            beacon.position.set(x, BASE + h + 12, z);
+            world.add(beacon);
+          }
+        } else if (rng() < 0.78) {
+          const roofHeight = 3 + rng() * 3;
+          const roof = new THREE.Mesh(roofGeo, roofMats[Math.floor(rng() * roofMats.length)]);
+          roof.scale.set(w * 0.72, roofHeight, d * 0.72);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(x, BASE + h + roofHeight / 2, z);
+          roof.castShadow = true;
+          roof.receiveShadow = true;
+          world.add(roof);
+        } else {
+          box(world, w * 0.7, 1.5, d * 0.7, roofMat, x, BASE + h + 0.75, z);
+        }
+
+        const floors = Math.min(9, Math.max(2, Math.floor(h / 10)));
+        const colsX = Math.min(4, Math.max(2, Math.floor(w / 7)));
+        const colsZ = Math.min(4, Math.max(2, Math.floor(d / 7)));
+        for (let floor = 0; floor < floors; floor++) {
+          const y = BASE + 2.8 + floor * (h - 6) / Math.max(1, floors - 1);
+          for (let col = 0; col < colsX; col++) {
+            const offset = (col - (colsX - 1) / 2) * (w / (colsX + 1));
+            for (const side of [-1, 1]) {
+              windowItems.push({
+                p: [x + offset, y, z + side * (d / 2 + 0.07)],
+                s: [1.05, 1.35, 0.12],
+                c: windowPalette[Math.floor(rng() * windowPalette.length)]
+              });
+            }
+          }
+          for (let col = 0; col < colsZ; col++) {
+            const offset = (col - (colsZ - 1) / 2) * (d / (colsZ + 1));
+            for (const side of [-1, 1]) {
+              windowItems.push({
+                p: [x + side * (w / 2 + 0.07), y, z + offset],
+                s: [0.12, 1.35, 1.05],
+                c: windowPalette[Math.floor(rng() * windowPalette.length)]
+              });
+            }
+          }
+        }
+        buildingCount++;
+      }
+
+      // The row grid leaves a clear road at z=0 for the central bridge.
+      const rowZs = [-276, -230, -184, -138, -92, -46, 46, 92, 138, 184, 230, 276];
+      const parkKeys = new Set(['238,-184', '142,138', '286,46', '-278,184']);
+      for (const x of [-94, -142, -190]) {
+        for (const z of rowZs) {
+          if (rng() < 0.06) continue;
+          const jx = x + (rng() - 0.5) * 4;
+          const jz = z + (rng() - 0.5) * 4;
+          let w = 24 + rng() * 8;
+          let d = 24 + rng() * 8;
+          let h = 38 + rng() * 72;
+          if (x === -142 && z === 46) { w = 34; d = 34; h = 128; }
+          addBuilding(jx, jz, w, d, h, 'downtown');
+        }
+      }
+      for (const x of [-238, -278, -318]) {
+        for (const z of rowZs) {
+          if (parkKeys.has(`${x},${z}`)) { addPark(x, z); continue; }
+          if (rng() < 0.18) continue;
+          const jx = x + (rng() - 0.5) * 4;
+          const jz = z + (rng() - 0.5) * 4;
+          addBuilding(jx, jz, 20 + rng() * 8, 20 + rng() * 8, 8 + rng() * 10, 'residential');
+        }
+      }
+      for (const x of [94, 142, 190, 238, 286]) {
+        for (const z of rowZs) {
+          if (parkKeys.has(`${x},${z}`)) { addPark(x, z); continue; }
+          if (rng() < 0.1) continue;
+          const jx = x + (rng() - 0.5) * 4;
+          const jz = z + (rng() - 0.5) * 4;
+          let h = 8 + rng() * 13;
+          if (x === 94 && (z === -46 || z === 92)) h = 24 + rng() * 10;
+          addBuilding(jx, jz, 20 + rng() * 8, 20 + rng() * 8, h, 'residential');
+        }
+      }
+
+      function addBridgeBase(z, width) {
+        box(world, 142, 1.5, width, bridgeMat, 0, 1.45, z);
+        box(world, 142, 0.18, width - 2, bridgeRoadMat, 0, 2.28, z, false);
+        for (const side of [-1, 1]) {
+          box(world, 142, 0.16, 0.16, railMat, 0, 2.95, z + side * width / 2, false);
+          for (let x = -66; x <= 66; x += 12) {
+            box(world, 0.16, 0.8, 0.16, railMat, x, 2.55, z + side * width / 2, false);
+          }
+        }
+        for (const x of [-42, 42]) box(world, 4, 5, width, bridgeMat, x, -0.5, z);
+        for (let x = -60; x <= 60; x += 12) {
+          laneItems.push({ p: [x, 2.4, z], s: [5, 0.04, 0.18] });
+        }
+      }
+
+      addBridgeBase(0, 14);
+
+      // Suspension bridge: towers, draped cables and vertical hangers.
+      addBridgeBase(-161, 14);
+      for (const x of [-38, 38]) {
+        for (const side of [-1, 1]) {
+          box(world, 2.4, 43, 2.4, bridgeMat, x, 22.5, -161 + side * 7);
+        }
+        box(world, 3, 1.8, 16, bridgeMat, x, 43, -161);
+      }
+      const suspensionY = (x) => {
+        const a = Math.abs(x);
+        return a <= 38 ? 8 + (a / 38) * 35 : 43 - ((a - 38) / 32) * 40.2;
+      };
+      for (const side of [-1, 1]) {
+        const z = -161 + side * 7;
+        const points = [
+          new THREE.Vector3(-70, 2.8, z),
+          new THREE.Vector3(-38, 43, z),
+          new THREE.Vector3(0, 8, z),
+          new THREE.Vector3(38, 43, z),
+          new THREE.Vector3(70, 2.8, z)
+        ];
+        const curve = new THREE.CatmullRomCurve3(points);
+        const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.22, 6, false), cableMat);
+        cable.castShadow = true;
+        world.add(cable);
+        for (let x = -60; x <= 60; x += 12) {
+          const y = suspensionY(x);
+          box(world, 0.12, y - 2.35, 0.12, cableMat, x, (y + 2.35) / 2, z, false);
+        }
+      }
+
+      // A tied arch bridge gives the harbor a third, warmer silhouette.
+      addBridgeBase(161, 14);
+      const archY = (x) => 2.5 + 22 * (1 - (x / 58) ** 2);
+      for (const side of [-1, 1]) {
+        const z = 161 + side * 6;
+        const points = [];
+        for (let i = 0; i <= 24; i++) {
+          const x = -58 + i * (116 / 24);
+          points.push(new THREE.Vector3(x, archY(x), z));
+        }
+        const arch = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.42, 6, false),
+          archMat
+        );
+        arch.castShadow = true;
+        world.add(arch);
+        for (let x = -48; x <= 48; x += 12) {
+          const y = archY(x);
+          box(world, 0.14, y - 2.35, 0.14, cableMat, x, (y + 2.35) / 2, z, false);
+        }
+      }
+
+      function createCar(bodyMat) {
+        const group = new THREE.Group();
+        box(group, 2.2, 1.0, 4.2, bodyMat, 0, 0.85, 0);
+        box(group, 1.8, 0.72, 2.0, bodyMat, 0, 1.55, 0.25);
+        box(group, 1.82, 0.42, 0.12, darkMat, 0, 1.55, -0.82, false);
+        box(group, 0.42, 0.32, 0.12, headlightMat, -0.68, 0.85, -2.16, false);
+        box(group, 0.42, 0.32, 0.12, headlightMat, 0.68, 0.85, -2.16, false);
+        box(group, 0.42, 0.32, 0.12, taillightMat, -0.68, 0.85, 2.16, false);
+        box(group, 0.42, 0.32, 0.12, taillightMat, 0.68, 0.85, 2.16, false);
+        box(group, 0.35, 0.45, 3.4, darkMat, -1.12, 0.35, 0, false);
+        box(group, 0.35, 0.45, 3.4, darkMat, 1.12, 0.35, 0, false);
+        return group;
+      }
+
+      function addCar(config) {
+        const group = createCar(carMats[Math.floor(rng() * carMats.length)]);
+        world.add(group);
+        traffic.push({
+          ...config,
+          group,
+          phase: rng() * config.range,
+          speed: 9 + rng() * 8
+        });
+      }
+
+      for (const x of [-166, -118, 118, 166, 214, 262]) {
+        for (let i = 0; i < 2; i++) {
+          const dir = i === 0 ? 1 : -1;
+          addCar({ type: 'z', x: x + (dir === 1 ? -2 : 2), dir, range: 640, start: -320, end: 320 });
+        }
+      }
+      for (const z of [-253, -161, -115, -23, 0, 23, 115, 161, 207, 253]) {
+        for (const side of [-1, 1]) {
+          if (rng() < 0.25) continue;
+          const dir = rng() < 0.5 ? 1 : -1;
+          addCar({
+            type: 'x', z: z + (dir === 1 ? 2 : -2), side, dir, range: 260,
+            start: side < 0 ? -330 : 70, end: side < 0 ? -70 : 330
+          });
+        }
+      }
+      for (const z of [-161, 0, 161]) {
+        for (let i = 0; i < 2; i++) {
+          const dir = i === 0 ? 1 : -1;
+          addCar({ type: 'bridge', z: z + (i === 0 ? 4 : -4), dir, range: 140, start: -70, end: 70 });
+        }
+      }
+
+      function createBoat() {
+        const group = new THREE.Group();
+        box(group, 5, 1.4, 10, boatHullMat, 0, 0.6, 0);
+        box(group, 3.4, 1.4, 4.5, boatCabinMat, 0, 1.7, 0.5);
+        box(group, 3.6, 0.18, 4.8, darkMat, 0, 2.45, 0.5, false);
+        box(group, 0.18, 2.2, 0.18, railMat, 0, 2.6, -1, false);
+        box(group, 4, 0.05, 8, wakeMat, 0, 0.05, 7, false);
+        return group;
+      }
+      for (let i = 0; i < 5; i++) {
+        const group = createBoat();
+        world.add(group);
+        boats.push({
+          group,
+          x: -18 + rng() * 36,
+          dir: rng() < 0.5 ? 1 : -1,
+          range: 660,
+          start: -330,
+          end: 330,
+          phase: rng() * 660,
+          speed: 5 + rng() * 5,
+          phaseOffset: rng() * Math.PI * 2
+        });
+      }
+
+      makeInstances(boxGeo, laneMat, laneItems, world);
+      makeInstances(boxGeo, railMat, railItems, world);
+      makeInstances(cylinderGeo, darkMat, poleItems, world);
+      makeInstances(sphereGeo, lampMat, bulbItems, world);
+      makeInstances(boxGeo, windowMat, windowItems, world);
+      makeInstances(cylinderGeo, trunkMat, trunkItems, world);
+      makeInstances(sphereGeo, leafMat, leafItems, world);
+
+      $('seedLabel').textContent = seed;
+      $('countLabel').textContent = `${buildingCount} buildings · ${traffic.length} vehicles · ${boats.length} boats`;
+      applyLighting();
+      resetFlight();
+      showToast(`Seed ${seed} · harbor rebuilt`);
+    }
+
+    // Flight state: drag to look, WASD to fly, Q/E for world-space altitude.
+    let yaw = 0;
+    let pitch = -0.16;
+    const velocity = new THREE.Vector3();
+    const keys = {};
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const desiredVelocity = new THREE.Vector3();
+
+    function applyCameraRotation() {
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+      camera.rotation.z = 0;
+    }
+
+    function resetFlight() {
+      camera.position.set(0, 70, 285);
+      yaw = 0;
+      pitch = -0.16;
+      velocity.set(0, 0, 0);
+      applyCameraRotation();
+      camera.updateMatrixWorld();
+    }
+
+    function updateFlight(dt) {
+      applyCameraRotation();
+      camera.updateMatrixWorld();
+      camera.getWorldDirection(forwardVec);
+      rightVec.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      desiredVelocity.set(0, 0, 0);
+      if (keys.KeyW) desiredVelocity.add(forwardVec);
+      if (keys.KeyS) desiredVelocity.sub(forwardVec);
+      if (keys.KeyD) desiredVelocity.add(rightVec);
+      if (keys.KeyA) desiredVelocity.sub(rightVec);
+      if (keys.KeyQ) desiredVelocity.y -= 1;
+      if (keys.KeyE) desiredVelocity.y += 1;
+      if (desiredVelocity.lengthSq() > 0) desiredVelocity.normalize();
+      const boost = keys.ShiftLeft || keys.ShiftRight;
+      desiredVelocity.multiplyScalar(boost ? 42 : 18);
+      velocity.lerp(desiredVelocity, 1 - Math.exp(-dt * 7));
+      camera.position.addScaledVector(velocity, dt);
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -480, 480);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -480, 480);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 4, 240);
+      if (camera.position.y === 4 && velocity.y < 0) velocity.y = 0;
+    }
+
+    let dragging = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    const canvas = renderer.domElement;
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      dragging = true;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      const dx = event.clientX - lastPointerX;
+      const dy = event.clientY - lastPointerY;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      yaw -= dx * 0.0024;
+      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0024, -1.35, 1.35);
+      applyCameraRotation();
+    });
+    const endDrag = (event) => {
+      dragging = false;
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    window.addEventListener('keydown', (event) => {
+      if (event.target === seedInput) return;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
+        keys[event.code] = true;
+        event.preventDefault();
+      }
+      if (event.code === 'KeyN' && !event.repeat) {
+        nightMode = !nightMode;
+        applyLighting();
+        showToast(nightMode ? 'Nightfall · windows and harbor lights on' : 'Sunset · harbor lights dimmed');
+      }
+      if (event.code === 'KeyR' && !event.repeat) {
+        resetFlight();
+        showToast('Flight reset');
+      }
+    });
+    window.addEventListener('keyup', (event) => { keys[event.code] = false; });
+    window.addEventListener('blur', () => {
+      Object.keys(keys).forEach((key) => { keys[key] = false; });
+      dragging = false;
+    });
+
+    $('generateBtn').addEventListener('click', () => buildCity(seedInput.value));
+    $('randomBtn').addEventListener('click', () => {
+      const seed = `HARBOR-${Math.floor(1000 + Math.random() * 9000)}`;
+      seedInput.value = seed;
+      buildCity(seed);
+    });
+    $('lightBtn').addEventListener('click', () => {
+      nightMode = !nightMode;
+      applyLighting();
+      showToast(nightMode ? 'Nightfall · windows and harbor lights on' : 'Sunset · harbor lights dimmed');
+    });
+    seedInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') buildCity(seedInput.value);
+    });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function updateTraffic(time) {
+      for (const car of traffic) {
+        const travel = positiveMod(car.phase + time * car.speed, car.range);
+        const position = car.dir === 1 ? car.start + travel : car.end - travel;
+        let x;
+        let z;
+        let y;
+        let rotation;
+        if (car.type === 'z') {
+          x = car.x;
+          z = position;
+          y = ROAD_Y;
+          rotation = car.dir === 1 ? Math.PI : 0;
+        } else {
+          x = position;
+          z = car.z;
+          y = car.type === 'bridge' ? BRIDGE_Y : ROAD_Y;
+          rotation = car.dir === 1 ? -Math.PI / 2 : Math.PI / 2;
+        }
+        car.group.position.set(x, y, z);
+        car.group.rotation.y = rotation;
+      }
+    }
+
+    function updateBoats(time) {
+      for (const boat of boats) {
+        const travel = positiveMod(boat.phase + time * boat.speed, boat.range);
+        const z = boat.dir === 1 ? boat.start + travel : boat.end - travel;
+        boat.group.position.set(boat.x, -3.2 + Math.sin(time * 1.4 + boat.phaseOffset) * 0.12, z);
+        boat.group.rotation.y = boat.dir === 1 ? Math.PI : 0;
+        boat.group.rotation.z = Math.sin(time * 0.8 + boat.phaseOffset) * 0.025;
+      }
+    }
+
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+    let firstFrame = true;
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsed += dt;
+      updateFlight(dt);
+      updateTraffic(elapsed);
+      updateBoats(elapsed);
+      waterUniforms.uTime.value = elapsed;
+      sky.position.copy(camera.position);
+      if (starField) starField.position.copy(camera.position);
+      renderer.render(scene, camera);
+      if (firstFrame) {
+        firstFrame = false;
+        $('boot').classList.add('hidden');
+        showToast('Drag to look · WASD to fly');
+      }
+    }
+
+    buildCity(initialSeed);
+    applyLighting();
+    resetFlight();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

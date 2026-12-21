@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skyline — City Explorer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #e8f5f4;
+      --muted: #83a1aa;
+      --faint: #4f707b;
+      --accent: #83eee2;
+      --line: rgba(157, 213, 220, 0.18);
+      --panel: rgba(5, 15, 24, 0.68);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #06101a;
+    }
+
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+    }
+
+    button { font: inherit; }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      outline: none;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 25px 30px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 210px;
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 31px;
+      height: 31px;
+      border: 1px solid rgba(131, 238, 226, 0.65);
+      transform: rotate(45deg);
+      box-shadow: 0 0 22px rgba(131, 238, 226, 0.08);
+    }
+
+    .brand-mark::before,
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      background: var(--accent);
+      opacity: 0.8;
+    }
+
+    .brand-mark::before { width: 1px; height: 19px; left: 14px; top: 5px; }
+    .brand-mark::after { width: 19px; height: 1px; left: 5px; top: 14px; }
+
+    .eyebrow,
+    .panel-kicker,
+    .stat-label,
+    .map-footer,
+    .look-hint,
+    .control-copy {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow { color: var(--accent); margin-bottom: 4px; }
+
+    h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: 0.24em;
+      line-height: 1;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .button {
+      pointer-events: auto;
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 10px 13px;
+      color: #c4dadc;
+      background: rgba(5, 15, 24, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .button:hover,
+    .button:focus-visible {
+      color: var(--accent);
+      border-color: rgba(131, 238, 226, 0.55);
+      background: rgba(11, 30, 38, 0.78);
+      outline: none;
+    }
+
+    .look-hint {
+      position: absolute;
+      left: 50%;
+      top: 31px;
+      transform: translateX(-50%);
+      color: rgba(184, 216, 219, 0.62);
+      white-space: nowrap;
+      font-size: 9px;
+      letter-spacing: 0.15em;
+    }
+
+    .look-hint::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      vertical-align: 1px;
+    }
+
+    .panel {
+      background: linear-gradient(135deg, rgba(8, 23, 34, 0.78), rgba(4, 13, 22, 0.52));
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+    }
+
+    .side-panel {
+      position: absolute;
+      top: 116px;
+      left: 30px;
+      width: 194px;
+      padding: 16px;
+    }
+
+    .panel-kicker { color: var(--muted); }
+
+    .altitude {
+      margin-top: 22px;
+      font-size: 36px;
+      font-weight: 300;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+
+    .unit {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    .altitude .unit { margin-left: 5px; }
+    .side-panel > .stat-label { margin-top: 7px; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .stat-value {
+      margin-top: 6px;
+      color: #d5e8e8;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .divider {
+      height: 1px;
+      margin: 19px 0 15px;
+      background: var(--line);
+    }
+
+    .seed {
+      margin-top: 6px;
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+
+    .structure-count {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .structure-count span { color: var(--ink); }
+
+    .reticle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      opacity: 0.42;
+    }
+
+    .reticle::before,
+    .reticle::after {
+      content: "";
+      position: absolute;
+      background: #b5f5eb;
+    }
+
+    .reticle::before { width: 1px; height: 18px; left: 8px; top: 0; }
+    .reticle::after { width: 18px; height: 1px; left: 0; top: 8px; }
+
+    .reticle i {
+      position: absolute;
+      left: 7px;
+      top: 7px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .controls {
+      position: absolute;
+      left: 30px;
+      bottom: 28px;
+      max-width: 460px;
+      padding: 14px 16px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 11px;
+    }
+
+    .control-row + .control-row { margin-top: 8px; }
+
+    .key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 23px;
+      height: 22px;
+      padding: 0 6px;
+      border: 1px solid rgba(157, 213, 220, 0.25);
+      border-radius: 3px;
+      color: #d5e9e8;
+      background: rgba(131, 238, 226, 0.05);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .control-copy {
+      margin-left: 7px;
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: 0.13em;
+    }
+
+    .minimap-panel {
+      position: absolute;
+      right: 30px;
+      bottom: 28px;
+      width: 184px;
+      padding: 11px;
+    }
+
+    .minimap-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .live-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 9px var(--accent);
+    }
+
+    #minimap {
+      display: block;
+      width: 160px;
+      height: 160px;
+      border: 1px solid rgba(157, 213, 220, 0.13);
+      border-radius: 2px;
+      background: #07131d;
+    }
+
+    .map-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 9px;
+      color: var(--faint);
+      font-size: 8px;
+      letter-spacing: 0.12em;
+    }
+
+    .map-footer span:first-child { color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      z-index: 5;
+      left: 50%;
+      top: 82px;
+      transform: translate(-50%, -8px);
+      padding: 10px 14px;
+      border: 1px solid rgba(131, 238, 226, 0.28);
+      border-radius: 4px;
+      color: var(--accent);
+      background: rgba(5, 15, 24, 0.82);
+      backdrop-filter: blur(12px);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .loading {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      background: #06101a;
+      transition: opacity 450ms ease;
+    }
+
+    .loading.hidden { opacity: 0; pointer-events: none; }
+
+    .loading-card { text-align: center; }
+
+    .spinner {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 20px;
+      border: 1px solid rgba(131, 238, 226, 0.18);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 900ms linear infinite;
+    }
+
+    .loading-title {
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+    }
+
+    .loading-subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: 0.16em;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 760px) {
+      .topbar { padding: 18px; }
+      .brand { min-width: 0; }
+      .brand-mark { width: 25px; height: 25px; }
+      .brand-mark::before { left: 11px; top: 4px; height: 15px; }
+      .brand-mark::after { left: 4px; top: 11px; width: 15px; }
+      h1 { font-size: 16px; }
+      .eyebrow { font-size: 8px; }
+      .look-hint { display: none; }
+      .button { padding: 9px 10px; font-size: 9px; }
+      .side-panel { top: 94px; left: 18px; width: 165px; padding: 13px; }
+      .altitude { font-size: 29px; margin-top: 17px; }
+      .stat-grid { margin-top: 17px; }
+      .controls { left: 18px; bottom: 18px; max-width: 300px; padding: 12px; }
+      .minimap-panel { right: 18px; bottom: 18px; width: 145px; padding: 9px; }
+      #minimap { width: 125px; height: 125px; }
+      .control-copy { display: none; }
+    }
+
+    @media (max-width: 520px) {
+      .side-panel { display: none; }
+      .minimap-panel { display: none; }
+      .controls { right: 18px; max-width: none; }
+      .top-actions { gap: 5px; }
+      .button { padding: 8px; letter-spacing: 0.06em; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="Procedural 3D city explorer"></canvas>
+
+  <div id="hud">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <div class="eyebrow">Procedural world / 01</div>
+          <h1>SKYLINE</h1>
+        </div>
+      </div>
+      <div class="look-hint">Click to lock cursor · drag to look</div>
+      <div class="top-actions">
+        <button class="button" id="modeButton" type="button">☀ DAYLIGHT</button>
+        <button class="button" id="newCityButton" type="button">↻ NEW CITY</button>
+      </div>
+    </header>
+
+    <aside class="side-panel panel">
+      <div class="panel-kicker">Live telemetry</div>
+      <div class="altitude"><span id="altitude">38.0</span><span class="unit">m</span></div>
+      <div class="stat-label">Altitude</div>
+      <div class="stat-grid">
+        <div>
+          <div class="stat-label">Position X / Z</div>
+          <div class="stat-value" id="positionLabel">68 / 86</div>
+        </div>
+        <div>
+          <div class="stat-label">Velocity</div>
+          <div class="stat-value"><span id="speedLabel">0.0</span> <span class="unit">m/s</span></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="stat-label">City seed</div>
+      <div class="seed" id="seedLabel">SEED 00000000</div>
+      <div class="structure-count"><span id="buildingCount">0</span> structures generated</div>
+    </aside>
+
+    <div class="reticle" aria-hidden="true"><i></i></div>
+
+    <section class="controls panel">
+      <div class="panel-kicker">Flight controls</div>
+      <div class="control-row">
+        <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>
+        <span class="control-copy">Move</span>
+      </div>
+      <div class="control-row">
+        <span class="key">Q</span><span class="key">E</span>
+        <span class="control-copy">Down / up</span>
+        <span class="key">Shift</span><span class="control-copy">Boost</span>
+      </div>
+      <div class="control-row">
+        <span class="key">R</span><span class="control-copy">Reset view</span>
+        <span class="key">N</span><span class="control-copy">Day / night</span>
+      </div>
+    </section>
+
+    <aside class="minimap-panel panel">
+      <div class="minimap-head">
+        <span class="panel-kicker">City map</span>
+        <span class="live-dot"></span>
+      </div>
+      <canvas id="minimap" width="180" height="180"></canvas>
+      <div class="map-footer"><span>N</span><span>Procedural grid</span></div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="loading" id="loading">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div class="loading-title">GENERATING CITY</div>
+      <div class="loading-subtitle">Building a procedural sector</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const canvas = document.getElementById('scene');
+    const loading = document.getElementById('loading');
+    const modeButton = document.getElementById('modeButton');
+    const newCityButton = document.getElementById('newCityButton');
+    const altitudeLabel = document.getElementById('altitude');
+    const positionLabel = document.getElementById('positionLabel');
+    const speedLabel = document.getElementById('speedLabel');
+    const seedLabel = document.getElementById('seedLabel');
+    const buildingCountLabel = document.getElementById('buildingCount');
+    const toast = document.getElementById('toast');
+    const mapCanvas = document.getElementById('minimap');
+    const mapCtx = mapCanvas.getContext('2d');
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06101c);
+    scene.fog = new THREE.FogExp2(0x06101c, 0.0019);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1100);
+    camera.rotation.order = 'YXZ';
+
+    const hemisphere = new THREE.HemisphereLight(0x7ea6d8, 0x101522, 0.75);
+    scene.add(hemisphere);
+
+    const sun = new THREE.DirectionalLight(0xffc18f, 1.25);
+    sun.position.set(-75, 120, 55);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -145;
+    sun.shadow.camera.right = 145;
+    sun.shadow.camera.top = 145;
+    sun.shadow.camera.bottom = -145;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 320;
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    scene.add(sun);
+    scene.add(sun.target);
+
+    const fillLight = new THREE.DirectionalLight(0x4b8cff, 0.55);
+    fillLight.position.set(85, 45, -65);
+    scene.add(fillLight);
+
+    const heroLight = new THREE.PointLight(0x4fd8e8, 28, 70, 2);
+    heroLight.position.set(0, 62, 0);
+    scene.add(heroLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(700, 700),
+      new THREE.MeshStandardMaterial({ color: 0x0c1820, roughness: 1, metalness: 0.05 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.18;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(600, 60, 0x2b4b58, 0x18303b);
+    grid.position.y = -0.16;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.34;
+    grid.material.depthWrite = false;
+    scene.add(grid);
+
+    function mulberry32(a) {
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const starRandom = mulberry32(0x51a7);
+    const starPositions = [];
+    for (let i = 0; i < 520; i++) {
+      const angle = starRandom() * Math.PI * 2;
+      const radius = 230 + starRandom() * 210;
+      starPositions.push(
+        Math.cos(angle) * radius,
+        35 + starRandom() * 230,
+        Math.sin(angle) * radius
+      );
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+    const stars = new THREE.Points(
+      starGeometry,
+      new THREE.PointsMaterial({
+        color: 0xa9c7ff,
+        size: 1.35,
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    scene.add(stars);
+
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(7, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xb9d7ff, fog: false })
+    );
+    moon.position.set(-150, 120, -190);
+    scene.add(moon);
+
+    const GRID = 7;
+    const BLOCK = 30;
+    const BLOCK_SIZE = 23;
+    const ROAD = 7;
+    const CITY_SPAN = GRID * BLOCK;
+    const BASE_Y = 0.12;
+    const roadCoords = Array.from({ length: GRID + 1 }, (_, i) => (i - GRID / 2) * BLOCK);
+
+    let cityGroup = null;
+    let cars = [];
+    let buildingData = [];
+    let windowMaterial = null;
+    let lampMaterial = null;
+    let beaconMaterial = null;
+    let currentSeed = (Math.random() * 0xffffffff) >>> 0;
+    let isNight = true;
+    let yaw = 0;
+    let pitch = 0;
+    const velocity = new THREE.Vector3();
+    const keys = Object.create(null);
+
+    function disposeCity(group) {
+      if (!group) return;
+      const geometries = new Set();
+      const materials = new Set();
+      const textures = new Set();
+      group.traverse((object) => {
+        if (object.geometry) geometries.add(object.geometry);
+        if (object.material) {
+          const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
+          objectMaterials.forEach((material) => {
+            materials.add(material);
+            if (material.map) textures.add(material.map);
+          });
+        }
+      });
+      geometries.forEach((geometry) => geometry.dispose());
+      materials.forEach((material) => material.dispose());
+      textures.forEach((texture) => texture.dispose());
+    }
+
+    function addPlane(width, depth, x, y, z, material) {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, y, z);
+      mesh.receiveShadow = true;
+      cityGroup.add(mesh);
+      return mesh;
+    }
+
+    function addInstances(data, geometry, material, shadows = true, colored = false) {
+      if (!data.length) return null;
+      const mesh = new THREE.InstancedMesh(geometry, material, data.length);
+      const dummy = new THREE.Object3D();
+      data.forEach((item, index) => {
+        dummy.position.set(item.x, item.y, item.z);
+        dummy.rotation.set(item.rx || 0, item.ry || 0, item.rz || 0);
+        dummy.scale.set(item.sx ?? item.s ?? 1, item.sy ?? item.s ?? 1, item.sz ?? item.s ?? 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+        if (colored && item.color) mesh.setColorAt(index, item.color);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.castShadow = shadows;
+      mesh.receiveShadow = shadows;
+      cityGroup.add(mesh);
+      return mesh;
+    }
+
+    function generateCity(seed) {
+      if (cityGroup) {
+        scene.remove(cityGroup);
+        disposeCity(cityGroup);
+      }
+
+      cityGroup = new THREE.Group();
+      scene.add(cityGroup);
+      cars = [];
+      buildingData = [];
+
+      const rng = mulberry32(seed);
+      const windowData = [];
+      const dashData = [];
+      const trunkData = [];
+      const crownData = [];
+      const poleData = [];
+      const lampData = [];
+
+      const buildingMaterials = [
+        { color: 0x263b49, metalness: 0.18 },
+        { color: 0x30434d, metalness: 0.12 },
+        { color: 0x1d303e, metalness: 0.24 },
+        { color: 0x3b4850, metalness: 0.08 },
+        { color: 0x223c46, metalness: 0.2 }
+      ].map((options) => new THREE.MeshStandardMaterial({
+        color: options.color,
+        roughness: 0.72,
+        metalness: options.metalness
+      }));
+
+      const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x182a35, roughness: 0.82, metalness: 0.25 });
+      const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x41606a, roughness: 0.62, metalness: 0.28 });
+      const antennaMaterial = new THREE.MeshStandardMaterial({ color: 0x52717a, roughness: 0.5, metalness: 0.65 });
+      const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x111a22, roughness: 0.94, metalness: 0.08 });
+      const padMaterial = new THREE.MeshStandardMaterial({ color: 0x263640, roughness: 0.9, metalness: 0.06 });
+      const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x15232c, roughness: 0.96, metalness: 0.04 });
+      const dashMaterial = new THREE.MeshBasicMaterial({ color: 0xa6b6b4 });
+      const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x3b3430, roughness: 1 });
+      const crownMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.02 });
+
+      windowMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+      lampMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffe0a3,
+        emissive: 0xffb45e,
+        emissiveIntensity: 2.8,
+        roughness: 0.3
+      });
+      beaconMaterial = new THREE.MeshStandardMaterial({
+        color: 0xff6d5f,
+        emissive: 0xff3d2e,
+        emissiveIntensity: 3.2,
+        roughness: 0.3
+      });
+
+      const ringMaterial = new THREE.MeshBasicMaterial({
+        color: 0x65e6e0,
+        transparent: true,
+        opacity: 0.65,
+        toneMapped: false
+      });
+      const windowPalette = [
+        new THREE.Color(0x8fc9d8),
+        new THREE.Color(0xffd28a),
+        new THREE.Color(0xb6a7ff),
+        new THREE.Color(0x6fb7c9)
+      ];
+      const crownPalette = [
+        new THREE.Color(0x285c57),
+        new THREE.Color(0x356c5b),
+        new THREE.Color(0x234e50)
+      ];
+
+      const randomWindowColor = () => windowPalette[Math.floor(rng() * windowPalette.length)];
+      const queueWindow = (x, y, z, sx, sy, sz) => {
+        windowData.push({ x, y, z, sx, sy, sz, color: randomWindowColor() });
+      };
+
+      addPlane(CITY_SPAN + ROAD * 2, CITY_SPAN + ROAD * 2, 0, -0.06, 0, baseMaterial);
+
+      for (const coordinate of roadCoords) {
+        addPlane(CITY_SPAN + ROAD * 2, ROAD, 0, 0.015, coordinate, roadMaterial);
+        addPlane(ROAD, CITY_SPAN + ROAD * 2, coordinate, 0.018, 0, roadMaterial);
+      }
+
+      for (const coordinate of roadCoords) {
+        for (let p = -CITY_SPAN / 2 + 2; p <= CITY_SPAN / 2 - 2; p += 5) {
+          dashData.push({ x: p, y: 0.065, z: coordinate, sx: 2.2, sy: 0.025, sz: 0.12 });
+          dashData.push({ x: coordinate, y: 0.067, z: p, sx: 0.12, sy: 0.025, sz: 2.2 });
+        }
+      }
+      addInstances(dashData, new THREE.BoxGeometry(1, 1, 1), dashMaterial, false);
+
+      function addBuilding(x, z, w, d, h, hero = false) {
+        const material = buildingMaterials[Math.floor(rng() * buildingMaterials.length)];
+        const building = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        building.position.set(x, BASE_Y + h / 2, z);
+        building.castShadow = true;
+        building.receiveShadow = true;
+        cityGroup.add(building);
+        buildingData.push({ x, z, w, d, h });
+
+        const top = BASE_Y + h;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, 0.18, d + 0.18), trimMaterial);
+        trim.position.set(x, top + 0.02, z);
+        trim.castShadow = true;
+        cityGroup.add(trim);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, 0.55, d * 0.68), roofMaterial);
+        roof.position.set(x, top + 0.32, z);
+        roof.castShadow = true;
+        cityGroup.add(roof);
+
+        if (rng() > 0.45) {
+          const utility = new THREE.Mesh(
+            new THREE.BoxGeometry(w * 0.25, 1.2, d * 0.25),
+            roofMaterial
+          );
+          utility.position.set(x + w * 0.18, top + 1.05, z - d * 0.18);
+          utility.castShadow = true;
+          cityGroup.add(utility);
+        }
+
+        const antennaHeight = hero ? 12 : (h > 38 ? 3 + rng() * 5 : 0);
+        if (antennaHeight > 0) {
+          const antenna = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.07, 0.12, antennaHeight, 6),
+            antennaMaterial
+          );
+          antenna.position.set(x, top + antennaHeight / 2 + 0.4, z);
+          antenna.castShadow = true;
+          cityGroup.add(antenna);
+
+          const beacon = new THREE.Mesh(
+            new THREE.SphereGeometry(hero ? 0.28 : 0.18, 8, 6),
+            beaconMaterial
+          );
+          beacon.position.set(x, top + antennaHeight + 0.5, z);
+          cityGroup.add(beacon);
+        }
+
+        if (hero) {
+          for (let ringIndex = 0; ringIndex < 2; ringIndex++) {
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(10.2 + ringIndex * 2.1, 0.07, 6, 48),
+              ringMaterial
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(x, BASE_Y + h * (0.52 + ringIndex * 0.28), z);
+            cityGroup.add(ring);
+          }
+        }
+
+        const floors = Math.min(15, Math.max(1, Math.floor(h / 3)));
+        const columnsX = Math.max(1, Math.floor(w / 3.2));
+        const columnsZ = Math.max(1, Math.floor(d / 3.2));
+
+        for (let floor = 0; floor < floors; floor++) {
+          const y = BASE_Y + 1.8 + floor * 3;
+          if (y > top - 1) continue;
+
+          for (let column = 0; column < columnsX; column++) {
+            const wx = x - w / 2 + (column + 0.5) * w / columnsX;
+            if (rng() < 0.58) {
+              queueWindow(wx, y, z + d / 2 + 0.055, 0.72, 1.15, 0.08);
+              queueWindow(wx, y, z - d / 2 - 0.055, 0.72, 1.15, 0.08);
+            }
+          }
+
+          for (let column = 0; column < columnsZ; column++) {
+            const wz = z - d / 2 + (column + 0.5) * d / columnsZ;
+            if (rng() < 0.58) {
+              queueWindow(x + w / 2 + 0.055, y, wz, 0.08, 1.15, 0.72);
+              queueWindow(x - w / 2 - 0.055, y, wz, 0.08, 1.15, 0.72);
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < GRID; i++) {
+        for (let j = 0; j < GRID; j++) {
+          const cx = (i - (GRID - 1) / 2) * BLOCK;
+          const cz = (j - (GRID - 1) / 2) * BLOCK;
+          addPlane(BLOCK_SIZE, BLOCK_SIZE, cx, 0.04, cz, padMaterial);
+
+          if (i === 3 && j === 3) {
+            addBuilding(0, 0, 17, 17, 58, true);
+            continue;
+          }
+
+          const distance = Math.hypot(cx, cz);
+          const downtown = Math.max(0, 1 - distance / 155);
+          const makeHeight = () => 7 + rng() * 14 + downtown * rng() * 30 + (rng() < 0.07 ? 18 : 0);
+
+          if (rng() < 0.32) {
+            if (rng() < 0.5) {
+              const widthA = 7 + rng() * 3;
+              const widthB = 7 + rng() * 3;
+              const depth = 12 + rng() * 6;
+              addBuilding(cx - 5.6, cz, widthA, depth, makeHeight());
+              addBuilding(cx + 5.6, cz, widthB, depth, makeHeight());
+            } else {
+              const width = 12 + rng() * 6;
+              const depthA = 7 + rng() * 3;
+              const depthB = 7 + rng() * 3;
+              addBuilding(cx, cz - 5.6, width, depthA, makeHeight());
+              addBuilding(cx, cz + 5.6, width, depthB, makeHeight());
+            }
+          } else {
+            const w = 8 + rng() * 9;
+            const d = 8 + rng() * 9;
+            addBuilding(
+              cx + (rng() - 0.5) * 2.5,
+              cz + (rng() - 0.5) * 2.5,
+              w,
+              d,
+              makeHeight()
+            );
+          }
+        }
+      }
+
+      addInstances(windowData, new THREE.BoxGeometry(1, 1, 1), windowMaterial, false, true);
+
+      for (let i = 0; i < GRID; i++) {
+        for (let j = 0; j < GRID; j++) {
+          const cx = (i - (GRID - 1) / 2) * BLOCK;
+          const cz = (j - (GRID - 1) / 2) * BLOCK;
+
+          for (let corner = 0; corner < 4; corner++) {
+            if (rng() < 0.42) {
+              const sideX = corner % 2 === 0 ? -1 : 1;
+              const sideZ = corner < 2 ? -1 : 1;
+              const tx = cx + sideX * (BLOCK_SIZE / 2 - 1.1) + (rng() - 0.5) * 1.4;
+              const tz = cz + sideZ * (BLOCK_SIZE / 2 - 1.1) + (rng() - 0.5) * 1.4;
+              const scale = 0.75 + rng() * 0.55;
+              trunkData.push({ x: tx, y: 0.75 * scale, z: tz, s: scale });
+              crownData.push({
+                x: tx,
+                y: 1.8 * scale,
+                z: tz,
+                s: scale,
+                color: crownPalette[Math.floor(rng() * crownPalette.length)]
+              });
+            }
+          }
+
+          if ((i + j) % 2 === 0) {
+            const lx = cx + BLOCK_SIZE / 2 + 2.4;
+            const lz = cz - BLOCK_SIZE / 2 - 2.4;
+            poleData.push({ x: lx, y: 2.25, z: lz, s: 1 });
+            lampData.push({ x: lx, y: 4.55, z: lz, s: 1 });
+          }
+        }
+      }
+
+      addInstances(trunkData, new THREE.CylinderGeometry(0.16, 0.23, 1.5, 6), trunkMaterial);
+      addInstances(crownData, new THREE.IcosahedronGeometry(1.15, 1), crownMaterial, true, true);
+      addInstances(poleData, new THREE.CylinderGeometry(0.07, 0.1, 4.5, 6), antennaMaterial);
+      addInstances(lampData, new THREE.SphereGeometry(0.18, 8, 6), lampMaterial, false);
+
+      const carBodyGeometry = new THREE.BoxGeometry(2.4, 0.55, 1.1);
+      const carCabinGeometry = new THREE.BoxGeometry(1.1, 0.45, 0.9);
+      const carLightGeometry = new THREE.BoxGeometry(0.08, 0.16, 0.18);
+      const carGlassMaterial = new THREE.MeshStandardMaterial({
+        color: 0x18303e,
+        roughness: 0.25,
+        metalness: 0.55
+      });
+      const headlightMaterial = new THREE.MeshBasicMaterial({ color: 0xffe2a6, toneMapped: false });
+      const taillightMaterial = new THREE.MeshBasicMaterial({ color: 0xff5b55, toneMapped: false });
+      const carMaterials = [0xe0a84f, 0x4c9fb5, 0xc45f62, 0x7c8fa6, 0x6fb89b].map(
+        (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.35 })
+      );
+
+      for (let i = 0; i < 16; i++) {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(carBodyGeometry, carMaterials[Math.floor(rng() * carMaterials.length)]);
+        body.position.y = 0.48;
+        body.castShadow = true;
+        group.add(body);
+
+        const cabin = new THREE.Mesh(carCabinGeometry, carGlassMaterial);
+        cabin.position.set(-0.15, 0.91, 0);
+        cabin.castShadow = true;
+        group.add(cabin);
+
+        for (const z of [-0.34, 0.34]) {
+          const headlight = new THREE.Mesh(carLightGeometry, headlightMaterial);
+          headlight.position.set(1.22, 0.48, z);
+          group.add(headlight);
+          const taillight = new THREE.Mesh(carLightGeometry, taillightMaterial);
+          taillight.position.set(-1.22, 0.48, z);
+          group.add(taillight);
+        }
+
+        const axis = rng() > 0.5 ? 'x' : 'z';
+        const road = roadCoords[Math.floor(rng() * roadCoords.length)];
+        const direction = rng() > 0.5 ? 1 : -1;
+        const lane = (rng() > 0.5 ? 1 : -1) * 1.6;
+        const along = (rng() - 0.5) * (CITY_SPAN - 10);
+        const car = { group, axis, road, lane, direction, along, speed: 5 + rng() * 7 };
+
+        if (axis === 'x') {
+          group.position.set(along, 0.05, road + lane);
+          group.rotation.y = direction > 0 ? 0 : Math.PI;
+        } else {
+          group.position.set(road + lane, 0.05, along);
+          group.rotation.y = direction > 0 ? -Math.PI / 2 : Math.PI / 2;
+        }
+
+        cityGroup.add(group);
+        cars.push(car);
+      }
+
+      seedLabel.textContent = `SEED ${seed.toString(16).toUpperCase().padStart(8, '0')}`;
+      buildingCountLabel.textContent = buildingData.length;
+      applyMode();
+      drawMinimap();
+    }
+
+    function applyMode() {
+      const background = isNight ? 0x06101c : 0x8ba6b3;
+      scene.background.set(background);
+      scene.fog.color.set(background);
+      scene.fog.density = isNight ? 0.0019 : 0.0012;
+
+      hemisphere.color.set(isNight ? 0x7ea6d8 : 0xc4e2f2);
+      hemisphere.groundColor.set(isNight ? 0x101522 : 0x52616a);
+      hemisphere.intensity = isNight ? 0.75 : 1.65;
+      sun.color.set(isNight ? 0xffc18f : 0xfff1d6);
+      sun.intensity = isNight ? 1.25 : 2.8;
+      fillLight.intensity = isNight ? 0.55 : 0.8;
+      heroLight.intensity = isNight ? 28 : 6;
+      renderer.toneMappingExposure = isNight ? 1.15 : 1.0;
+
+      stars.visible = isNight;
+      moon.visible = isNight;
+      if (windowMaterial) windowMaterial.color.set(isNight ? 0xffffff : 0x8b9ba0);
+      if (lampMaterial) lampMaterial.emissiveIntensity = isNight ? 2.8 : 0.45;
+      if (beaconMaterial) beaconMaterial.emissiveIntensity = isNight ? 3.2 : 1.0;
+      modeButton.textContent = isNight ? '☀ DAYLIGHT' : '☾ NIGHT MODE';
+    }
+
+    function resetCamera() {
+      camera.position.set(68, 38, 86);
+      const direction = new THREE.Vector3(0, 18, 0).sub(camera.position).normalize();
+      yaw = Math.atan2(-direction.x, -direction.z);
+      pitch = Math.asin(direction.y);
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      velocity.set(0, 0, 0);
+    }
+
+    function updateFlight(dt) {
+      const forward = new THREE.Vector3(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch)
+      );
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const desired = new THREE.Vector3();
+
+      if (keys.KeyW) desired.add(forward);
+      if (keys.KeyS) desired.sub(forward);
+      if (keys.KeyD) desired.add(right);
+      if (keys.KeyA) desired.sub(right);
+      if (keys.KeyE || keys.Space) desired.y += 1;
+      if (keys.KeyQ || keys.ControlLeft) desired.y -= 1;
+
+      if (desired.lengthSq() > 0) desired.normalize();
+      const boosting = keys.ShiftLeft || keys.ShiftRight;
+      desired.multiplyScalar(boosting ? 36 : 14);
+      velocity.lerp(desired, 1 - Math.exp(-dt * 7));
+      camera.position.addScaledVector(velocity, dt);
+
+      const limit = 170;
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -limit, limit);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -limit, limit);
+      if (camera.position.y < 2.2) {
+        camera.position.y = 2.2;
+        if (velocity.y < 0) velocity.y = 0;
+      }
+      if (camera.position.y > 120) {
+        camera.position.y = 120;
+        if (velocity.y > 0) velocity.y = 0;
+      }
+
+      camera.rotation.set(pitch, yaw, 0);
+    }
+
+    function updateCars(dt) {
+      for (const car of cars) {
+        car.along += car.direction * car.speed * dt;
+        if (car.along > CITY_SPAN / 2 + 12) car.along = -CITY_SPAN / 2 - 12;
+        if (car.along < -CITY_SPAN / 2 - 12) car.along = CITY_SPAN / 2 + 12;
+        if (car.axis === 'x') car.group.position.x = car.along;
+        else car.group.position.z = car.along;
+      }
+    }
+
+    function drawMinimap() {
+      const size = 180;
+      const center = size / 2;
+      const scale = 150 / (CITY_SPAN + 45);
+      mapCtx.clearRect(0, 0, size, size);
+      mapCtx.fillStyle = '#07131d';
+      mapCtx.fillRect(0, 0, size, size);
+
+      mapCtx.strokeStyle = 'rgba(108, 170, 180, 0.08)';
+      mapCtx.lineWidth = 1;
+      for (let i = 0; i <= 6; i++) {
+        const p = 15 + i * 25;
+        mapCtx.beginPath();
+        mapCtx.moveTo(p, 15);
+        mapCtx.lineTo(p, 165);
+        mapCtx.stroke();
+        mapCtx.beginPath();
+        mapCtx.moveTo(15, p);
+        mapCtx.lineTo(165, p);
+        mapCtx.stroke();
+      }
+
+      mapCtx.strokeStyle = 'rgba(100, 151, 164, 0.28)';
+      mapCtx.lineWidth = ROAD * scale;
+      for (const coordinate of roadCoords) {
+        const p = center + coordinate * scale;
+        mapCtx.beginPath();
+        mapCtx.moveTo(center - CITY_SPAN / 2 * scale, p);
+        mapCtx.lineTo(center + CITY_SPAN / 2 * scale, p);
+        mapCtx.stroke();
+        mapCtx.beginPath();
+        mapCtx.moveTo(p, center - CITY_SPAN / 2 * scale);
+        mapCtx.lineTo(p, center + CITY_SPAN / 2 * scale);
+        mapCtx.stroke();
+      }
+
+      for (const building of buildingData) {
+        const x = center + building.x * scale;
+        const y = center + building.z * scale;
+        const w = building.w * scale;
+        const d = building.d * scale;
+        mapCtx.fillStyle = building.h > 35 ? 'rgba(103, 205, 204, 0.72)' : 'rgba(76, 137, 153, 0.52)';
+        mapCtx.fillRect(x - w / 2, y - d / 2, w, d);
+      }
+
+      const forwardX = -Math.sin(yaw) * Math.cos(pitch);
+      const forwardZ = -Math.cos(yaw) * Math.cos(pitch);
+      const px = center + camera.position.x * scale;
+      const py = center + camera.position.z * scale;
+      mapCtx.strokeStyle = '#8cf5e8';
+      mapCtx.lineWidth = 1.5;
+      mapCtx.beginPath();
+      mapCtx.moveTo(px, py);
+      mapCtx.lineTo(px + forwardX * 15, py + forwardZ * 15);
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#8cf5e8';
+      mapCtx.beginPath();
+      mapCtx.arc(px, py, 3, 0, Math.PI * 2);
+      mapCtx.fill();
+    }
+
+    let toastTimeout;
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    const movementCodes = new Set([
+      'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
+      'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft'
+    ]);
+
+    window.addEventListener('keydown', (event) => {
+      keys[event.code] = true;
+      if (movementCodes.has(event.code)) event.preventDefault();
+      if (event.code === 'KeyR') resetCamera();
+      if (event.code === 'KeyN') {
+        isNight = !isNight;
+        applyMode();
+      }
+    });
+    window.addEventListener('keyup', (event) => { keys[event.code] = false; });
+    window.addEventListener('blur', () => {
+      for (const key in keys) keys[key] = false;
+    });
+
+    let dragging = false;
+    let dragMoved = 0;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    canvas.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || document.pointerLockElement === canvas) return;
+      dragging = true;
+      dragMoved = 0;
+      lastMouseX = event.clientX;
+      lastMouseY = event.clientY;
+    });
+
+    document.addEventListener('mousemove', (event) => {
+      let dx = 0;
+      let dy = 0;
+      if (document.pointerLockElement === canvas) {
+        dx = event.movementX || 0;
+        dy = event.movementY || 0;
+      } else if (dragging) {
+        dx = event.clientX - lastMouseX;
+        dy = event.clientY - lastMouseY;
+        lastMouseX = event.clientX;
+        lastMouseY = event.clientY;
+        dragMoved += Math.abs(dx) + Math.abs(dy);
+      } else {
+        return;
+      }
+      yaw -= dx * 0.0024;
+      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0024, -1.45, 1.45);
+    });
+
+    window.addEventListener('mouseup', () => { dragging = false; });
+    canvas.addEventListener('click', () => {
+      if (dragMoved < 5 && document.pointerLockElement !== canvas) {
+        try {
+          const request = canvas.requestPointerLock();
+          if (request && request.catch) request.catch(() => {});
+        } catch (error) {
+          // Drag-to-look remains available when pointer lock is unavailable.
+        }
+      }
+    });
+    document.addEventListener('pointerlockchange', () => { dragging = false; });
+
+    modeButton.addEventListener('click', () => {
+      isNight = !isNight;
+      applyMode();
+      showToast(isNight ? 'NIGHT CYCLE' : 'DAYLIGHT CYCLE');
+    });
+
+    newCityButton.addEventListener('click', () => {
+      currentSeed = (Math.random() * 0xffffffff) >>> 0;
+      generateCity(currentSeed);
+      resetCamera();
+      showToast(`NEW SECTOR · ${currentSeed.toString(16).toUpperCase().padStart(8, '0')}`);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastMapUpdate = 0;
+    function updateHUD() {
+      altitudeLabel.textContent = camera.position.y.toFixed(1);
+      positionLabel.textContent = `${camera.position.x.toFixed(0)} / ${camera.position.z.toFixed(0)}`;
+      speedLabel.textContent = velocity.length().toFixed(1);
+      const now = performance.now();
+      if (now - lastMapUpdate > 100) {
+        drawMinimap();
+        lastMapUpdate = now;
+      }
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      updateFlight(dt);
+      updateCars(dt);
+      if (beaconMaterial) {
+        beaconMaterial.emissiveIntensity = (isNight ? 3.2 : 1.0) + Math.sin(elapsed * 4) * 0.45;
+      }
+      stars.rotation.y = elapsed * 0.003;
+      updateHUD();
+      renderer.render(scene, camera);
+    }
+
+    generateCity(currentSeed);
+    resetCamera();
+    animate();
+    setTimeout(() => loading.classList.add('hidden'), 450);
+  </script>
+</body>
+</html>

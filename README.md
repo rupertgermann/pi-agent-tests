@@ -8,7 +8,7 @@ push to `main`. See [how to add a result](#updating-the-report).
 ## Mistral 5 Nano on OXIL
 
 [Open the demos and results](https://rupertgermann.github.io/pi-agent-tests/#oxil) ·
-[Run logs and setup](oxil.md) · [Compare both gardens with Qwen4](#mistral-5-nano-and-qwen4-with-a-10x-follow-up)
+[Run logs and setup](oxil.md) · [Compare City Explorer with Qwen4](#city-explorer) · [Compare both gardens with Qwen4](#mistral-5-nano-and-qwen4-with-a-10x-follow-up)
 
 Pi ran Mistral 5 Nano 95B-A7B Q3 locally on an Apple M2 Max with Thinking High
 on December 20, 2026. Time and output tokens cover each prompt through the
@@ -33,8 +33,8 @@ Most attributed runs follow the filename pattern
 provider before `.html`. For a direct LM Studio run, the app
 takes the agent's place.
 
-The [local City Explorer comparison](#local-qwen4-city-explorer) lists the
-eight Qwen4 runs separately, including two with rendering errors.
+The [City Explorer comparison](#city-explorer) covers 14 local HTML files
+and two attempts that hit the output limit before writing a file.
 
 | Demo | Agent or app | Model | Provider | Session start (UTC) |
 | --- | --- | --- | --- | --- |
@@ -300,46 +300,72 @@ lines, labels, and the asteroid belt.
 
 ## City Explorer
 
-### Local Qwen4 City Explorer
+### Local Qwen4 and Mistral 5 Nano
 
 On December 21, 2026, Pi 1.10.0 ran [two prompts](PROMPTS.md#city-explorer)
 on an Apple M2 Max with 96 GB of memory. **Original** reuses the brief
 from the Qwen 3.8 demo. **Harbor** adds a waterfront, bridges, districts,
 traffic, a day/night switch, visible controls and a repeatable seed.
 
-**Six of eight runs produced a flyable city in Chrome.** Harbor High and
-XHigh both reproduced the same building layout when given the same seed.
-High lets you type a seed directly and finished the HTML 85.6 seconds
-sooner than XHigh. Both failed outputs are saved unchanged as `.html.txt`
-so they stay out of the gallery.
+**At Low, both models used the same output limit.** Qwen4 finished the
+Original file in 239.8 s and Mistral in 357.6 s. On Harbor, Qwen4 wrote
+its file in 126.1 s, but the canvas stayed black. Mistral took 1,158.7 s
+and produced a flyable harbor with moving traffic and repeatable buildings.
 
-| Brief | Thinking | Chrome result | Time to HTML | Output tokens | Final reply |
-| --- | --- | --- | ---: | ---: | ---: |
-| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-off.html) | Off | Flight works, but A moves right and D moves left. | 38.7 s | 3,111 | 42.0 s |
-| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-low.html) | Low | Fly over a dark skyline with moving traffic. R builds a new city. | 239.8 s | 15,983 | 250.5 s |
-| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-high.html) | High | Flight and traffic work. Turn around after starting to see the skyline. | 167.0 s | 9,785 | 175.2 s |
-| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-xhigh.html.txt) | XHigh | Startup error in the building shader. Flight works, but the buildings are missing. | 318.2 s | 19,057 | 324.5 s |
-| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-off.html) | Off | Turn around to see the harbor. Traffic and lighting work. The random seed cannot be re-entered. | 161.4 s | 13,165 | 166.3 s |
-| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-low.html.txt) | Low | Startup error. The lighting code reads _c1 before initialization. The canvas stays black. | 126.1 s | 9,204 | 135.6 s |
-| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-high.html) | High | Drag to look around. Traffic, lighting and rebuilding from a typed seed work. | 313.5 s | 18,599 | 319.4 s |
-| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-xhigh.html) | XHigh | Click to fly. Traffic and lighting work. The default seed repeats on reload and R changes it. | 399.1 s | 23,511 | 474.7 s |
+| Brief | Model | Thinking | Output limit | Result | Time to HTML | Output tokens | Run end |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: |
+| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-low.html) | Qwen4 | Low | 32,768 | Fly over a dark skyline with moving traffic. R builds a new city. | 239.8 s | 15,983 | 250.5 s |
+| [Original](city-explorer/city-explorer--pi--mistral-5-nano-95b--original-low.html) | Mistral 5 Nano | Low | 32,768 | Click to fly. E and Q change altitude. The same URL seed reproduced the skyline. | 357.6 s | 15,211 | 427.2 s |
+| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-high.html) | Qwen4 | High | 32,768 | Flight and traffic work. Turn around after starting to see the skyline. | 167.0 s | 9,785 | 175.2 s |
+| [Original](city-explorer/city-explorer--pi--mistral-5-nano-95b--original-high.html) | Mistral 5 Nano | High | 65,536 | Click Enter the city to fly. Traffic moves and N generates a different skyline. | 939.5 s | 35,235 | 1,008.6 s |
+| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-off.html) | Qwen4 | Off | 32,768 | Flight works, but A moves right and D moves left. | 38.7 s | 3,111 | 42.0 s |
+| [Original](city-explorer/city-explorer--pi--qwen4-35b-a3b--original-xhigh.html.txt) | Qwen4 | XHigh | 32,768 | Startup error in the building shader. Flight works, but the buildings are missing. | 318.2 s | 19,057 | 324.5 s |
+| [Original](city-explorer/city-explorer--pi--mistral-5-nano-95b--original-max.html) | Mistral 5 Nano | Max | 65,536 | Fly with mouse look. N switches lighting and New City changes the layout. | 1,260.1 s | 45,058 | 1,270.7 s |
+| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-low.html.txt) | Qwen4 | Low | 32,768 | Startup error. The lighting code reads _c1 before initialization. The canvas stays black. | 126.1 s | 9,204 | 135.6 s |
+| [Harbor](city-explorer/city-explorer--pi--mistral-5-nano-95b--harbor-low.html) | Mistral 5 Nano | Low | 32,768 | Flight, traffic and the day/night switch work. The same seed recreated all 86 building meshes. | 1,158.7 s | 40,177 | 1,306.7 s |
+| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-high.html) | Qwen4 | High | 32,768 | Drag to look around. Traffic, lighting and rebuilding from a typed seed work. | 313.5 s | 18,599 | 319.4 s |
+| [Harbor](city-explorer/city-explorer--pi--mistral-5-nano-95b--harbor-high.html) | Mistral 5 Nano | High | 65,536 | Flight, traffic, lighting and typed seeds work. Clicking again while the pointer is locked triggers a capture error. | 1,185.2 s | 41,128 | 1,234.2 s |
+| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-off.html) | Qwen4 | Off | 32,768 | Turn around to see the harbor. Traffic and lighting work. The random seed cannot be re-entered. | 161.4 s | 13,165 | 166.3 s |
+| [Harbor](city-explorer/city-explorer--pi--qwen4-35b-a3b--harbor-xhigh.html) | Qwen4 | XHigh | 32,768 | Click to fly. Traffic and lighting work. The default seed repeats on reload and R changes it. | 399.1 s | 23,511 | 474.7 s |
+| [Harbor](city-explorer/city-explorer--pi--mistral-5-nano-95b--harbor-max.html) | Mistral 5 Nano | Max | 65,536 | Drag to look. Traffic and lighting work. The same seed reproduced all 113 buildings. | 1,888.1 s | 66,603 | 1,951.0 s |
+
+**The output limit changed for Mistral High and Max.** All Qwen4 runs and
+both Mistral Low runs used 65,536 tokens of context and up to 32,768 output
+tokens per response. With those limits, Mistral hit the ceiling before
+writing a file on Harbor High (831.236 s) and Original Max (763.463 s).
+The table gives the fresh attempts at 131,072 context and 65,536 output
+tokens for these two runs and the same larger limits for Original High and
+Harbor Max. The two initial attempts are included in the run records.
+
+Each run started in an empty folder with a fresh Pi session. Pi could
+only read, write and edit `index.html`. The [shared instruction](PROMPTS.md#city-explorer-setup)
+pinned Three.js r160. Pi had no browser or shell. All outputs are unchanged.
+Files that failed to show a city are preserved as `.html.txt` outside the gallery.
 
 Time to HTML and output tokens cover the request through the last successful
-file change, including reasoning and tool calls. Final reply measures from
-the same start through Pi’s answer. Model loading and browser checks are
-outside both times. The [run records](city-explorer/qwen4-runs.json) include
-UTC request times, exact timings, token counts and SHA-256 hashes.
+file change, including reasoning and tool calls across responses. Harbor Max
+used 66,603 tokens across six responses through the last edit. Run end
+measures from the same start through Pi’s final reply. Neither
+time includes model loading or browser checks. The [Qwen4 records](city-explorer/qwen4-runs.json) and
+[Mistral records](city-explorer/mistral-5-nano-runs.json) include UTC request
+times, exact timings, token counts and SHA-256 hashes.
 
-Each combination ran once in an empty folder with a fresh local llama.cpp
-b13171 server, Qwen4-35B-A3B Q4_K_M, 65,536 tokens of context and MTP 3.
-Pi could only read, write and edit `index.html`. It had no browser or shell.
-The [shared instruction](PROMPTS.md#city-explorer-setup) pinned Three.js r160.
+**Qwen4 35B-A3B Q4_K_M** used a fresh llama.cpp b13171 server with MTP 3
+for each run. Off disabled thinking and used temperature 0.7 with top-p 0.8.
+Low, High and XHigh used temperature 1.0, top-p 0.95 and an 8,192-token
+reasoning budget. High used the template default. Low and XHigh set the
+effort explicitly. Sampling had no fixed seed.
 
-Pi allowed up to 32,768 output tokens per response. Off disabled thinking and used
-temperature 0.7 with top-p 0.8. Low, High and XHigh used temperature 1.0,
-top-p 0.95 and an 8,192-token reasoning budget. High used the template
-default. Low and XHigh set the effort explicitly. Sampling had no fixed seed,
-so the results describe these individual runs.
+**Mistral 5 Nano 95B-A7B Q3** used [OXIL](oxil.md#city-explorer-output-limits)
+v0.1.10 on Metal 3. Pi sent the requested effort explicitly. OXIL stayed
+loaded within each set of limits and used its default sampling seed of 42.
+This seed controls model sampling, separate from the seed used to generate
+a city in the demo.
+
+Low and High are the shared profile names. Their reasoning budgets and
+tokenizers differ. Mistral always reasons and offers Max as its highest
+setting. Qwen4 also offers Off and calls its highest setting XHigh. Each
+row represents a single run on this Mac.
 
 ### Qwen 3.8 demo on Hetzner
 

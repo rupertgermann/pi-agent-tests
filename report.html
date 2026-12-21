@@ -1173,10 +1173,10 @@ if(!gardenRuns.length){
  $('#hosted-label').remove();
 }
 
-const standalone={
- 'breakout/breakout.html':{name:'Neon Breakout',variant:'2D',mate:'arcade',desc:'Smash bricks with the paddle. Click or press Space to launch the ball.',facts:[['Renderer','Canvas 2D'],['Starting lives','3']]},
- 'solar-system/solar-system.html':{name:'Solar System',variant:'Simulation',mate:'solar',desc:'Drag to pan, scroll to zoom and hover over a planet to see its details.',facts:[['Renderer','Canvas 2D'],['Days per second','0.1–2,000']]},
- 'space-shooter/index.html':{name:'Octopus Invaders',variant:'Game',mate:'arcade',prompt:'shooter',desc:'Dodge ink and upgrade your weapons as waves of octopuses approach.',facts:[['Renderer','Canvas 2D'],['Weapon tiers','4']]}
+const localRuns={
+ 'breakout/breakout.html':{name:'Neon Breakout',variant:'2D',mate:'arcade',prompt:'arcade',desc:'The first version had six levels. A second request added sound effects.'},
+ 'solar-system/solar-system.html':{name:'Solar System',variant:'Simulation',mate:'solar',prompt:'solar',desc:'One write produced the simulation. Drag to pan, scroll to zoom and hover over a planet for details.'},
+ 'space-shooter/index.html':{name:'Octopus Invaders',variant:'Game',mate:'arcade',prompt:'shooter',desc:'Pi hit the output limit, continued on request and fixed a background error after a browser check.'}
 };
 const more=[];
 for(const demo of data.demos){
@@ -1210,8 +1210,10 @@ for(const demo of data.demos){
    cards[id]={...qwen,name:garden,variant:'10x · 128k',thinking:'High',prompt:'garden10x',
      desc:'The follow-up rendered the missing pagoda and trees, and added a waterfall and bridge.',facts:[...runFacts(elapsed,output),['Static voxels',voxels]],
      mate:oxilByPrompt.garden10x??'high'};
+ }else if(localRuns[file]&&model==='Qwen4-35B-A3B-Q4_K_M-128k'){
+   cards[id]={...localRuns[file],...qwen,source:qwen.source+' · 128k',thinking:'High',facts:demo.timings??[]};
  }else{
-   cards[id]=standalone[file]?{...standalone[file],source:file}:{name:title,model,variant,source:[agent,provider].filter(Boolean).join(' · '),
+   cards[id]={name:title,model,variant,source:[agent,provider].filter(Boolean).join(' · '),
      desc:file,facts:date?[['Session (UTC)',date]]:[],mate:data.demos.find(d=>d.project===project&&d.id!==id)?.id??siblings[0]??'off'};
  }
  siblings.push(id);
@@ -1498,7 +1500,11 @@ const cityAttempts=[
  ['Second attempt · Skill in the prompt','Aug 23, 11:50'],
  ['Third attempt · Skill launched first','Aug 23, 11:51 · Pi started with the to-tickets skill.']
 ];
-const shooterDemo=data.demos.find(d=>d.file==='space-shooter/index.html');
+const localDemo=prompt=>data.demos.find(d=>localRuns[d.file]?.prompt===prompt);
+function localRunNote(prompt){
+ const demo=localDemo(prompt);
+ return demo?`<br>Dec 13, ${esc(demo.date.slice(11))} · Qwen4 35B · Local llama.cpp · 128k · Thinking High`:'';
+}
 const projects=[
  {id:'prompt-garden',name:'Voxel gardens',icon:'flower',pair:'off,high',compare:'Compare Off and High',entries:[
   {title:'Shared starting prompt',body:prompts.garden,items:['sakura1','sakura','off','high',...gardenRuns.map(r=>r.id).filter(id=>id&&id!=='off'&&id!=='high')],
@@ -1513,14 +1519,14 @@ const projects=[
    meta:'Mistral 5 Nano on OXIL and Qwen4 35B on llama.cpp · Thinking High · Dec 20'}]:[])
  ]},
  {id:'prompt-solar',name:'Solar System',icon:'orbit',pair:'solar,orbit',entries:[
-  {title:'Pi · Single HTML file',body:prompts.solar,items:['solar',oxilByPrompt.solar].filter(Boolean),
-   meta:'Qwen 3.8 27B · Aug 18, 21:41 (IQ3_XXS) and 21:54 (Q4_K_M). The second run produced this demo.'+
+  {title:'Pi · Single HTML file',body:prompts.solar,items:['solar',localDemo('solar')?.id,oxilByPrompt.solar].filter(Boolean),
+   meta:'Qwen 3.8 27B · Aug 18, 21:41 (IQ3_XXS) and 21:54 (Q4_K_M). The second run produced the top-down demo.'+localRunNote('solar')+
     (oxilRuns.length?'<br>Dec 20 · Mistral 5 Nano on OXIL · <a class="source" href="#oxil">Test results</a>':'')},
   {title:'LM Studio · Open format',body:prompts.orbit,items:['orbit'],
    meta:'Qwen 3.8 27B · Q4_K_M · Aug 18, 15:39'}
  ]},
- {id:'prompt-game',name:'AFTERGLOW',icon:'game',pair:'arcade,blender',entries:[
-  {title:'Original 2D game',body:prompts.arcade,items:['arcade'],meta:'GPT-6.1-sol · Oct 2, 12:11 · Archived at commit 44e4462'},
+ {id:'prompt-game',name:'Breakout',icon:'game',pair:'arcade,blender',entries:[
+  {title:'Original 2D game',body:prompts.arcade,items:['arcade',localDemo('arcade')?.id].filter(Boolean),meta:'GPT-6.1-sol · Oct 2, 12:11 · Archived at commit 44e4462'+localRunNote('arcade')},
   {title:'3D rewrite',body:prompts.blender,items:['blender'],meta:'GPT-6.1-sol · Oct 3, 13:33 · Follow-up to the 2D game'}
  ]},
  {id:'prompt-city',name:'City Explorer',icon:'city',entries:prompts.city.map((body,i)=>({
@@ -1529,8 +1535,8 @@ const projects=[
   body,items:i===2?['city']:[]
  }))},
  {id:'prompt-shoot',name:'Octopus Invaders',icon:'code',entries:[
-  {title:'Space Shooter',body:prompts.shooter,items:shooterDemo?[shooterDemo.id]:[],
-   meta:'Qwen 3.8 27B · Hetzner · Aug 28, 16:16 and Aug 29, 13:29. The second run used to-tickets and produced a <button class="source" data-text="test">test draft</button>.',
+  {title:'Space Shooter',body:prompts.shooter,items:[localDemo('shooter')?.id].filter(Boolean),
+   meta:'Qwen 3.8 27B · Hetzner · Aug 28, 16:16 and Aug 29, 13:29. The second run used to-tickets and produced a <button class="source" data-text="test">test draft</button>.'+localRunNote('shooter'),
    source:'<a class="source" href="https://gist.github.com/sudoingX/d2df91b5efa8f21c315501133fe22d33" target="_blank" rel="noopener">Original by sudoingX</a>'}
  ]}
 ];
@@ -1806,7 +1812,9 @@ document.addEventListener('click',e=>{
  if(d.prompt){
   const {name,prompt,label}=cards[d.prompt];
   const body=prompt==='city'?prompts.city[2]:prompts[prompt];
-  openModal('text','Original prompt',briefMarkup({title:name,body,meta:esc(label),items:[d.prompt]}));
+  const timing=cards[d.prompt].facts.some(([k])=>k==='Pi time')?
+   '<br>Pi time excludes waits for user input. Elapsed includes those waits. Both end at the last file change.':'';
+  openModal('text','Original prompt',briefMarkup({title:name,body,meta:esc(label)+timing,items:[d.prompt]}));
  }
  if(d.text)showText(d.text);
  if(d.mode)showView(d.mode==='live');

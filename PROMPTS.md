@@ -7,14 +7,14 @@ the instructions Pi inserts when a skill runs are omitted.
 
 | Project | What the prompt started |
 | --- | --- |
-| [Solar System](#solar-system) | Three local Pi runs with the same prompt |
+| [Solar System](#solar-system) | Four local Pi runs with the same prompt |
 | [City Explorer](#city-explorer) | Three attempts, including the run that produced tickets #1–#5 |
-| [AFTERGLOW](#afterglow) | The original 2D game and the 3D rewrite |
+| [AFTERGLOW](#afterglow) | The original 2D game, its 3D rewrite and Neon Breakout |
 | [Sakura Sanctuary](#sakura-sanctuary) | GPT-6.1-sol's original voxel garden |
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4, four Hetzner models and local Mistral 5 Nano using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
 | [Voxel Pagoda Garden 10x](#voxel-pagoda-garden-10x) | An open-ended follow-up in the Mistral 5 Nano and Qwen4 128k sessions |
-| [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
+| [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in three runs |
 
 The [Solar System 2 prompt](#solar-system-2) comes from LM Studio and is
 included for comparison.
@@ -24,6 +24,9 @@ included for comparison.
 On 2026-08-18, Pi ran Qwen 3.8 27B via llama.cpp twice with this prompt.
 The 21:41 run used IQ3_XXS. The 21:54 run used Q4_K_M and produced the
 [top-down demo](solar-system/solar-system--pi--qwen3.8-27b.html).
+
+On 2026-12-13 at 20:11, local Qwen4 35B with Thinking High and 128k
+context produced [Solar System Simulation](solar-system/solar-system.html).
 
 On 2026-12-20, Pi ran Mistral 5 Nano 95B via OXIL with the same prompt.
 The session started at 19:51 and received the request at 21:07. It produced
@@ -70,7 +73,7 @@ create city explorer with three.js where i can fly around. city should be genera
 
 ## AFTERGLOW
 
-Both Breakout sessions used Pi with OpenAI's `gpt-6.1-sol`.
+Both October sessions used Pi with OpenAI's `gpt-6.1-sol`.
 
 **2026-10-02 12:11** · Original 2D game
 
@@ -81,6 +84,10 @@ create a cool breakout game in one html file that i can play in my browser
 The first session ran in a different project directory. Replaying its
 successful write and edit reproduces `breakout.html` in commit `44e4462`
 byte for byte.
+
+On **2026-12-13 at 20:03**, local Qwen4 35B with Thinking High and 128k
+context received the same 2D prompt. A follow-up, `add sound effects`,
+produced the final [Neon Breakout](breakout/breakout.html).
 
 **2026-10-03 13:33** · [3D rewrite](breakout/breakout--pi--gpt-6.1-sol.html)
 
@@ -185,8 +192,12 @@ as a coding benchmark on 2026-03-14.
 
 Pi received the same Octopus Invaders brief on **2026-08-28 16:16** and
 **2026-08-29 13:29**, both times with Qwen 3.8 27B via Hetzner. The second
-run used the `to-tickets` skill. See the [test draft](space-shooter.test.mjs)
-and the [playable demo](space-shooter/index.html).
+run used the `to-tickets` skill and produced a [test draft](space-shooter.test.mjs).
+
+On **2026-12-13 at 19:34**, local Qwen4 35B with Thinking High and 128k
+context received the same prompt. After `continue` and a follow-up bug
+report it produced the [playable demo](space-shooter/index.html).
+See [timings for all three December runs](README.md#local-qwen4-runs-with-128k-context).
 
 ```text
 build a space shooter game with vanilla JavaScript and canvas. no libraries. no frameworks. multi-file project structure.

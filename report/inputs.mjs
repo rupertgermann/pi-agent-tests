@@ -19,7 +19,7 @@ const projects = new Map([
   ['Solar System', ['solar']], ['Solar System 2', ['orbit']], ['AFTERGLOW', ['arcade', 'blender']],
   ['Sakura Sanctuary', ['garden']], ['Voxel Pagoda Garden Ultra', ['ultra']],
   ['Voxel Pagoda Garden 10x', ['garden10x']],
-  ['Pac-Man', ['pac']], ['Space Shooter', ['shooter']],
+  ['Space Shooter', ['shooter']],
 ]);
 
 const plain = cell => cell.text.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');

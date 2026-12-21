@@ -36,7 +36,7 @@ test('the published page and a rebuild with new results work offline', async t =
   const {files, readSource, ...base} = inputs();
   const ids = await page.locator('.card [data-open]').evaluateAll(links => links.map(link => link.dataset.open));
   const reportData = await page.locator('#report-data').evaluate(e => JSON.parse(e.textContent));
-  const expected = [...Object.keys(reportData.entries).filter(id => id !== 'pac'), ...reportData.demos.map(d => d.id)];
+  const expected = [...Object.keys(reportData.entries), ...reportData.demos.map(d => d.id)];
   assert.deepEqual([...ids].sort(), expected.sort());
   assert.equal(await page.locator('#demo-count').textContent(), String(ids.length));
   assert.equal(await page.locator('.card img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth > 0).length), ids.length);

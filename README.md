@@ -55,7 +55,7 @@ takes the agent's place.
 | [Voxel Pagoda Garden 10x · Qwen4 High 128k](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html) | Pi | `Qwen4-35B-A3B-Q4_K_M` | Local llama.cpp (`qwen4-local`) | 2026-12-20 23:17 |
 
 Other demos include [Solar System Simulation](solar-system/solar-system.html),
-[Neon Breakout](breakout/breakout.html), [Pac-Man](pacman/pacman.html)
+[Neon Breakout](breakout/breakout.html)
 and [Octopus Invaders](space-shooter/index.html).
 
 The solar demos and Sakura Sanctuary work offline. City Explorer and

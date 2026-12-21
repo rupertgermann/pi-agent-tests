@@ -14,7 +14,6 @@ the instructions Pi inserts when a skill runs are omitted.
 | [Voxel Pagoda Garden](#voxel-pagoda-garden) | Local Qwen4, four Hetzner models and local Mistral 5 Nano using the same garden prompt |
 | [Voxel Pagoda Garden Ultra](#voxel-pagoda-garden-ultra) | A new file with smaller voxels, requested in the Thinking High session |
 | [Voxel Pagoda Garden 10x](#voxel-pagoda-garden-10x) | An open-ended follow-up in the Mistral 5 Nano and Qwen4 128k sessions |
-| [Pac-Man](#pac-man) | An early attempt and a later playable demo |
 | [Space Shooter](#space-shooter) | The full Octopus Invaders brief, used in two runs |
 
 The [Solar System 2 prompt](#solar-system-2) comes from LM Studio and is
@@ -177,17 +176,6 @@ on local llama.cpp (`qwen4-local`) with a 128k window. It also replaced its
 [first garden](voxel-pagoda-garden/voxel-pagoda-garden--pi--qwen4-35b-a3b--thinking-high-128k.html)
 in place with a [10x version](voxel-pagoda-garden/voxel-pagoda-garden-10x--pi--qwen4-35b-a3b--thinking-high-128k.html).
 See the [comparison of both models](README.md#mistral-5-nano-and-qwen4-with-a-10x-follow-up).
-
-## Pac-Man
-
-**2026-08-20 16:02** · Pi · Hetzner Qwen 3.8 27B
-
-The session contains the request but no successful file write. A later
-run produced the [playable demo](pacman/pacman.html).
-
-```text
-create a pacman clone in one html file with no dependencies
-```
 
 ## Space Shooter
 

@@ -497,6 +497,11 @@ URL-hash lighting presets, and offline loading:
 
 ## Voxel Pagoda Garden
 
+On December 23, Pi ran [Muse Glimmer 1.5 30B INT4 and Qwen4 on Splash](muse-glimmer.md)
+at 64k and 128k. Qwen4 finished first in 23 of 24 text comparisons and
+all six garden pairs. [Explore the timings and compare the gardens](https://rupertgermann.github.io/pi-agent-tests/#glimmer)
+or [view the original screenshots and both Glimmer repairs](voxel-pagoda-garden/glimmer-splash-m2-max/README.md).
+
 Pi used the [same prompt](PROMPTS.md#sakura-sanctuary) and local Qwen4
 model for the Off and High gardens. [Ultra](#voxel-pagoda-garden-ultra)
 extends the High version with a second prompt. On December 20, Mistral 5

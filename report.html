@@ -170,6 +170,13 @@ td small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .key:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin:0 7px 2px 0}
 .legend{display:flex;gap:20px;font-size:14px}
 #city-runs .legend{flex-wrap:wrap;row-gap:6px}
+#glimmer .legend{flex-wrap:wrap;gap:6px 18px}
+#glimmer .paired-bars strong{min-width:4.7em}
+#glimmer .difference{gap:10px 18px}
+#glimmer .downloads{gap:10px 20px;flex-wrap:wrap;margin-top:12px}
+#glimmer .downloads a{font-size:14px}
+#glimmer code{overflow-wrap:anywhere}
+.subnav{overflow-x:auto;scrollbar-width:thin}
 #city-runs :is(th,th button,h2){text-wrap:balance}
 #city-charts .paired-bars strong{display:block;width:5.7em;text-align:right}
 #city-charts .paired-bars small{display:block;color:var(--muted)}
@@ -482,7 +489,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  <section id="results">
   <div class="hero flex between">
    <div><h1>Benchmark results</h1>
-   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span></div></div>
+   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><a class="source" href="#glimmer">Glimmer vs Qwen4 on Splash →</a></span></div></div>
    <div class="actions">
     <label class="select"><select id="filter" aria-label="Filter by collection"><option value="all">All collections</option></select><span data-i="down"></span></label>
     <button class="btn primary" data-compare="off,high" data-i="split">Compare demos</button>
@@ -492,10 +499,11 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  </section>
  <section id="benchmarks" hidden>
   <div class="hero flex between">
-   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
+   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>Splash</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
    <button id="toggle-details" class="btn small" aria-controls="metrics" data-i="expand"><span>Expand all details</span></button>
   </div>
   <nav class="subnav" aria-label="Benchmark sections">
+   <a href="#glimmer" data-i="bars">Glimmer</a>
    <a href="#oxil" data-i="orbit">Mistral 5 Nano</a>
    <a href="#city-runs" data-i="city">City Explorer</a>
    <a href="#qwen4" data-i="bars">Qwen4</a>
@@ -1057,11 +1065,56 @@ const fmt=(n,f=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:f,max
   "blender": "breakout/breakout--pi--gpt-6.1-sol.html",
   "city": "city-explorer/city-explorer--pi--qwen3.8-27b.html"
  },
- "date": "2026-12-13",
+ "date": "2026-12-23",
  "demos": [],
  "briefs": [],
  "auditFollowUp": {"context":"128k","limit":32768,"output":10933},
  "series": [
+  {
+   "file": "muse-glimmer.md",
+   "title": "Pi time for four complete answers",
+   "headers": ["Context", "Thinking", "Glimmer time (s)", "Qwen4 time (s)", "Glimmer output", "Qwen4 output", "Glimmer (tok/s)", "Qwen4 (tok/s)"],
+   "rows": [
+    ["64k", "Off", "67.3", "32.1", "3,873", "3,916", "57.6", "122.1"],
+    ["64k", "Low", "118.1", "109.5", "5,630", "12,872", "47.7", "117.6"],
+    ["64k", "High", "291.5", "176.0", "13,405", "20,412", "46.0", "116.0"],
+    ["128k", "Off", "80.1", "32.1", "3,392", "4,018", "42.4", "125.1"],
+    ["128k", "Low", "95.8", "70.7", "3,992", "7,847", "41.7", "111.0"],
+    ["128k", "High", "256.5", "180.2", "12,264", "21,649", "47.8", "120.1"]
+   ]
+  },
+  {
+   "file": "muse-glimmer.md",
+   "title": "Splash API decode speed",
+   "headers": ["Thinking", "Glimmer 64k (tok/s)", "Qwen4 64k (tok/s)", "Glimmer 128k (tok/s)", "Qwen4 128k (tok/s)"],
+   "rows": [
+    ["Off", "66.3", "127.3", "60.0", "136.0"],
+    ["Low", "40.5", "138.7", "37.7", "136.4"],
+    ["High", "49.8", "114.5", "47.3", "120.3"]
+   ]
+  },
+  {
+   "file": "muse-glimmer.md",
+   "title": "Voxel Pagoda Garden",
+   "headers": ["Context", "Thinking", "Glimmer HTML (s)", "Qwen4 HTML (s)", "Glimmer final (s)", "Qwen4 final (s)", "Glimmer output", "Qwen4 output"],
+   "rows": [
+    ["64k", "Off", "115.8", "84.5", "124.6", "95.9", "5,693", "13,903"],
+    ["64k", "Low", "114.9", "97.4", "125.5", "111.5", "5,711", "10,354"],
+    ["64k", "High", "347.6", "185.4", "418.2", "197.3", "14,415", "20,625"],
+    ["128k", "Off", "127.3", "73.7", "140.5", "82.5", "7,256", "10,802"],
+    ["128k", "Low", "151.0", "65.7", "161.5", "73.3", "8,708", "8,487"],
+    ["128k", "High", "312.3", "185.5", "322.2", "193.1", "13,668", "17,783"]
+   ]
+  },
+  {
+   "file": "muse-glimmer.md",
+   "title": "Which DFlash-2 assistant to use",
+   "headers": ["Assistant checkpoint", "Off (tok/s)", "Low (tok/s)", "High (tok/s)", "Aggregate decode (tok/s)", "Drafts accepted", "File size"],
+   "rows": [
+    ["BF16", "61.6", "43.7", "55.1", "46.61", "39.46%", "5.54 GB"],
+    ["INT4", "59.7", "41.2", "49.2", "43.78", "38.24%", "1.75 GB"]
+   ]
+  },
   {
    "file": "llama.cpp.md",
    "title": "Output and reasoning budgets",
@@ -1189,9 +1242,33 @@ const localRuns={
  'solar-system/solar-system.html':{name:'Solar System',variant:'Simulation',mate:'solar',prompt:'solar',desc:'One write produced the simulation. Drag to pan, scroll to zoom and hover over a planet for details.'},
  'space-shooter/index.html':{name:'Octopus Invaders',variant:'Game',mate:'arcade',prompt:'shooter',desc:'Pi hit the output limit, continued on request and fixed a background error after a browser check.'}
 };
+const glimmerTables=data.series.filter(t=>t.file==='muse-glimmer.md');
+const splashDemos=data.demos.filter(d=>d.file.startsWith('voxel-pagoda-garden/glimmer-splash-m2-max/'));
+const splashPairs=(glimmerTables.find(t=>t.title==='Voxel Pagoda Garden')?.rows??[]).map(row=>{
+ const [context,thinking]=row;
+ const suffix=`--splash-${context}-${thinking.toLowerCase()}`;
+ const find=(model,fixed='')=>splashDemos.find(d=>d.file.endsWith(`--${model}${suffix}${fixed}.html`))?.id;
+ const glimmer='muse-glimmer-1.5-30b-int4';
+ return {row,context,thinking,ids:[find(glimmer),find('qwen4-35b-a3b')],fixed:find(glimmer,'-fixed')};
+});
+const splashIds=splashPairs.flatMap(p=>p.ids).concat(splashPairs.map(p=>p.fixed)).filter(Boolean);
 const more=[];
 for(const demo of data.demos){
  const {id,file,project,title,agent,model,variant,provider,date}=demo;
+ const pair=splashPairs.find(p=>p.ids.includes(id)||p.fixed===id);
+ if(pair){
+   const {row,context,thinking,ids,fixed}=pair;
+   const repaired=id===fixed;
+   const i=Number(id===ids[1]);
+   const desc=repaired?'Edited after timing. Compare with the failed original.':
+     !i&&fixed?(context==='64k'?'Black voxels. The materials expected missing vertex colors.':'Almost no geometry. A destructuring error discarded the garden.'):
+     !i?'The colored pagoda is visible. Zoom out to see more of the garden.':'Chrome displayed the pagoda and the surrounding garden.';
+   cards[id]={name:garden,variant:repaired?'Repaired':context,thinking,model:i?qwen.model:'Muse Glimmer 1.5 30B INT4',
+     source:`Pi · Splash · DFlash-2 · ${context}`,prompt:'garden',desc,
+     facts:repaired?[['Timing','Excluded']]:[...runFacts(row[2+i],row[6+i]),['Final reply',row[4+i]+' s']],
+     mate:repaired?ids[0]:ids[1-i]??'high'};
+   continue;
+ }
  const city=cityDemos.find(r=>r.id===id);
  if(city){
    const {key,variant,thinking,result,elapsed,output,final}=city;
@@ -1244,6 +1321,7 @@ if(oxilRuns.length){
  groups.unshift(['mistral','Mistral 5 Nano · Solar and gardens','orbit',oxilRuns.map(r=>r.id)]);
  $('.hero [data-compare]').dataset.compare=gardenPair.join(',');
 }
+if(splashIds.length)groups.splice(oxilRuns.length?1:0,0,['splash','Glimmer and Qwen4 · Splash','cube',splashIds,'garden']);
 if(more.length)groups.push(['more','More results','layers',more]);
 const choices=groups.flatMap(([, , , items])=>items);
 $('#demo-count').textContent=choices.length;
@@ -1282,6 +1360,7 @@ for(const [id,title,symbol,items,prompt] of groups){
   $('#gallery').insertAdjacentHTML('beforeend',`<section class="group" data-group="${id}">
    <div class="group-head flex">${icon(symbol)}<h2>${title}</h2><span class="by">${items.length} result${items.length===1?'':'s'}</span>
    ${id==='cities'&&cityRuns.length?'<a class="bare blue" href="#city-runs">City results and timings →</a>':''}
+   ${id==='splash'?'<a class="bare blue" href="#glimmer">Pi timings and visual checks →</a>':''}
    ${id==='mistral'?'<a class="bare blue" href="#oxil">Test results and timings →</a>':''}
    ${id==='gardens'&&gardenRuns.length?'<a class="bare blue" href="#hetzner">Hetzner results →</a>':''}
    ${prompt?`<button class="bare" data-text="${prompt}">${icon('terminal')}Prompts</button>`:""}</div>
@@ -1456,7 +1535,66 @@ function hetznerPanel(){
  </section>`;
 }
 
+function splashCharts(metric){
+ const pi=glimmerTables.find(t=>t.title==='Pi time for four complete answers');
+ const offset=metric==='final'?4:2;
+ const pairs=splashPairs.map(pair=>{
+   const row=metric==='pi'?pi.rows.find(r=>r[0]===pair.context&&r[1]===pair.thinking):pair.row;
+   return {...pair,values:row.slice(offset,offset+2).map(Number)};
+ });
+ const longest=Math.max(...pairs.flatMap(p=>p.values));
+ const label={final:'Garden through final reply',html:'Garden through last edit',pi:'Four Pi answers'}[metric];
+ return ['64k','128k'].map(context=>{
+   const rows=pairs.filter(p=>p.context===context);
+   const bars=rows.map(({thinking,values,fixed})=>`<div class="paired-bars"><b>${esc(thinking)}</b>${values.map((v,i)=>`
+     <i class="${i?'alt':''}" aria-hidden="true" style="--pct:${100*v/longest}%"></i>
+     <strong${!i&&fixed&&metric!=='pi'?' style="color:var(--amber)" title="Glimmer original failed the visual check"':''}><span class="sr-only">${i?'Qwen4':'Glimmer'} </span>${fmt(v,1)} s</strong>`).join('')}</div>`).join('');
+   const links=rows.filter(p=>p.ids.every(Boolean)).map(p=>`<button class="bare blue" data-compare="${p.ids.join(',')}" aria-label="Compare ${context} ${p.thinking} gardens">${icon('split')}${p.thinking}</button>`).join('');
+   return `<div class="graph"><h3>${context} context</h3><p>${label} · lower is faster</p>${bars}
+     ${links?`<div class="difference"><span>Compare gardens</span>${links}</div>`:''}</div>`;
+ }).join('');
+}
+function glimmerPanel(){
+ const charts=splashPairs.length&&glimmerTables.some(t=>t.title==='Pi time for four complete answers');
+ const fixes=splashPairs.filter(p=>p.fixed&&p.ids[0]).map(p=>`<button class="bare blue" data-compare="${p.ids[0]},${p.fixed}">${icon('split')}${p.context} ${p.thinking} · original and repair</button>`).join('');
+ const files=(data.glimmerFiles??[]).map(({name,text})=>{
+   const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+   return `<a class="source" href="${url}" download="${esc(name)}">${esc(name)}</a>`;
+ }).join('');
+ return `<section class="panel" id="glimmer">
+  <div class="panel-head"><div><h2>Muse Glimmer 1.5 30B INT4 vs Qwen4 35B-A3B</h2>
+   <p>Pi 1.10.0 · Splash 1.9.1-m1 · DFlash-2 · M2 Max, 96 GB · December 23, 2026</p></div>
+   <a class="btn small" href="#prompt-garden">${icon('terminal')}Garden prompt</a></div>
+  <p class="explain"><strong>Qwen4 finished first in 23 of 24 text comparisons and all six garden pairs.</strong> Glimmer’s one lead came on the 64k Low TypeScript audit, at 49.4 s against 52.8 s.</p>
+  <div class="summary-grid">
+   ${summary('24 Pi text answers','15m 09s vs 10m 01s','Glimmer and Qwen4 · 42,556 vs 70,714 output tokens')}
+   ${summary('Six Voxel Pagoda Gardens','21m 33s vs 12m 34s','Glimmer and Qwen4 · 55,451 vs 81,954 output tokens')}
+   ${summary('Visible, colored gardens','4 of 6 vs 6 of 6','Glimmer and Qwen4 · originals only','limit')}
+  </div>
+  ${charts?`<div class="panel-head"><div class="legend"><span class="key">Glimmer · INT4</span><span class="key alt">Qwen4 · Q4_K_M</span></div>
+   <label class="select"><select id="splash-metric" aria-label="Splash timing">
+    <option value="final">Garden · final reply</option><option value="html">Garden · last HTML edit</option><option value="pi">Pi · four text answers</option>
+   </select>${icon('down')}</label></div>
+   <div class="split charts" id="splash-charts" aria-live="polite">${splashCharts('final')}</div>`:''}
+  <p class="explain"><strong>Glimmer’s fastest usable garden was 64k Low at 125.5 s.</strong> Qwen4 took 111.5 s at the same setting and 73.3 s at 128k Low. All four usable Glimmer scenes opened too close to the tower.</p>
+  <p class="metric-info"><strong>Two Glimmer originals failed visually.</strong> Missing vertex colors left black blocks at 64k Off. A destructuring error removed most of the scene at 128k High. Chrome logged no errors in any of the twelve originals. Both repairs came after timing and are excluded from the results.</p>
+  ${fixes?`<div class="actions" style="margin-bottom:16px">${fixes}</div>`:''}
+  <p class="metric-info"><strong>Where testing stopped.</strong> Both Pi profiles worked with tools at 65,536 and 131,072 tokens configured. The near-full-window retrieval test was interrupted. The model comparison ran in one order only. These short inputs cannot establish long-context speed or recall.</p>
+  ${glimmerTables.map(seriesPanel).join('')}
+  <details><summary>Pi setup, timing and earlier Splash benchmarks</summary>
+   <p class="notes"><strong>Local setup.</strong> <code>pi-glimmer</code> defaults to 128k Low. Use <code>pi-glimmer --ctx-size 64k</code> for 64k or <code>pi-glimmer --ctx-size 128k -c</code> to resume a session. File reads and session continuity worked across the two profiles. Glimmer took 26–28 s to start before each garden prompt. That time is excluded.</p>
+   <p class="notes"><strong>Pi text.</strong> Each setting covers JavaScript grouping by date, Git merge and rebase in German, a Python queue and a 160-row TypeScript audit. Both models used the same direct-answer instructions, no tools and their own sampling presets. All 48 answers finished. The 36 code responses parsed and the 12 Git answers mentioned both operations. Functional checks were incomplete.</p>
+   <p class="notes"><strong>Gardens.</strong> Each model made one attempt per setting with the same prompt and tools. HTML timing ends at the last successful change. Final timing includes tools and the reply. Output includes reasoning. The models tokenize text differently. Across 47 model calls there were no tool errors. After writing the 64k High garden, Glimmer reused 1,888 of 15,922 input tokens and spent 54.4 s processing the prompt. At 128k High it reused 14,720 of 14,772 and took 0.52 s. The generated inputs differed.</p>
+   <p class="notes"><strong>API.</strong> Each cell is the median of four task medians from 144 runs of 128 tokens, three repeats per task. Decode speed excludes prompt processing. With Thinking Off, 16 further requests measured complete answers. The four tasks took Glimmer and Qwen4 67.1 s and 36.1 s at 64k, then 72.9 s and 33.8 s at 128k. Each model ran at 64k before 128k, starting with Qwen4.</p>
+   <p class="notes"><strong>December 22 baseline.</strong> Qwen4 on Splash at 64k reached 138.7, 139.3 and 116.2 tok/s with Off, Low and High. The four complete Off answers took 41.9 s. The earlier gardens took 52.4 s with Off and 173.8 s with High.</p>
+   <p class="notes"><strong>DFlash-2.</strong> The active BF16 assistant reached 46.61 tok/s against 43.78 for INT4, a 6.5% gain with the same INT4 target. Splash reserved 1.71 GB for either assistant. Only this separate test reversed the order, running BF16, INT4, INT4 and BF16 at 64k for 144 responses of 128 tokens each.</p>
+  </details>
+  ${files?`<div class="flex downloads"><strong>Raw data</strong>${files}</div>`:''}
+ </section>`;
+}
+
 $('#metrics').innerHTML=`
+${glimmerPanel()}
 ${oxilPanel()}
 ${cityPanel()}
 <section class="panel" id="qwen4">
@@ -1552,6 +1690,7 @@ ${hetznerPanel()}
  <p class="notes">Several settings changed between runs. The configuration notes also cite roughly 60 tokens/s on a 16 GB RTX 5080 laptop. That external reference uses different hardware and settings.</p>
  </details>
 </section>`;
+if($('#splash-metric'))$('#splash-metric').onchange=e=>$('#splash-charts').innerHTML=splashCharts(e.target.value);
 if(cityRuns.length)$('#city-metric').onchange=e=>$('#city-charts').innerHTML=cityCharts(e.target.value);
 for(const [id,rows] of [['generation-speed',speed],['response-times',times]]){
  const container=document.getElementById(id);
@@ -1577,7 +1716,8 @@ const projects=[
   {title:'Shared starting prompt',body:prompts.garden,items:['sakura1','sakura','off','high',...gardenRuns.map(r=>r.id).filter(id=>id&&id!=='off'&&id!=='high')],
    meta:'Sakura Sanctuary · GPT-6.1-sol · Oct 4, 12:40<br>Voxel Pagoda Garden · Qwen4 35B-A3B · Dec 13, 16:58 (Off) and 17:43 (High)'+
     (gardenRuns.length?'<br>Dec 14 · <a class="source" href="#hetzner">Hetzner runs with GLM 5.3, GLM 5.3 Flash, Qwen4 and Kolibri 1</a>':'')+
-    (oxilRuns.length?'<br>Dec 20 · <a class="source" href="#oxil">Mistral 5 Nano on OXIL and Qwen4 128k</a>':''),
+    (oxilRuns.length?'<br>Dec 20 · <a class="source" href="#oxil">Mistral 5 Nano on OXIL and Qwen4 128k</a>':'')+
+    '<br>Dec 23 · <a class="source" href="#glimmer">Muse Glimmer and Qwen4 on Splash · 64k and 128k</a>',
    source:'<a class="source" href="https://x.com/GoogleAI/status/1951284436739260452" target="_blank" rel="noopener">Adapted from Google AI</a>'},
   {title:'Voxel Pagoda Garden Ultra',body:prompts.ultra,items:['ultra'],
    meta:'Qwen4 35B-A3B · Thinking High · Follow-up on Dec 13, 18:34'},
@@ -1720,7 +1860,7 @@ async function copyPrompt(button){
  }
  setTimeout(()=>{button.innerHTML=label;button.disabled=false},1800);
 }
-const additional=data.series.filter(t=>!oxilRuns.length||!isOxil(t));
+const additional=data.series.filter(t=>!glimmerTables.includes(t)&&(!oxilRuns.length||!isOxil(t)));
 if(additional.length){
  $('#metrics').insertAdjacentHTML('beforeend',`<section class="panel" id="additional">
   <h2>Additional tables</h2>${additional.map(seriesPanel).join('')}</section>`);
@@ -1857,7 +1997,7 @@ function showText(key){
   content=`<article><p class="log-copy">The original tests target <code>space-shooter/js/config.js</code>.</p><pre>${esc(data.test)}</pre></article>`;
  }else if(key==='credits'){
   title='Sources and licenses';
-  content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, llama.cpp.md, oxil.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>
+  content=`<article><h3>Pi Agent Tests · ${reportDate}</h3><p class="notes">Sources include the project HTML files, README.md, PROMPTS.md, muse-glimmer.md, the Splash CSVs, llama.cpp.md, oxil.md, breakout/VERIFICATION.md and breakout/assets/models.json. All performance figures come from those records. The report does not run new benchmarks.</p>
    <p class="notes">The collection includes the original versions of Sakura and AFTERGLOW from Git, alongside the current demos. Additional results and benchmark tables come from the files shown on their cards. The Solar System card counts the four moons drawn by the Pi demo and uses its slider range of 1–1,000 days per second. Both differ from the README summary.</p>
    <p class="notes">Screenshots were captured in Chrome at 1,280 × 840. Random elements, dates, camera angles and gameplay may vary. The original demos include their Three.js libraries and the 3D build with its GLB model. New demos that rely on external services may need a connection. Live 3D views require WebGL. Use “Open” to run a demo in a separate tab.</p>
    <details><summary>Included files and archive revisions</summary><pre>${esc([...new Set([...data.manifest,...data.series.map(t=>t.file)])].join('\n'))}</pre></details>

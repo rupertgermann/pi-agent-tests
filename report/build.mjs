@@ -96,9 +96,13 @@ function bundleAddons(html, addons) {
   }
 }
 
-function imageDemo(file) {
+function imageURL(file) {
   const format = extname(file).slice(1).toLowerCase().replace(/^jpg$/, 'jpeg');
-  const url = `data:image/${format};base64,${readFileSync(join(root,file)).toString('base64')}`;
+  return `data:image/${format};base64,${readFileSync(join(root,file)).toString('base64')}`;
+}
+
+function imageDemo(file) {
+  const url = imageURL(file);
   return `<!doctype html><style>body{margin:0;background:#101522}img{width:100%;height:100vh;object-fit:contain;display:block}</style><img alt="Result" src="${url}">`;
 }
 
@@ -194,6 +198,13 @@ async function generate({files, readSource, date, template, browser}) {
       id = demo.id;
     }
     if (!image) bundleAddons(source, archive.addons);
+    // Keep the exact frame reviewed for each Splash run, including the two visual failures.
+    const screenshot = file.replace(/\.html?$/i, '.png');
+    if (file.startsWith('voxel-pagoda-garden/glimmer-splash-m2-max/') && files.includes(screenshot)) {
+      media[id] = imageURL(screenshot);
+      sources[id] = source;
+      continue;
+    }
     if (sources[id] === source && media[id]) continue;
     console.log(`Capturing ${file}`);
     media[id] = await preview(browser, source, id, archive, file);

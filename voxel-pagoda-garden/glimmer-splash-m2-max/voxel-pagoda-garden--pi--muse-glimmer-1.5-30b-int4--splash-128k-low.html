@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxel Pagoda Garden — Sakura Sanctuary</title>
+<style>
+*{margin:0;box-sizing:border-box}html,body{height:100%;overflow:hidden;background:#87ceeb;font-family:Georgia,serif}
+#app{position:fixed;inset:0}canvas{display:block}
+.ui{position:fixed;z-index:10;pointer-events:none;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+header{top:22px;left:28px;max-width:480px}h1{font-size:clamp(28px,4vw,54px);letter-spacing:2px;line-height:.95;font-weight:900}
+h1 em{color:#ffb7d5;font-style:normal}p.sub{margin-top:10px;font-size:15px;line-height:1.5}
+.badge{display:inline-block;margin-top:12px;padding:6px 12px;border:1px solid rgba(255,255,255,.6);border-radius:999px;background:rgba(0,0,0,.25);font-size:12px;letter-spacing:2px;text-transform:uppercase}
+.panel{right:24px;top:22px;width:252px;padding:16px;background:rgba(20,25,35,.55);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);border-radius:18px;pointer-events:auto}
+.panel h2{font-size:13px;letter-spacing:3px;text-transform:uppercase;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}
+button{flex:1;padding:9px;border:0;border-radius:10px;background:#ffb7d5;color:#4a1530;font-weight:bold;cursor:pointer}
+button.alt{background:#ffe9a8;color:#5a3b00}button.active{outline:3px solid #fff}
+input[type=range]{width:100%;accent-color:#ffb7d5}
+.stats{left:28px;bottom:22px;display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(0,0,0,.38);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:10px 14px;text-align:center}
+.stat b{display:block;font-size:22px;color:#ffe9a8}.stat span{font-size:11px;letter-spacing:1px;text-transform:uppercase}
+.hint{right:24px;bottom:22px;text-align:right;font-size:13px;line-height:1.6}
+kbd{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-bottom-width:3px;padding:1px 7px;border-radius:6px;font-family:monospace}
+#loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#1a2f45;color:#ffe9a8;font-size:22px;letter-spacing:3px;transition:.6s}
+@media(max-width:700px){.panel,.hint{display:none}header{max-width:80vw}}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="loader">🌸 BUILDING VOXEL GARDEN…</div><div id="app"></div>
+<header class="ui"><h1>SAKURA<br><em>PAGODA</em> GARDEN</h1><p class="sub">A hand-built voxel sanctuary — five gabled tiers, falling petals, mossy stones and a koi pond beneath the blossoms.</p><span class="badge">✦ &nbsp;3D Voxel Diorama &nbsp;•&nbsp; Drag to explore</span></header>
+<aside class="ui panel"><h2>✿ Garden Controls</h2>
+<div class="row"><span>Day / Dusk / Night</span><b id="modeLabel">Day</b></div>
+<div style="display:flex;gap:6px"><button id="dayBtn" class="active">☀ Day</button><button id="duskBtn" class="alt">🌇 Dusk</button><button id="nightBtn">🌙 Night</button></div>
+<div class="row" style="margin-top:16px"><span>🌸 Petal wind</span><b id="windVal">1.0×</b></div><input id="wind" type="range" min="0" max="3" step="0.1" value="1">
+<div class="row"><span>🎥 Auto-orbit</span><b id="orbitVal">On</b></div><button id="orbitBtn">Pause Orbit</button>
+<div class="row"><span>🔦 Lanterns</span><b id="lampVal">On</b></div><button id="lampBtn">Turn Lanterns Off</button></aside>
+<div class="ui stats"><div class="stat"><b id="voxCount">—</b><span>Voxels</span></div><div class="stat"><b>5</b><span>Tiers</span></div><div class="stat"><b>16</b><span>Cherry Trees</span></div><div class="stat"><b>12</b><span>Lanterns</span></div></div>
+<p class="ui hint"><kbd>Drag</kbd> orbit &nbsp;•&nbsp; <kbd>Scroll</kbd> zoom &nbsp;•&nbsp; <kbd>Right-drag</kbd> pan<br>Double-click a tree to burst petals 🌸</p>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const app=document.getElementById('app');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87ceeb); scene.fog=new THREE.Fog(0x87ceeb,55,115);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,300); camera.position.set(28,22,32);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05; app.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,5,0); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*.49; controls.minDistance=12; controls.maxDistance=65; controls.autoRotate=true; controls.autoRotateSpeed=.7;
+const hemi=new THREE.HemisphereLight(0xbfe8ff,0x6a8a5a,.9); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff2cc,2.4); sun.position.set(25,38,18); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-32; sun.shadow.camera.right=32; sun.shadow.camera.top=32; sun.shadow.camera.bottom=-32; scene.add(sun);
+const moon=new THREE.DirectionalLight(0x8fb8ff,0); moon.position.set(-20,30,-15); scene.add(moon);
+scene.add(new THREE.AmbientLight(0xffffff,.15));
+
+const voxels=[]; const add=(x,y,z,c)=>voxels.push({x,y,z,c});
+const box=(x0,y0,z0,w,h,d,c)=>{for(let x=x0;x<x0+w;x++)for(let y=y0;y<y0+h;y++)for(let z=z0;z<z0+d;z++)add(x,y,z,c);};
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+const PINK=[0xffb7d5,0xff9ec6,0xffd6e8,0xf78fb8,0xffc2dd,0xffe6f0], GREEN=[0x4caf50,0x66bb6a,0x81c784,0x388e3c,0xa5d6a7,0x7cb342], WOOD=[0x8d5a2b,0xa06633,0x6d4520,0x9c6b43], ROOF=[0xc94b4b,0xb03a3a,0xd96a5a,0xa83232], GOLD=[0xffd54f,0xffca28,0xffe082], STONE=[0x9e9e9e,0x8a8d91,0xbdbdbd,0x757575];
+// ground island
+for(let x=-30;x<=30;x++)for(let z=-30;z<=30;z++){ const r=Math.hypot(x,z); if(r>30)continue; const y=r>20&&r<27?Math.floor(Math.sin(x*.4)*Math.cos(z*.4)*.7):0;
+  add(x,y,z, r>27?pick(STONE):(Math.random()<.07?0xf5e6c8:pick(GREEN))); if(y<0)add(x,-1,z,0x6d4c2f); }
+// paths
+for(let z=-25;z<=9;z++){ add(-1,1,z,0xd8c49a); add(0,1,z,0xe6d5ab); add(1,1,z,0xd8c49a); if(z%3===0)add(0,2,z,0xffffff); }
+for(let x=-14;x<=14;x++) if(Math.abs(x)>2) add(x,1,10,pick([0xd8c49a,0xe6d5ab])); // side path
+// pond (south-west) + koi
+for(let x=-20;x<=-10;x++)for(let z=14;z<=22;z++){ if(Math.hypot(x+15,z-18)<4.6){ add(x,1,z,0x3fa9d8); if(Math.random()<.5)add(x,2,z,0x6ec6e8);} }
+for(let i=0;i<8;i++){ const a=rnd(0,6.28),r=rnd(1,3.2); add(Math.round(-15+Math.cos(a)*r),3,Math.round(18+Math.sin(a)*r),pick([0xff7043,0xffffff,0xff9800])); }
+// rocks & flowers
+for(let i=0;i<36;i++){ const a=rnd(0,6.28),r=rnd(12,28); add(Math.round(Math.cos(a)*r),1,Math.round(Math.sin(a)*r),pick(STONE)); }
+for(let i=0;i<180;i++){ const a=rnd(0,6.28),r=rnd(6,28); add(Math.round(Math.cos(a)*r),2,Math.round(Math.sin(a)*r),pick([0xffd54f,0xff80ab,0xffffff,0xb39ddb,0xff6b6b])); }
+// --- PAGODA (5 tiers, centered x=0,z=0) ---
+function roof(cx,cz,y,half){
+  for(let r=half;r>=0;r--){ const yy=y+(half-r); const w=half-r+1;
+    for(let x=cx-w;x<=cx+w;x++)for(let z=cz-w;z<=cz+w;z++){ if(Math.max(Math.abs(x-cx),Math.abs(z-cz))===w||r===0) add(x,yy,z,pick(ROOF)); }
+    // eave lip gold corners
+    if(r===half){ add(cx-w,yy,cz-w,0xffd54f); add(cx+w,yy,cz-w,0xffd54f); add(cx-w,yy,cz+w,0xffd54f); add(cx+w,yy,cz+w,0xffd54f); }
+  }
+  // upturned eave corners
+  add(cx-half-1,y+1,cz-half-1,0xffd54f); add(cx+half+1,y+1,cz-half-1,0xffd54f); add(cx-half-1,y+1,cz+half+1,0xffd54f); add(cx+half+1,y+1,cz+half+1,0xffd54f);
+}
+box(-7,0,-7,15,2,15,pick(STONE)); box(-6,2,-6,13,1,13,0x8a8d91); // stone base platform
+let sizes=[6,5,4,3,2], baseY=3;
+sizes.forEach((s,ti)=>{
+  const h=s+1; // half extent
+  // walls: pillars + lattice
+  for(let x=-h;x<=h;x++)for(let z=-h;z<=h;z++){ if(Math.abs(x)===h||Math.abs(z)===h){ add(x,baseY,z, WOOD.includes(0)?0x8d5a2b:pick(WOOD)); } }
+  for(let y=baseY+1;y<baseY+3;y++)for(let x=-h;x<=h;x++)for(let z=-h;z<=h;z++){ if(Math.max(Math.abs(x),Math.abs(z))===h && (Math.abs(x)+Math.abs(z)+y)%2===0) add(x,y,z, ti%2?0xffe0b2:0xff8a65); }
+  box(-h,baseY+3,-h,h*2+1,1,h*2+1,pick(WOOD)); // floor beam
+  if(ti===0){ add(0,baseY+2, h+1,0xffd54f); add(0,baseY+2,-h-1,0xffd54f); add(0,baseY+2,0,0xffe082); } // door accent
+  roof(0,0,baseY+4,h+2);
+  baseY=baseY+4+(h+2)+1;
+});
+// golden spire
+for(let i=0;i<5;i++) add(0,baseY+i,0, GOLD[i%2]); add(0,baseY+5,0,0xffb300); add(0,baseY+6,0,0xfff176);
+// --- TORII GATE (south) ---
+box(-3,1,26,1,7,1,0xc62828); box(3,1,26,1,7,1,0xc62828); box(-5,7,26,11,1,1,0xc62828); box(-4,5,26,9,1,1,0x8e2424); add(-5,8,26,0xffd54f); add(5,8,26,0xffd54f);
+// --- CHERRY & OTHER TREES ---
+function tree(x,z,pink=true,scale=1){
+  const th=Math.round(5*scale);
+  for(let y=1;y<=th;y++){ add(x,y,z,0x6d4520); if(y>2&&(Math.random()<.5)) add(x+1,y,z,0x8d5a2b); }
+  const cols=pink?PINK:GREEN;
+  for(let r=0;r<3;r++){ const rad=3-r, y=th+1+r*2;
+    for(let dx=-rad;dx<=rad;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-rad;dz<=rad;dz++){ if(Math.abs(dx)+Math.abs(dz)+Math.abs(dy)>rad+1)continue; if(Math.random()<.15)continue; add(x+dx,y+dy,z+dz,pick(cols)); }
+  }
+  add(x,th+7,z,pink?0xffd6e8:0x81c784);
+}
+const treeSpots=[[-12,-12],[12,-13],[-15,2],[15,3],[-11,16],[11,17],[-19,-4],[19,-5],[-8,-18],[8,-18],[-22,10],[22,11],[-14,-20],[14,-20],[0,-22],[-26,-12],[26,-12],[-6,20],[6,20]];
+treeSpots.forEach((s,i)=>tree(s[0],s[1], i%3!==2, 1+(i%3)*.15));
+// bamboo + pine accents
+for(let i=0;i<10;i++){ const x=-24+i*1.2, z=-16; for(let y=1;y<7;y++) add(Math.round(x),y,z,0x66bb6a); add(Math.round(x),7,z,0x81c784); }
+// stone lanterns
+function lantern(x,z){ add(x,1,z,pick(STONE)); add(x,2,z,0x8a8d91); box(x-1,3,z-1,3,1,3,0x9e9e9e); add(x,4,z,0xffd54f); box(x-1,5,z-1,3,1,3,0x757575); add(x,6,z,0xffd54f); }
+[[-3,14],[3,14],[-6,20],[6,20],[-3,-12],[3,-12],[-12,-6],[12,-6],[-12,8],[12,8],[-2,24],[2,24]].forEach(p=>lantern(p[0],p[1]));
+// bridges / shrine stones
+box(-15,2,14,3,1,3,0x8a8d91); box(-15,3,14,3,1,3,0x9e9e9e);
+
+// Bake voxels into InstancedMesh grouped by colour
+const groups=new Map(); voxels.forEach(v=>{ if(!groups.has(v.c))groups.set(v.c,[]); groups.get(v.c).push(v); });
+const geo=new THREE.BoxGeometry(1,1,1); const world=new THREE.Group(); scene.add(world);
+let total=0;
+for(const [color,list] of groups){
+  const mat=new THREE.MeshLambertMaterial({color}); const mesh=new THREE.InstancedMesh(geo,mat,list.length);
+  const m=new THREE.Matrix4(); list.forEach((v,i)=>{ m.makeTranslation(v.x+.5,v.y+.5,v.z+.5); mesh.setMatrixAt(i,m); });
+  mesh.castShadow=true; mesh.receiveShadow=true; world.add(mesh); total+=list.length;
+}
+document.getElementById('voxCount').textContent=total.toLocaleString();
+setTimeout(()=>{const l=document.getElementById('loader'); l.style.opacity='0'; setTimeout(()=>l.remove(),600);},300);
+
+// falling petals (instanced quads)
+const PETALS=700; const pGeo=new THREE.PlaneGeometry(.32,.22); const pMat=new THREE.MeshBasicMaterial({color:0xffb7d5,side:THREE.DoubleSide,transparent:true,opacity:.95});
+const petals=new THREE.InstancedMesh(pGeo,pMat,PETALS); petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(petals);
+const petalData=Array.from({length:PETALS},()=>({x:rnd(-24,24),y:rnd(2,24),z:rnd(-24,24),ph:rnd(0,6.28),sp:rnd(.5,1.4),rot:rnd(0,6.28)}));
+let wind=1, lanternsOn=true;
+const dummy=new THREE.Object3D();
+function burst(x,y,z){ petalData.forEach(p=>{ if(Math.random()<.35){ p.x=x+rnd(-2,2); p.y=y+rnd(-1,3); p.z=z+rnd(-2,2);} }); }
+// clouds
+const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.9});
+const clouds=new THREE.Group();
+for(let i=0;i<7;i++){ const c=new THREE.Group(); const cx=rnd(-45,45), cz=rnd(-45,45), cy=rnd(24,30);
+  for(let j=0;j<5;j++){ const b=new THREE.Mesh(new THREE.BoxGeometry(rnd(3,6),1,rnd(2,4)),cloudMat); b.position.set(j*2.2-4,rnd(-.4,.4),rnd(-1,1)); c.add(b);} c.position.set(cx,cy,cz); clouds.add(c);} scene.add(clouds);
+// fireflies at night
+const fireflyGeo=new THREE.BufferGeometry(); const ffPos=new Float32Array(120*3);
+for(let i=0;i<120;i++){ ffPos[i*3]=rnd(-25,25); ffPos[i*3+1]=rnd(1,14); ffPos[i*3+2]=rnd(-25,25); }
+fireflyGeo.setAttribute('position',new THREE.BufferAttribute(ffPos,3));
+const fireflies=new THREE.Points(fireflyGeo,new THREE.PointsMaterial({color:0xffe082,size:.35,transparent:true,opacity:0})); scene.add(fireflies);
+// lantern glows
+const glows=[];
+[[-3,14],[3,14],[-6,20],[6,20],[-3,-12],[3,-12],[-12,-6],[12,-6],[-12,8],[12,8]].forEach(p=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffca28,transparent:true,opacity:.0})); s.scale.set(2.4,2.4,1); s.position.set(p[0]+.5,5.5,p[1]+.5); scene.add(s); glows.push(s); });
+
+// UI
+const modes={ day:{bg:0x87ceeb,sun:2.4,hemi:.9,moon:0,exp:1.05,label:'Day'}, dusk:{bg:0xff9e6b,sun:1.2,hemi:.5,moon:.2,exp:1.0,label:'Dusk'}, night:{bg:0x101a33,sun:.08,hemi:.25,moon:.9,exp:.9,label:'Night'} };
+function setMode(name){ const m=modes[name]; scene.background.set(m.bg); scene.fog.color.set(m.bg); sun.intensity=m.sun; hemi.intensity=m.hemi; moon.intensity=m.moon; renderer.toneMappingExposure=m.exp; document.getElementById('modeLabel').textContent=m.label;
+  document.querySelectorAll('#dayBtn,#duskBtn,#nightBtn').forEach(b=>b.classList.remove('active')); document.getElementById(name+'Btn').classList.add('active'); }
+document.getElementById('dayBtn').onclick=()=>setMode('day'); document.getElementById('duskBtn').onclick=()=>setMode('dusk'); document.getElementById('nightBtn').onclick=()=>setMode('night');
+document.getElementById('wind').oninput=e=>{ wind=+e.target.value; document.getElementById('windVal').textContent=wind.toFixed(1)+'×'; };
+document.getElementById('orbitBtn').onclick=e=>{ controls.autoRotate=!controls.autoRotate; e.target.textContent=controls.autoRotate?'Pause Orbit':'Resume Orbit'; document.getElementById('orbitVal').textContent=controls.autoRotate?'On':'Off'; };
+document.getElementById('lampBtn').onclick=e=>{ lanternsOn=!lanternsOn; e.target.textContent=lanternsOn?'Turn Lanterns Off':'Turn Lanterns On'; document.getElementById('lampVal').textContent=lanternsOn?'On':'Off'; };
+renderer.domElement.addEventListener('dblclick',e=>{ const ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1),camera); const hit=ray.intersectObjects(world.children)[0]; if(hit) burst(hit.point.x,hit.point.y+2,hit.point.z); });
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+const clock=new THREE.Clock();
+function animate(){ requestAnimationFrame(animate); const t=clock.getElapsedTime();
+  petalData.forEach((p,i)=>{ p.y-=p.sp*.022*wind; p.x+=Math.sin(t*1.4+p.ph)*.02*wind+.015*wind; p.z+=Math.cos(t+p.ph)*.012*wind; p.rot+=.03*wind; if(p.y<1){p.y=rnd(18,25); p.x=rnd(-24,24); p.z=rnd(-24,24);} dummy.position.set(p.x,p.y,p.z); dummy.rotation.set(p.rot,p.rot*.7,p.ph); dummy.updateMatrix(); petals.setMatrixAt(i,dummy.matrix); });
+  petals.instanceMatrix.needsUpdate=true;
+  clouds.children.forEach((c,i)=>{ c.position.x+=.008*(1+i%3); if(c.position.x>50)c.position.x=-50; });
+  fireflies.material.opacity += ((scene.background.getHex()===modes.night.bg && lanternsOn?.6:0) - fireflies.material.opacity)*.02;
+  const glowTarget = lanternsOn && (scene.background.getHex()!==modes.day.bg) ? .75 : (lanternsOn?.25:0);
+  glows.forEach((g,i)=>{ g.material.opacity += (glowTarget-g.material.opacity)*.05; });
+  controls.update(); renderer.render(scene,camera); }
+animate();
+</script></body></html>

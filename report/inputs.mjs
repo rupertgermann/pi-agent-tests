@@ -191,6 +191,11 @@ function readRecords(file, text) {
 
 export function refreshInputs(data, files, read) {
   data.series = [];
+  // Keep the five raw CSVs available in the offline report without rendering hundreds of rows.
+  data.glimmerFiles = files.filter(file =>
+    /^docs\/benchmarks\/muse-glimmer-(api|dflash|pi)\.csv$/.test(file) ||
+    /^voxel-pagoda-garden\/glimmer-splash-m2-max\/(garden|turns)\.csv$/.test(file)
+  ).map(file => ({name: basename(file), text: read(file)}));
   delete data.hetzner;
   delete data.oxil;
   delete data.cityRuns;

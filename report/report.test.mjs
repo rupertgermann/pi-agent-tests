@@ -44,6 +44,12 @@ test('the published page and a rebuild with new results work offline', async t =
 
   const cards = page.locator('.card');
   assert.equal(await cards.locator('.model').count(), ids.length);
+  const splash = page.locator('[data-group="splash"] .card img');
+  assert.equal(await splash.count(), 14);
+  assert(await splash.evaluateAll(images => images.every(img =>
+    img.naturalWidth === 1280 && img.naturalHeight === 800 && img.src.startsWith('data:image/png;base64,'))));
+  assert.equal(await page.locator('#splash-charts [data-compare]').count(), 6);
+  assert.equal(await page.locator('#glimmer .downloads a[download]').count(), 5);
   const gardenCards = page.locator('[data-group="gardens"] .card');
   assert.deepEqual(new Set(await gardenCards.locator('h3').allTextContents()), new Set(['Voxel Pagoda Garden']));
   assert.deepEqual(new Set(await gardenCards.locator('.thinking').allTextContents()),

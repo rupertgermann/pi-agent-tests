@@ -1,0 +1,15 @@
+// Recreate the two Pi message arrays before Qwen4 applies its chat template.
+// Run with Node.js 24 to export both prompts as JSON.
+const system = 'You are Qwen4-35B-A3B, a coding assistant.';
+const task = 'Write a complete single-file HTML5 Canvas game in vanilla JavaScript. Build a playable asteroid dodging game with keyboard controls, particle explosions, scoring, increasing difficulty, pause and restart. Include all CSS and JS inline. Return only the full HTML code, no markdown.';
+
+let log = 'Background only. This synthetic flight log does not specify the game. Follow the task below the log.\nframe,x,y,vx,vy,radius\n';
+for (let i = 0; i < 3332; i++) {
+  log += [i, (37*i+17)%1280, (53*i+29)%720, i%13-6, i%17-8, 9+11*i%37].join(',') + '\n';
+}
+// The final dots bring the templated input to exactly 65,536 tokens.
+log += 'End of log.' + ' .'.repeat(33) + '\n\n';
+
+const messages = prefix => [{role:'system', content:system}, {role:'user', content:prefix + task}];
+export const prompts = {short:messages(''), long:messages(log)};
+if (import.meta.main) console.log(JSON.stringify(prompts, null, 2));

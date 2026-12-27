@@ -50,6 +50,27 @@ test('the published page and a rebuild with new results work offline', async t =
     img.naturalWidth === 1280 && img.naturalHeight === 800 && img.src.startsWith('data:image/png;base64,'))));
   assert.equal(await page.locator('#splash-charts [data-compare]').count(), 6);
   assert.equal(await page.locator('#glimmer .downloads a[download]').count(), 5);
+  await page.getByRole('link', {name:'Qwen4 at 64k on four engines →'}).click();
+  await page.waitForURL('**#qwen4-context');
+  const panel = page.locator('#qwen4-context');
+  const measurement = panel.getByRole('combobox', {name:'Qwen4 measurement'});
+  const {groups, csv, prompts} = reportData.contextSpeed;
+  assert.equal(groups.length, 4);
+  assert.equal(csv, readSource('docs/benchmarks/qwen4-context.csv'));
+  assert(prompts.long[1].content.endsWith(prompts.short[1].content));
+  assert.equal(await panel.locator('[download]').count(), 2);
+  for (const run of ['median','1','2','3']) {
+    await measurement.selectOption(run);
+    const expectedRates = groups.flatMap(group => [group.short, group.long]).map(rates =>
+      (run === 'median' ? [...rates].sort((a,b) => a-b)[1] : rates[Number(run)-1]).toFixed(1));
+    const visibleRates = await panel.locator('.paired-bars strong').evaluateAll(nodes =>
+      nodes.map(node => node.lastChild.textContent));
+    assert.deepEqual(visibleRates, expectedRates);
+  }
+  await panel.getByText('All runs and test conditions', {exact:true}).click();
+  assert.equal(await panel.locator('tbody tr').count(), 8);
+  await page.getByRole('link', {name:'Gallery', exact:true}).click();
+
   const gardenCards = page.locator('[data-group="gardens"] .card');
   assert.deepEqual(new Set(await gardenCards.locator('h3').allTextContents()), new Set(['Voxel Pagoda Garden']));
   assert.deepEqual(new Set(await gardenCards.locator('.thinking').allTextContents()),

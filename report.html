@@ -170,7 +170,10 @@ td small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .key:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin:0 7px 2px 0}
 .legend{display:flex;gap:20px;font-size:14px}
 #city-runs .legend{flex-wrap:wrap;row-gap:6px}
-#glimmer .legend{flex-wrap:wrap;gap:6px 18px}
+#qwen4-context .graph{margin:18px 0 12px}
+#qwen4-context .paired-bars{grid-template-columns:clamp(78px,11vw,120px) minmax(0,1fr) 44px 62px}
+#qwen4-context .delta{grid-area:1/4/3/5;text-align:right;font-size:14px;color:var(--muted)}
+#qwen4-context .legend,#glimmer .legend{flex-wrap:wrap;gap:6px 18px}
 #glimmer .paired-bars strong{min-width:4.7em}
 #glimmer .difference{gap:10px 18px}
 #glimmer .downloads{gap:10px 20px;flex-wrap:wrap;margin-top:12px}
@@ -489,7 +492,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  <section id="results">
   <div class="hero flex between">
    <div><h1>Benchmark results</h1>
-   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><a class="source" href="#glimmer">Glimmer vs Qwen4 on Splash →</a></span></div></div>
+   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><a class="source" href="#qwen4-context">Qwen4 at 64k on four engines →</a></span></div></div>
    <div class="actions">
     <label class="select"><select id="filter" aria-label="Filter by collection"><option value="all">All collections</option></select><span data-i="down"></span></label>
     <button class="btn primary" data-compare="off,high" data-i="split">Compare demos</button>
@@ -499,10 +502,11 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  </section>
  <section id="benchmarks" hidden>
   <div class="hero flex between">
-   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>Splash</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
+   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>Splash</span><span>MLX-Serve</span><span>Permalloy</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
    <button id="toggle-details" class="btn small" aria-controls="metrics" data-i="expand"><span>Expand all details</span></button>
   </div>
   <nav class="subnav" aria-label="Benchmark sections">
+   <a href="#qwen4-context" data-i="layers">64k input</a>
    <a href="#glimmer" data-i="bars">Glimmer</a>
    <a href="#oxil" data-i="orbit">Mistral 5 Nano</a>
    <a href="#city-runs" data-i="city">City Explorer</a>
@@ -597,6 +601,7 @@ $('#theme').onclick=()=>{
 const fmt=(n,f=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:f,maximumFractionDigits:f});
 </script>
 <script id="report-data" type="application/json">{
+ "contextSpeed": {"groups":[{"engine":"Splash","short":[175.98073097092117,178.9961503567663,192.58934298767505],"long":[98.50830284266817,101.42350167120526,89.36984986564791]},{"engine":"llama.cpp","short":[95.10835931752027,94.87713596561994,85.3833125918163],"long":[85.61405719153055,87.00121784679307,47.03855909939294]},{"engine":"MLX-Serve","short":[96.194,114.861,112.77],"long":[65.058,65.985,64.9]},{"engine":"Permalloy","short":[68.948,64.171,61.077],"long":[54.739,54.973,55.084]}]},
  "gardens": [
   [
    "Off",
@@ -1593,7 +1598,59 @@ function glimmerPanel(){
  </section>`;
 }
 
+const contextMedian=rates=>[...rates].sort((a,b)=>a-b)[1];
+function contextChart(run){
+ const {groups}=data.contextSpeed;
+ const value=rates=>run==='median'?contextMedian(rates):rates[Number(run)-1];
+ const peak=Math.max(...groups.flatMap(g=>[...g.short,...g.long]));
+ return groups.map(g=>{
+   const short=value(g.short),long=value(g.long);
+   const change=100*(long/short-1);
+   return `<div class="paired-bars"><b>${esc(g.engine)}</b>
+    <i aria-hidden="true" style="--pct:${100*short/peak}%"></i>
+    <strong><span class="sr-only">Short prompt </span>${fmt(short,1)}</strong>
+    <i class="alt" aria-hidden="true" style="--pct:${100*long/peak}%"></i>
+    <strong><span class="sr-only">64k input </span>${fmt(long,1)}</strong>
+    <span class="delta"><span class="sr-only">Change </span>${change>0?'+':''}${fmt(change,1)}%</span>
+   </div>`;
+ }).join('');
+}
+function contextPanel(){
+ const {groups,csv,prompts}=data.contextSpeed;
+ const rows=groups.flatMap(g=>['short','long'].map(key=>[
+   esc(g.engine),key==='short'?'Short':'64k',...g[key].map(v=>fmt(v,1))
+ ]));
+ const download=(text,type,name,label)=>{
+   const url=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'}));
+   return `<a class="source" href="${url}" download="${name}">${label}</a>`;
+ };
+ return `<section class="panel" id="qwen4-context">
+  <div class="panel-head"><div><h2>Qwen4 speed with 64k input tokens</h2>
+   <p>35B-A3B Q4_K_M · 128k window · Thinking High · Pi 1.10.0 · M2 Max · December 27, 2026</p></div>
+   <label class="select"><select id="context-run" aria-label="Qwen4 measurement">
+    <option value="median">Median of 3</option><option value="1">Run 1</option><option value="2">Run 2</option><option value="3">Run 3</option>
+   </select>${icon('down')}</label>
+  </div>
+  <p class="explain"><strong>${esc(groups[0].engine)} led at ${fmt(contextMedian(groups[0].long),1)} tok/s</strong> with 64k input. ${esc(groups[1].engine)} came second at ${fmt(contextMedian(groups[1].long),1)} tok/s. Both figures are medians.</p>
+  <div class="graph">
+   <div class="panel-head"><div class="legend"><span class="key">Short prompt</span><span class="key alt">64k input</span></div>
+    <p>Tokens per second · higher is faster</p></div>
+   <div id="context-bars" aria-live="polite">${contextChart('median')}</div>
+   <div class="difference"><span>Change relative to the short prompt</span>
+    ${csv?download(csv,'text/csv','qwen4-context.csv','24 runs (CSV)'):''}
+    ${prompts?download(JSON.stringify(prompts,null,2),'application/json','qwen4-prompts.json','Both prompts (JSON)'):''}</div>
+  </div>
+  <p class="metric-info">Each run generated 512 tokens including reasoning. Rates exclude model loading, prompt processing and the 96-token warm-up.</p>
+  <details><summary>All runs and test conditions</summary>
+   ${table(['Engine','Input','Run 1','Run 2','Run 3'],rows,'Qwen4 generation speed in tokens per second')}
+   <p class="notes">Pi asked Qwen4 for an HTML Canvas asteroid game with tools disabled. The long version put 3,332 rows of synthetic flight data before the same request. The input occupied 65,536 tokens of a 131,072-token window, including cached tokens. Each request started with the same two messages for its input size.</p>
+   <p class="notes">Splash used DFlash2. MLX-Serve used native MLX, llama.cpp used MTP 3 and Permalloy used its fast profile. The chart uses each server’s reported generation rate. The 512-token limit cuts each reply short, so these runs cannot tell us how fast each engine finishes the game.</p>
+  </details>
+ </section>`;
+}
+
 $('#metrics').innerHTML=`
+${contextPanel()}
 ${glimmerPanel()}
 ${oxilPanel()}
 ${cityPanel()}
@@ -1690,6 +1747,7 @@ ${hetznerPanel()}
  <p class="notes">Several settings changed between runs. The configuration notes also cite roughly 60 tokens/s on a 16 GB RTX 5080 laptop. That external reference uses different hardware and settings.</p>
  </details>
 </section>`;
+$('#context-run').onchange=e=>$('#context-bars').innerHTML=contextChart(e.target.value);
 if($('#splash-metric'))$('#splash-metric').onchange=e=>$('#splash-charts').innerHTML=splashCharts(e.target.value);
 if(cityRuns.length)$('#city-metric').onchange=e=>$('#city-charts').innerHTML=cityCharts(e.target.value);
 for(const [id,rows] of [['generation-speed',speed],['response-times',times]]){

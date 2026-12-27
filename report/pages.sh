@@ -29,11 +29,14 @@ case "${1:-}" in
   *) echo 'Usage: bash report/pages.sh prepare|check' >&2; exit 2 ;;
 esac
 
-if ! git diff --quiet -- "$out" || [[ -n $(git ls-files --others -- "$out") ]]; then
-  echo "Save changes in $out before rebuilding the report." >&2
-  exit 1
-fi
+check_output() {
+  if ! git diff --quiet -- "$out" || [[ -n $(git ls-files --others -- "$out") ]]; then
+    echo "Save changes in $out before rebuilding the report." >&2
+    exit 1
+  fi
+}
 
+check_output
 # The builder reads relative assets and imports JS modules. Isolate the entire index.
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -57,6 +60,7 @@ if [[ $(inputs) != "$source_id" ]]; then
   exit 1
 fi
 
+check_output
 mkdir -p "$out"
 cp "$tmp/report/_site/index.html" "$out/index.html"
 printf '%s %s\n' "$source_id" "$(git hash-object "$out/index.html")" > "$out/build"

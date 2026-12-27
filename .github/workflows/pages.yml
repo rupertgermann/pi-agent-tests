@@ -3,49 +3,34 @@ name: Publish benchmark report
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
-concurrency: pages-${{ github.ref }}
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install locked report and 3D demo dependencies
-        run: |
-          npm ci --prefix report --ignore-scripts
-          npm ci --prefix breakout --ignore-scripts
-      - name: Build and verify the standalone report
-        run: |
-          npm run build --prefix report
-          npm test --prefix report
-      - uses: actions/upload-pages-artifact@v5
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: report/_site
-
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the local build and select the two public files
+        run: |
+          bash report/pages.sh check
+          mkdir -p "$RUNNER_TEMP/site"
+          cp report/published/index.html report/og.jpg "$RUNNER_TEMP/site/"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
       - uses: actions/deploy-pages@v5
         id: deploy

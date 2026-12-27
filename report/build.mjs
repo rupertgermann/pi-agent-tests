@@ -168,7 +168,7 @@ async function preview(browser, html, id, archive, file) {
     const opening = html.includes('id="btnPetals"') && html.includes('camStart');
     // Qwen4's 10x garden glides in for 5.5 seconds.
     await page.waitForTimeout(html.includes('introT + dt / 5.5') ? 6500 : opening ? 4200 : id === 'sakura' ? 1600 : 750);
-    // Software WebGL on GitHub runners can spend over 15 seconds on a bloom frame.
+    // Software WebGL can spend over 15 seconds on a bloom frame.
     const bytes = await page.screenshot({type:'jpeg',quality:90,timeout:90000});
     return 'data:image/jpeg;base64,' + bytes.toString('base64');
   } finally {
@@ -176,10 +176,13 @@ async function preview(browser, html, id, archive, file) {
   }
 }
 
-async function generate({files, readSource, date, template, browser}) {
+const unpack = html => JSON.parse(gunzipSync(Buffer.from(block(html, 'archive'), 'base64')));
+
+async function generate({files, readSource, date, template, browser, previous}) {
   const data = readJSON(template, 'report-data');
   const media = readJSON(template, 'previews');
-  const archive = JSON.parse(gunzipSync(Buffer.from(block(template,'archive'),'base64')));
+  const archive = unpack(template);
+  const cached = previous && {sources: unpack(previous).sources, media: readJSON(previous, 'previews')};
   const { sources } = archive;
   archive.addons = {};
   refreshInputs(data, files, readSource);
@@ -206,8 +209,12 @@ async function generate({files, readSource, date, template, browser}) {
       continue;
     }
     if (sources[id] === source && media[id]) continue;
-    console.log(`Capturing ${file}`);
-    media[id] = await preview(browser, source, id, archive, file);
+    if (cached?.sources[id] === source && cached.media[id]) {
+      media[id] = cached.media[id];
+    } else {
+      console.log(`Capturing ${file}`);
+      media[id] = await preview(browser, source, id, archive, file);
+    }
     sources[id] = source;
   }
   delete data.metadata;
@@ -223,13 +230,14 @@ function inputs() {
   const files = git('ls-files', '-z').split('\0').filter(file =>
     file && !/^(?:report|docs\/agents)\//.test(file) &&
     !/(?:^|\/)(?:\.[^/]+|node_modules|dist|artifacts)\//.test(file) && lstatSync(join(root,file)).isFile());
-  return {files, readSource:read, template:read('report.html'), date:git('log','-1','--format=%cs').trim()};
+  return {files, readSource:read, template:read('report.html'), date:process.env.REPORT_DATE || git('log','-1','--format=%cs').trim()};
 }
 
 async function main() {
   const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
   try {
-    const html = await generate({...inputs(), browser});
+    const previous = process.env.REPORT_REUSE_PREVIEWS === '1' ? read('report/published/index.html') : undefined;
+    const html = await generate({...inputs(), browser, previous});
     const dir = join(root, 'report/_site');
     mkdirSync(dir, {recursive:true});
     writeFileSync(join(dir,'index.html'), html);

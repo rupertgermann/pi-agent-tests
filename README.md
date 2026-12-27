@@ -2,8 +2,9 @@
 
 **[Open the interactive benchmark report](https://rupertgermann.github.io/pi-agent-tests/)**
 to compare demos side by side, explore performance metrics and read the original prompts.
-The [Pages workflow](.github/workflows/pages.yml) rebuilds the report on each
-push to `main`. See [how to add a result](#updating-the-report).
+The [local hook](.githooks/pre-commit) builds and tests the report before commit.
+[GitHub Pages](.github/workflows/pages.yml) publishes the finished files on `main`.
+See [how to add a result](#updating-the-report).
 
 ## Qwen4 with 64k and 120k input tokens
 
@@ -131,8 +132,21 @@ Output tokens include reasoning and tool calls through that last change.
 
 ## Updating the report
 
-Commit the source files and merge them into `main`. The report picks up the
-following inputs without a manual gallery or workflow edit.
+Use Node.js 24, npm and Google Chrome. Enable the local hook once per clone
+from the repository root. Start new branches from the latest `main`.
+
+```sh
+git config --local core.hooksPath .githooks
+```
+
+Stage your changes with `git add` and run `git commit`. The hook installs the
+locked dependencies in a temporary copy of the staged files, builds the
+standalone page and runs the offline browser tests. It reuses previews for
+unchanged demos. A failed build or test stops the commit. On success the
+hook stages `report/published/index.html` and its build record in the same
+commit. Unstaged edits stay out of the report.
+
+The report picks up the following inputs automatically.
 
 - **Demos** · Add a standalone HTML file in the project's folder.
   Use `demo--agent--model.html` for
@@ -152,15 +166,24 @@ following inputs without a manual gallery or workflow edit.
   working report stays online.
 - **Prompts** · Add a heading and a fenced `text` block in [PROMPTS.md](PROMPTS.md).
 
-Pull requests build and test the report without publishing. On `main`, a
-successful build publishes the self-contained report and its [social preview image](report/og.jpg).
-Use **Download report**
-in its footer for the latest offline copy. The checked-in [report.html](report.html)
-provides the layout, original snapshot, archived demos, libraries and reusable
-previews. The workflow never writes generated files back to the branch.
+### Publishing
 
-To reproduce the build locally, use Node.js 24 and Google Chrome. The builder
-reads working copies of files listed by Git, so stage new files first.
+Pull requests run no Pages jobs. After merge, one job checks the staged
+file IDs recorded during the local build against the merged tree and checks
+the HTML file ID. It publishes only `index.html` and the [social preview](report/og.jpg).
+You can also run **Publish benchmark report** manually on `main`.
+
+If a merge combined newer sources with an older report, the job stops before
+upload. Start a branch from the latest `main`, run `bash report/pages.sh prepare`,
+commit the staged result and merge it. The same command works without the hook.
+Run `bash report/pages.sh check` to check the staged snapshot without Chrome.
+
+### Local preview
+
+Open [the published HTML](report/published/index.html) locally or use **Download
+report** in the live page’s footer. Edit [report.html](report.html) for layout
+changes. To preview working files without updating the published snapshot,
+stage any new files first and run the following commands.
 
 ```sh
 npm ci --prefix breakout --ignore-scripts

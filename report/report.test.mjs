@@ -50,7 +50,7 @@ test('the published page and a rebuild with new results work offline', async t =
     img.naturalWidth === 1280 && img.naturalHeight === 800 && img.src.startsWith('data:image/png;base64,'))));
   assert.equal(await page.locator('#splash-charts [data-compare]').count(), 6);
   assert.equal(await page.locator('#glimmer .downloads a[download]').count(), 5);
-  await page.getByRole('link', {name:'Qwen4 at 64k on four engines →'}).click();
+  await page.getByRole('link', {name:'Qwen4 at 64k and 120k on four engines →'}).click();
   await page.waitForURL('**#qwen4-context');
   const panel = page.locator('#qwen4-context');
   const measurement = panel.getByRole('combobox', {name:'Qwen4 measurement'});
@@ -58,17 +58,26 @@ test('the published page and a rebuild with new results work offline', async t =
   assert.equal(groups.length, 4);
   assert.equal(csv, readSource('docs/benchmarks/qwen4-context.csv'));
   assert(prompts.long[1].content.endsWith(prompts.short[1].content));
+  assert(prompts['120k'][1].content.endsWith(prompts.short[1].content));
+  assert.deepEqual(await panel.locator('.legend .key').allTextContents(), ['Short prompt', '64k input', '120k input']);
   assert.equal(await panel.locator('[download]').count(), 2);
+  const median = rates => [...rates].sort((a,b) => a-b)[1];
   for (const run of ['median','1','2','3']) {
     await measurement.selectOption(run);
-    const expectedRates = groups.flatMap(group => [group.short, group.long]).map(rates =>
-      (run === 'median' ? [...rates].sort((a,b) => a-b)[1] : rates[Number(run)-1]).toFixed(1));
+    const expectedRates = groups.flatMap(group => [group.short, group.long, group['120k']]).map(rates =>
+      (run === 'median' ? median(rates) : rates[Number(run)-1]).toFixed(1));
     const visibleRates = await panel.locator('.paired-bars strong').evaluateAll(nodes =>
       nodes.map(node => node.lastChild.textContent));
     assert.deepEqual(visibleRates, expectedRates);
   }
   await panel.getByText('All runs and test conditions', {exact:true}).click();
-  assert.equal(await panel.locator('tbody tr').count(), 8);
+  assert.equal(await panel.locator('tbody tr').count(), 12);
+  const changes = groups.map(g => {
+    const delta = 100*(median(g['120k'])/median(g.long)-1);
+    return (delta>0?'+':'')+delta.toFixed(1)+'%';
+  });
+  const displayedChanges = await panel.locator('tbody tr:nth-child(3n) td:last-child').allTextContents();
+  assert.deepEqual(displayedChanges, changes);
   await page.getByRole('link', {name:'Gallery', exact:true}).click();
 
   const gardenCards = page.locator('[data-group="gardens"] .card');

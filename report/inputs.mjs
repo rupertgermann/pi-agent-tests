@@ -91,7 +91,7 @@ function readMarkdown(file, text, data, remaining) {
       } else if (headers.includes('Why this setting') || ['Component', 'Launcher option'].includes(headers[0])) continue;
     }
     if (file === 'README.md') {
-      if (heading === 'Qwen4 with 64k input tokens' && headers[0] === 'Engine') continue;
+      if (heading === 'Qwen4 with 64k and 120k input tokens' && headers[0] === 'Engine') continue;
       if (headers[0] === 'Garden run' && headers.includes('Static voxels')) {
         token.rows.forEach(([demo], i) => {
           const file = demo.tokens.find(t => t.type === 'link')?.href;
@@ -197,21 +197,24 @@ function readContextSpeed(csv) {
   const hashes = Object.fromEntries(Object.entries(prompts).map(([key, messages]) =>
     [key, createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0, 16)]));
   const engines = ['Splash', 'MLX-Serve', 'llama.cpp', 'Permalloy'];
-  if (rows.length !== 24) throw new Error('Expected 24 Qwen4 measurements');
+  const inputTokens = {short:'', long:'65536', '120k':'122880'};
+  if (rows.length !== 36) throw new Error('Expected 36 Qwen4 measurements');
   function rates(engine, prompt) {
     return [1, 2, 3].map(run => {
       const row = rows.find(r => r.engine === engine && r.prompt === prompt && Number(r.run) === run);
       if (!row || row.prompt_hash !== hashes[prompt] || row.context_window !== '131072' ||
           row.thinking !== 'high' || row.output_tokens !== '512' ||
-          (prompt === 'long' && row.input_tokens !== '65536') ||
+          row.input_tokens !== inputTokens[prompt] ||
           !Number.isFinite(Number(row.tokens_per_second)) || Number(row.tokens_per_second) <= 0) {
         throw new Error(`Invalid Qwen4 measurement for ${engine}, ${prompt}, run ${run}`);
       }
       return Number(row.tokens_per_second);
     });
   }
-  const groups = engines.map(engine => ({engine, short:rates(engine, 'short'), long:rates(engine, 'long')}));
-  const median = group => [...group.long].sort((a,b) => a-b)[1];
+  const groups = engines.map(engine => ({
+    engine, short:rates(engine, 'short'), long:rates(engine, 'long'), '120k':rates(engine, '120k')
+  }));
+  const median = group => [...group['120k']].sort((a,b) => a-b)[1];
   groups.sort((a,b) => median(b) - median(a));
   return {groups, csv, prompts};
 }

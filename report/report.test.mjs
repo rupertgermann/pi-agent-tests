@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { lexer } from 'marked';
+import { parse } from 'csv-parse/sync';
 import { chromium } from 'playwright-core';
 import { generate, inputs } from './build.mjs';
 
@@ -50,18 +51,42 @@ test('the published page and a rebuild with new results work offline', async t =
     img.naturalWidth === 1280 && img.naturalHeight === 800 && img.src.startsWith('data:image/png;base64,'))));
   assert.equal(await page.locator('#splash-charts [data-compare]').count(), 6);
   assert.equal(await page.locator('#glimmer .downloads a[download]').count(), 5);
-  await page.getByRole('link', {name:'Qwen4 at 64k and 120k on four engines →'}).click();
+  await page.getByRole('link', {name:'Qwen4 at 64k and 120k on five engines →'}).click();
   await page.waitForURL('**#qwen4-context');
   const panel = page.locator('#qwen4-context');
   const measurement = panel.getByRole('combobox', {name:'Qwen4 measurement'});
-  const {groups, csv, prompts} = reportData.contextSpeed;
-  assert.equal(groups.length, 4);
-  assert.equal(csv, readSource('docs/benchmarks/qwen4-context.csv'));
+  const {groups, prompts} = reportData.contextSpeed;
+  assert.deepEqual(groups.map(g => g.engine), ['Splash','MLX-Serve','llama.cpp','qwen4-metal','Permalloy']);
+  const downloadCsv = async name => {
+    const link = panel.locator(`[download="${name}"]`);
+    return parse(await link.evaluate(async a => (await fetch(a.href)).text()), {columns:true});
+  };
+  const decode = await downloadCsv('qwen4-context.csv');
+  const prefill = await downloadCsv('qwen4-prefill.csv');
+  assert.equal(decode.length, 45);
+  assert.equal(prefill.length, 15);
+  assert.deepEqual(decode.slice(0,36), parse(readSource('docs/benchmarks/qwen4-context.csv'), {columns:true}));
+  assert(decode.every(r => r.context_window === '131072' && r.output_tokens === '512'));
+  assert(prefill.every(r => r.output_tokens === '96' && (r.prompt === 'short' || r.cached_tokens === '0')));
+  const prefillTable = panel.getByRole('table', {name:'Qwen4 prefill time on the first request'});
+  const displayedPrefill = await prefillTable.locator('tbody tr').evaluateAll(rows =>
+    rows.map(row => [...row.cells].map(cell => cell.textContent)));
+  const expectedPrefill = groups.map(({engine}) => [engine, ...['short','long','120k'].map(key => {
+    const row = prefill.find(r => r.engine === engine && r.prompt === key);
+    return (Number(row.prefill_ms) / (key === 'short' ? 1 : 1000)).toFixed(1);
+  })]);
+  assert.deepEqual(displayedPrefill, expectedPrefill);
+  const readme = lexer(readSource('README.md'));
+  const readmeRows = heading => readme.find(t => t.type === 'table' && t.header[1]?.text === heading)
+    .rows.map(row => row.map(c => c.text));
+  assert.deepEqual(readmeRows('Short (ms)'), expectedPrefill);
   assert(prompts.long[1].content.endsWith(prompts.short[1].content));
   assert(prompts['120k'][1].content.endsWith(prompts.short[1].content));
   assert.deepEqual(await panel.locator('.legend .key').allTextContents(), ['Short prompt', '64k input', '120k input']);
-  assert.equal(await panel.locator('[download]').count(), 2);
+  assert.equal(await panel.locator('[download]').count(), 3);
   const median = rates => [...rates].sort((a,b) => a-b)[1];
+  assert.deepEqual(readmeRows('Short (tok/s)').map(row => row.slice(0,4)),
+    groups.map(g => [g.engine, ...[g.short,g.long,g['120k']].map(rates => median(rates).toFixed(1))]));
   for (const run of ['median','1','2','3']) {
     await measurement.selectOption(run);
     const expectedRates = groups.flatMap(group => [group.short, group.long, group['120k']]).map(rates =>
@@ -71,12 +96,12 @@ test('the published page and a rebuild with new results work offline', async t =
     assert.deepEqual(visibleRates, expectedRates);
   }
   await panel.getByText('All runs and test conditions', {exact:true}).click();
-  assert.equal(await panel.locator('tbody tr').count(), 12);
+  assert.equal(await panel.locator('details tbody tr').count(), 15);
   const changes = groups.map(g => {
     const delta = 100*(median(g['120k'])/median(g.long)-1);
     return (delta>0?'+':'')+delta.toFixed(1)+'%';
   });
-  const displayedChanges = await panel.locator('tbody tr:nth-child(3n) td:last-child').allTextContents();
+  const displayedChanges = await panel.locator('details tbody tr:nth-child(3n) td:last-child').allTextContents();
   assert.deepEqual(displayedChanges, changes);
   await page.getByRole('link', {name:'Gallery', exact:true}).click();
 

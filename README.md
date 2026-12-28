@@ -8,48 +8,66 @@ See [how to add a result](#updating-the-report).
 
 ## Qwen4 with 64k and 120k input tokens
 
-[Compare the four engines](https://rupertgermann.github.io/pi-agent-tests/#qwen4-context) ·
-[Download the 36 measurements](docs/benchmarks/qwen4-context.csv) ·
-[Recreate all three prompts](docs/benchmarks/qwen4-context.mjs)
+[Compare the five engines](https://rupertgermann.github.io/pi-agent-tests/#qwen4-context) ·
+[December 27 runs](docs/benchmarks/qwen4-context.csv) ·
+[December 27 warm-ups](docs/benchmarks/qwen4-metal/reference-warmups.csv) ·
+[qwen4-metal runs and warm-ups](docs/benchmarks/qwen4-metal/samples.csv) ·
+[Recreate the prompts](docs/benchmarks/qwen4-context.mjs)
 
-Splash led at 120k with 90.4 tok/s. MLX-Serve moved ahead of llama.cpp
-as the input grew from 64k to 120k. MLX-Serve and Permalloy both stayed
-within 2% of their 64k rates.
+At 120k, Splash processed the prompt in 101.1 seconds and led generation
+at 90.4 tok/s. qwen4-metal took 237.6 seconds to process the same prompt.
+Its median decode rate of 55.9 tok/s was close to llama.cpp and Permalloy.
+
+**Decode speed** is the median of three runs per prompt after a 96-token
+warm-up. Each run generated 512 tokens including reasoning. Rates exclude
+model loading and prompt processing.
 
 | Engine | Short (tok/s) | 64k (tok/s) | 120k (tok/s) | 64k → 120k | Short → 120k |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Splash | 179.0 | 98.5 | 90.4 | -8.2% | -49.5% |
 | MLX-Serve | 112.8 | 65.1 | 64.0 | -1.6% | -43.2% |
 | llama.cpp | 94.9 | 85.6 | 57.3 | -33.1% | -39.6% |
+| qwen4-metal | 90.3 | 50.7 | 55.9 | +10.2% | -38.1% |
 | Permalloy | 64.2 | 55.0 | 54.0 | -1.8% | -15.9% |
 
-On December 27, 2026, Pi 1.10.0 ran Qwen4-35B-A3B Q4_K_M on an Apple M2 Max
-with 96 GB of memory. Each launcher used `--ctx-size 128k --thinking high`.
+**Prefill time** measures how long each server spent processing the first
+request during warm-up, excluding model loading and generation. Each cell
+is one measurement. Both long prompts had zero cached tokens on all five
+engines. Only qwen4-metal recorded the short prompt’s cache count, also zero.
+
+| Engine | Short (ms) | 64k (s) | 120k (s) |
+| --- | ---: | ---: | ---: |
+| Splash | 145.1 | 52.8 | 101.1 |
+| MLX-Serve | 471.7 | 88.9 | 171.0 |
+| llama.cpp | 387.3 | 93.1 | 184.8 |
+| qwen4-metal | 246.1 | 134.5 | 237.6 |
+| Permalloy | 270.0 | 65.6 | 138.1 |
+
+At 120k, qwen4-metal ranged from 53.3 to 56.7 tok/s and llama.cpp from
+47.1 to 69.9 tok/s. Three runs give only a rough estimate of small differences.
+
+Pi 1.10.0 ran Qwen4-35B-A3B Q4_K_M on an Apple M2 Max with 96 GB of memory,
+a 131,072-token context window and Thinking High. Pi sent the same system
+and user messages for each input size, with no tools or previous turns.
 We added 3,332 or 6,207 rows of synthetic flight data before the same request
 for a single-file asteroid game. Each server counted 65,536 or 122,880 input
-tokens, including cached tokens, in a 131,072-token window. The 120k test
-left 8,192 tokens free. We disabled automatic compaction for that test.
+tokens, including cached tokens. We disabled automatic compaction for the
+120k test, which left 8,192 tokens free.
 
-The rates are medians of three runs after a 96-token warm-up.
-At 120k, Splash ranged from 77.9 to 112.5 tok/s and llama.cpp from 47.1
-to 69.9 tok/s. With only three runs, treat the size of those changes
-as an estimate.
+On December 27, 2026, Splash 1.9.1-m1 used DFlash2. MLX-Serve v26.12.6
+reported native MLX with MTP loaded. llama.cpp b13171 used up to three MTP
+draft tokens. Permalloy 1f27138 used its `fast` profile with the MTP head.
 
-Pi sent the same system and user messages for each input size, with no
-tools or previous turns. Each run stopped at 512 generated tokens,
-including reasoning.
-The server’s `timings.predicted_per_second` excludes loading and prompt
-processing. These samples measure generation speed on one coding task.
-They do not measure how long it takes to finish the game.
-
-Splash 1.9.1-m1 used DFlash2. MLX-Serve v26.12.6 reported native MLX with
-MTP loaded. llama.cpp b13171 used up to three MTP draft tokens. Permalloy
-1f27138 used its `fast` profile and the same weights repacked with the MTP head.
+On December 28, [qwen4-metal 488037d](https://github.com/magarcia/qwen4-metal/commit/488037d834f94474f9ab15c76e8bd22950b80dde)
+ran on Metal 4 with the same DFlash2 drafter as Splash and an F16 KV cache.
+A [local patch](docs/benchmarks/qwen4-metal/q4km.patch) corrected the layer
+count and BF16 convolution for the original weights. We verified all input
+token IDs. A [separate short test](docs/benchmarks/qwen4-metal/README.md)
+with a 65,536-token window reached 76.6 tok/s. Both tables use the 128k window.
 
 Run `node docs/benchmarks/qwen4-context.mjs` to print all three message arrays.
-The CSV records the first 16 hex digits of the SHA-256 hash of each compact
-JSON array. The earlier short runs did not record input or cache counts,
-so those fields are blank.
+The CSV files record the first 16 hex digits of the SHA-256 hash of each
+compact JSON array. The earlier short runs left input and cache counts blank.
 
 ## Mistral 5 Nano on OXIL
 

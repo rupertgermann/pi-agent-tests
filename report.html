@@ -170,8 +170,17 @@ td small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
 .key:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin:0 7px 2px 0}
 .legend{display:flex;gap:20px;font-size:14px}
 #city-runs .legend{flex-wrap:wrap;row-gap:6px}
-#qwen4-context .graph{margin:18px 0 12px}
-#qwen4-context .paired-bars{grid-template-columns:clamp(78px,11vw,120px) minmax(0,1fr) 44px 62px}
+#qwen4-context .split{margin:18px 0 12px}
+#qwen4-context .legend{margin-top:16px}
+#qwen4-context .paired-bars:last-child{margin-bottom:0}
+#qwen4-context .value.deep:before{background:var(--warm)}
+#qwen4-context .prefill .scroll~p{margin-top:14px}
+@media(min-width:1061px){
+ #qwen4-context .prefill tbody tr{height:74px}
+ #qwen4-context .prefill .value:before{inset-block:32%}
+}
+#qwen4-context .difference{margin-top:16px}
+#qwen4-context .paired-bars{grid-template-columns:clamp(88px,9vw,108px) minmax(0,1fr) 44px 62px}
 #qwen4-context .paired-bars b{grid-row:span 3}
 #qwen4-context .key.deep{color:var(--amber)}
 #qwen4-context i.deep:before{background:var(--amber)}
@@ -344,7 +353,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
 @media(max-width:1060px){
  .graph{padding:16px}
  .garden-item{gap:10px}
- #metrics details .split{grid-template-columns:1fr}
+ #metrics details .split,#qwen4-context .split{grid-template-columns:1fr}
 }
 @media(max-width:920px){
  :is(#oxil,#city-runs)>.scroll thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -406,6 +415,9 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .panel-head p,.metric-info,.legend{font-size:13px}
  .charts{margin:14px 0}
  .graph{padding:13px}
+ #metrics .split .prefill :is(th,td){min-width:0;padding:10px clamp(2px,4vw - 10px,8px);font-size:12px}
+ #metrics .prefill thead th{white-space:normal}
+ #metrics .prefill tbody th{white-space:nowrap}
  .graph h3{font-size:17px}
  .paired-bars{margin:13px 0;gap:4px 8px;grid-template-columns:55px 1fr auto}
  .difference{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px}
@@ -451,6 +463,8 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  .group-head .bare svg{display:none}.stamp time{font-size:11px}
 }
 @media(max-width:360px){
+ #qwen4-context .paired-bars{grid-template-columns:1fr 44px 62px}
+ #qwen4-context .paired-bars b{grid-column:1/-1;grid-row:auto}
  #prompt-counts span:last-child{width:100%}
  #prompt-counts span:last-child:before{display:none}
  #prompt-counts{row-gap:2px}
@@ -495,7 +509,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  <section id="results">
   <div class="hero flex between">
    <div><h1>Benchmark results</h1>
-   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><a class="source" href="#qwen4-context">Qwen4 at 64k and 120k on four engines →</a></span></div></div>
+   <div class="meta"><span><b id="demo-count"></b> demos</span><span><b id="model-count"></b> models</span><span><a class="source" href="#qwen4-context">Qwen4 at 64k and 120k on five engines →</a></span></div></div>
    <div class="actions">
     <label class="select"><select id="filter" aria-label="Filter by collection"><option value="all">All collections</option></select><span data-i="down"></span></label>
     <button class="btn primary" data-compare="off,high" data-i="split">Compare demos</button>
@@ -505,7 +519,7 @@ dialog .brief{box-shadow:none;padding:0;border:0;border-radius:0}
  </section>
  <section id="benchmarks" hidden>
   <div class="hero flex between">
-   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>Splash</span><span>MLX-Serve</span><span>Permalloy</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
+   <div><h1>Metrics</h1><p class="meta"><span>Apple M2 Max</span><span>96 GB memory</span><span>Splash</span><span>MLX-Serve</span><span>qwen4-metal</span><span>Permalloy</span><span id="oxil-label">OXIL</span><span>llama.cpp</span><span id="hosted-label">Hetzner</span></p></div>
    <button id="toggle-details" class="btn small" aria-controls="metrics" data-i="expand"><span>Expand all details</span></button>
   </div>
   <nav class="subnav" aria-label="Benchmark sections">
@@ -604,7 +618,7 @@ $('#theme').onclick=()=>{
 const fmt=(n,f=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:f,maximumFractionDigits:f});
 </script>
 <script id="report-data" type="application/json">{
- "contextSpeed": {"groups":[{"engine":"Splash","short":[175.98073097092117,178.9961503567663,192.58934298767505],"long":[98.50830284266817,101.42350167120526,89.36984986564791],"120k":[90.43477891528173,112.53295607999486,77.94877865246849]},{"engine":"MLX-Serve","short":[96.194,114.861,112.77],"long":[65.058,65.985,64.9],"120k":[63.711,64.021,65.264]},{"engine":"llama.cpp","short":[95.10835931752027,94.87713596561994,85.3833125918163],"long":[85.61405719153055,87.00121784679307,47.03855909939294],"120k":[69.87849756580783,47.076286246667586,57.276143869603175]},{"engine":"Permalloy","short":[68.948,64.171,61.077],"long":[54.739,54.973,55.084],"120k":[54.967,53.98,52.53]}]},
+ "contextSpeed": {"groups":[{"engine":"Splash","prefillMs":{"short":145.08,"long":52785.43,"120k":101131.597},"short":[175.98073097092117,178.9961503567663,192.58934298767505],"long":[98.50830284266817,101.42350167120526,89.36984986564791],"120k":[90.43477891528173,112.53295607999486,77.94877865246849]},{"engine":"MLX-Serve","prefillMs":{"short":471.706,"long":88850.3,"120k":170981.011},"short":[96.194,114.861,112.77],"long":[65.058,65.985,64.9],"120k":[63.711,64.021,65.264]},{"engine":"llama.cpp","prefillMs":{"short":387.317,"long":93132.062,"120k":184798.668},"short":[95.10835931752027,94.87713596561994,85.3833125918163],"long":[85.61405719153055,87.00121784679307,47.03855909939294],"120k":[69.87849756580783,47.076286246667586,57.276143869603175]},{"engine":"qwen4-metal","prefillMs":{"short":246.076083,"long":134452.342333,"120k":237567.404834},"short":[80.61513072,105.42958773,90.30432823],"long":[61.72677457,50.71649807,43.12592467],"120k":[55.8934689,53.34895643,56.74842472]},{"engine":"Permalloy","prefillMs":{"short":270.048,"long":65626.745,"120k":138091.323},"short":[68.948,64.171,61.077],"long":[54.739,54.973,55.084],"120k":[54.967,53.98,52.53]}]},
  "gardens": [
   [
    "Off",
@@ -1627,7 +1641,15 @@ function contextChart(run){
  }).join('');
 }
 function contextPanel(){
- const {groups,csv,prompts}=data.contextSpeed;
+ const {groups,csv,prefillCsv,prompts}=data.contextSpeed;
+ const metal=groups.find(g=>g.engine==='qwen4-metal');
+ const maxMs=Math.max(...groups.flatMap(g=>Object.values(g.prefillMs)));
+ const prefillRows=groups.map(({engine,prefillMs})=>[
+   esc(engine),fmt(prefillMs.short,1),
+   ...contextInputs.slice(1).map(({key,style})=>({
+     body:fmt(prefillMs[key]/1000,1),attr:`class="value ${style}" style="--n:${prefillMs[key]/maxMs}"`
+   }))
+ ]);
  const rows=groups.flatMap(g=>contextInputs.map(({key,label})=>[
    esc(g.engine),label,...g[key].map(v=>fmt(v,1)),fmt(contextMedian(g[key]),1),
    key==='120k'?contextChange(contextMedian(g[key]),contextMedian(g.long)):''
@@ -1638,25 +1660,39 @@ function contextPanel(){
  };
  return `<section class="panel" id="qwen4-context">
   <div class="panel-head"><div><h2>Qwen4 speed at 64k and 120k input tokens</h2>
-   <p>35B-A3B Q4_K_M · 128k window · Thinking High · Pi 1.10.0 · M2 Max · December 27, 2026</p></div>
-   <label class="select"><select id="context-run" aria-label="Qwen4 measurement">
-    <option value="median">Median of 3</option><option value="1">Run 1</option><option value="2">Run 2</option><option value="3">Run 3</option>
-   </select>${icon('down')}</label>
+   <p>35B-A3B Q4_K_M · 128k window · Thinking High · Pi 1.10.0 · M2 Max · December 27 and 28, 2026</p></div>
   </div>
-  <p class="explain"><strong>${esc(groups[0].engine)} led at ${fmt(contextMedian(groups[0]['120k']),1)} tok/s</strong> with 120k input. ${esc(groups[1].engine)} came second at ${fmt(contextMedian(groups[1]['120k']),1)} tok/s. Both figures are medians.</p>
-  <div class="graph">
-   <div class="panel-head"><div class="legend">${contextInputs.map(({style,label})=>`<span class="key ${style}">${label}</span>`).join('')}</div>
-    <p>Tokens per second · higher is faster</p></div>
-   <div id="context-bars" aria-live="polite">${contextChart('median')}</div>
-   <div class="difference"><span>Change relative to the short prompt</span>
-    ${csv?download(csv,'text/csv','qwen4-context.csv','36 runs (CSV)'):''}
-    ${prompts?download(JSON.stringify(prompts,null,2),'application/json','qwen4-prompts.json','3 prompts (JSON)'):''}</div>
+  <p class="explain">With 120k input tokens, <strong>${esc(groups[0].engine)} led at a median of ${fmt(contextMedian(groups[0]['120k']),1)} tok/s</strong>. qwen4-metal generated ${fmt(contextMedian(metal['120k']),1)} tok/s and took ${fmt(metal.prefillMs['120k']/1000,1)} seconds to process the prompt.</p>
+  <div class="split">
+   <div class="graph">
+    <div class="panel-head">
+     <div><h3>Decode</h3><p>Tokens per second · higher is faster</p></div>
+     <label class="select"><select id="context-run" aria-label="Qwen4 measurement">
+      <option value="median">Median of 3</option><option value="1">Run 1</option><option value="2">Run 2</option><option value="3">Run 3</option>
+     </select>${icon('down')}</label>
+    </div>
+    <div class="legend">${contextInputs.map(({style,label})=>`<span class="key ${style}">${label}</span>`).join('')}</div>
+    <div id="context-bars" aria-live="polite">${contextChart('median')}</div>
+    <p>Percentages show the change from the short prompt. Each run generated 512 tokens including reasoning. Rates exclude loading, prefill and the 96-token warm-up.</p>
+   </div>
+   <div class="graph prefill">
+    <h3>Prefill</h3>
+    <p>Time to process the first prompt · lower is faster</p>
+    ${table(['Engine','Short (ms)','64k (s)','120k (s)'],prefillRows,'Qwen4 prefill time on the first request')}
+    <p>Each time comes from one warm-up, before the three decode runs. It excludes model loading and generation.</p>
+    <p>All five engines processed both long prompts with zero cached tokens. Only qwen4-metal logged the short prompt’s cache count, also zero.</p>
+   </div>
   </div>
-  <p class="metric-info">Each run generated 512 tokens including reasoning. Rates exclude model loading, prompt processing and the 96-token warm-up.</p>
+  <div class="difference"><span>Benchmark data</span>
+   ${csv?download(csv,'text/csv','qwen4-context.csv','45 decode runs (CSV)'):''}
+   ${prefillCsv?download(prefillCsv,'text/csv','qwen4-prefill.csv','15 prefill times (CSV)'):''}
+   ${prompts?download(JSON.stringify(prompts,null,2),'application/json','qwen4-prompts.json','3 prompts (JSON)'):''}
+  </div>
   <details><summary>All runs and test conditions</summary>
    ${table(['Engine','Input','Run 1','Run 2','Run 3','Median','64k → 120k'],rows,'Qwen4 generation speed in tokens per second')}
-   <p class="notes">Pi asked Qwen4 for an HTML Canvas asteroid game with tools disabled. We added 3,332 or 6,207 rows of synthetic flight data before the same request. All four servers counted 65,536 or 122,880 input tokens in a 131,072-token window, including cached tokens. Each run started with the same two messages for its input size. Pi’s automatic compaction was off for the 120k runs.</p>
-   <p class="notes">Splash used DFlash2. MLX-Serve used native MLX, llama.cpp used MTP 3 and Permalloy used its fast profile. The chart uses each server’s reported generation rate. The 512-token limit cuts each reply short, so these runs cannot tell us how fast each engine finishes the game.</p>
+   <p class="notes">Pi asked Qwen4 for an HTML Canvas asteroid game with tools disabled. We added 3,332 or 6,207 rows of synthetic flight data before the same request. All five servers counted 65,536 or 122,880 input tokens in a 131,072-token window, including cached tokens. Each run started with the same two messages for its input size. Pi’s automatic compaction was off for the 120k runs.</p>
+   <p class="notes">Splash 1.9.1-m1 and qwen4-metal used the same DFlash2 drafter. MLX-Serve v26.12.6 used native MLX with MTP loaded. llama.cpp b13171 used up to three MTP draft tokens. Permalloy 1f27138 used its fast profile with the MTP head.</p>
+   <p class="notes">We ran qwen4-metal 488037d on December 28 with Metal 4 and an F16 KV cache. A local patch corrected the layer count and BF16 convolution for the original Q4_K_M weights. We verified all input token IDs. The other four engines ran on December 27. The chart uses each server’s decode rate. Three runs per prompt give only a rough estimate of small differences.</p>
   </details>
  </section>`;
 }

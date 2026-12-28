@@ -1,0 +1,278 @@
+### short, context 65536, 2026-12-28T23:10:01+01:00
+[model] Qwen4-35B-A3B: 40 trunk + 0 MTP layers, d=2048, hc=4, experts=256x512 (top-8), vocab=248320
+[engram] NVMe F_NOCACHE stream ready: 160003584 rows x 128 (IQ4_NL, 72 B/row), 8-way LRU cache: 19.1 MB (262144 rows)
+[metal] Device: Apple M2 Max | maxBuffer: 62.6 GB | recommendedWorkingSet: 83.5 GB | Metal4
+[dflash] Loaded 5-layer drafter (BF16, 0 quant tensors, zero-copy 790.3 MB, block=8, window=2048, taps=5)
+[ckpt-spill] NVMe QSA KV spill enabled: $LAB/home/.cache/qwen4/spill (RAM cap: 1536 MB)
+[ready] RSS: 175.7 MB | Metal allocated: 32610.8 MB | max_seq=65536 | max_batch=128 | kv=f16 | ckpts=6 | MTP=dflash2 | eco=off
+[qwen4] Warming up Metal pipelines and weights...
+[qwen4] Warmup ready in 4.9s (RSS: 597 MB)
+[qwen4] Serving http://127.0.0.1:61836/v1 | lora=none | context=64K (65536) | kv=f16 | batch=128 | mtp=3 | thinking=on | think_guard=off | spill=on
+[server] OpenAI (/v1/chat/completions, /v1/responses) & Anthropic (/v1/messages) APIs listening on http://127.0.0.1:61836
+[req #1 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=1 pf=268.734958 dec=1117.871750 steps=17 drafted=103 accepted=78 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #1] prompt=97 (cached=0, 361.0 tok/s) gen=96 (85.9 tok/s, 5.65 tok/step) tools=0 finish=length rss=744 MB
+[req #2 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=2 pf=34.502292 dec=8645.362583 steps=180 drafted=768 accepted=331 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #2] prompt=97 (cached=92 ckpt, 144.9 tok/s) gen=512 (59.2 tok/s, 2.84 tok/step) tools=0 finish=length rss=1028 MB
+[req #3 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=3 pf=32.862916 dec=6025.873125 steps=116 drafted=754 accepted=395 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #3] prompt=97 (cached=92 ckpt, 152.1 tok/s) gen=512 (85.0 tok/s, 4.41 tok/step) tools=0 finish=length rss=1101 MB
+[req #4 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=4 pf=32.785000 dec=6681.067958 steps=80 drafted=1260 accepted=431 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #4] prompt=97 (cached=92 ckpt, 152.5 tok/s) gen=512 (76.6 tok/s, 6.40 tok/step) tools=0 finish=length rss=1174 MB
+
+### short, context 131072, 2026-12-28T23:10:32+01:00
+[model] Qwen4-35B-A3B: 40 trunk + 0 MTP layers, d=2048, hc=4, experts=256x512 (top-8), vocab=248320
+[engram] NVMe F_NOCACHE stream ready: 160003584 rows x 128 (IQ4_NL, 72 B/row), 8-way LRU cache: 19.1 MB (262144 rows)
+[metal] Device: Apple M2 Max | maxBuffer: 62.6 GB | recommendedWorkingSet: 83.5 GB | Metal4
+[dflash] Loaded 5-layer drafter (BF16, 0 quant tensors, zero-copy 790.3 MB, block=8, window=2048, taps=5)
+[ckpt-spill] NVMe QSA KV spill enabled: $LAB/home/.cache/qwen4/spill (RAM cap: 1536 MB)
+[ready] RSS: 175.3 MB | Metal allocated: 32610.8 MB | max_seq=131072 | max_batch=128 | kv=f16 | ckpts=6 | MTP=dflash2 | eco=off
+[qwen4] Warming up Metal pipelines and weights...
+[qwen4] Warmup ready in 1.2s (RSS: 597 MB)
+[qwen4] Serving http://127.0.0.1:61964/v1 | lora=none | context=128K (131072) | kv=f16 | batch=128 | mtp=3 | thinking=on | think_guard=off | spill=on
+[server] OpenAI (/v1/chat/completions, /v1/responses) & Anthropic (/v1/messages) APIs listening on http://127.0.0.1:61964
+[req #1 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=1 pf=246.076083 dec=1676.635666 steps=37 drafted=177 accepted=58 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #1] prompt=97 (cached=0, 394.2 tok/s) gen=96 (57.3 tok/s, 2.59 tok/step) tools=0 finish=length rss=954 MB
+[req #2 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=2 pf=33.675250 dec=6351.165041 steps=101 drafted=671 accepted=410 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #2] prompt=97 (cached=92 ckpt, 148.5 tok/s) gen=512 (80.6 tok/s, 5.07 tok/step) tools=0 finish=length rss=1012 MB
+[req #3 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=3 pf=33.060209 dec=4856.321750 steps=56 drafted=1044 accepted=455 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #3] prompt=97 (cached=92 ckpt, 151.2 tok/s) gen=512 (105.4 tok/s, 9.14 tok/step) tools=0 finish=length rss=1086 MB
+[req #4 openai] start: prompt=97 tools=0 temp=1.00 stream=1
+[bench] n=4 pf=87.467208 dec=5669.717167 steps=79 drafted=1042 accepted=432 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #4] prompt=97 (cached=92 ckpt, 57.2 tok/s) gen=512 (90.3 tok/s, 6.48 tok/step) tools=0 finish=length rss=1159 MB
+
+### long, context 131072, 2026-12-28T23:10:55+01:00
+[model] Qwen4-35B-A3B: 40 trunk + 0 MTP layers, d=2048, hc=4, experts=256x512 (top-8), vocab=248320
+[engram] NVMe F_NOCACHE stream ready: 160003584 rows x 128 (IQ4_NL, 72 B/row), 8-way LRU cache: 19.1 MB (262144 rows)
+[metal] Device: Apple M2 Max | maxBuffer: 62.6 GB | recommendedWorkingSet: 83.5 GB | Metal4
+[dflash] Loaded 5-layer drafter (BF16, 0 quant tensors, zero-copy 790.3 MB, block=8, window=2048, taps=5)
+[ckpt-spill] NVMe QSA KV spill enabled: $LAB/home/.cache/qwen4/spill (RAM cap: 1536 MB)
+[ready] RSS: 175.0 MB | Metal allocated: 32610.8 MB | max_seq=131072 | max_batch=128 | kv=f16 | ckpts=6 | MTP=dflash2 | eco=off
+[qwen4] Warming up Metal pipelines and weights...
+[qwen4] Warmup ready in 1.1s (RSS: 596 MB)
+[qwen4] Serving http://127.0.0.1:62086/v1 | lora=none | context=128K (131072) | kv=f16 | batch=128 | mtp=3 | thinking=on | think_guard=off | spill=on
+[server] OpenAI (/v1/chat/completions, /v1/responses) & Anthropic (/v1/messages) APIs listening on http://127.0.0.1:62086
+[req #1 openai] start: prompt=65536 tools=0 temp=1.00 stream=1
+[kv] grew capacity 8192 -> 65536 tok (copied 0 live tok | Metal: 33920.2 MB)
+[req #1] prefill: 1152/65536 (2%, 547 tok/s)
+[req #1] prefill: 2304/65536 (4%, 541 tok/s)
+[req #1] prefill: 3328/65536 (5%, 524 tok/s)
+[req #1] prefill: 4352/65536 (7%, 517 tok/s)
+[req #1] prefill: 5376/65536 (8%, 513 tok/s)
+[req #1] prefill: 6400/65536 (10%, 510 tok/s)
+[req #1] prefill: 7424/65536 (11%, 508 tok/s)
+[req #1] prefill: 8448/65536 (13%, 506 tok/s)
+[req #1] prefill: 9472/65536 (14%, 505 tok/s)
+[req #1] prefill: 10496/65536 (16%, 503 tok/s)
+[req #1] prefill: 11520/65536 (18%, 501 tok/s)
+[req #1] prefill: 12544/65536 (19%, 500 tok/s)
+[req #1] prefill: 13568/65536 (21%, 500 tok/s)
+[req #1] prefill: 14464/65536 (22%, 496 tok/s)
+[req #1] prefill: 15488/65536 (24%, 496 tok/s)
+[req #1] prefill: 16512/65536 (25%, 496 tok/s)
+[req #1] prefill: 17536/65536 (27%, 497 tok/s)
+[req #1] prefill: 18560/65536 (28%, 497 tok/s)
+[req #1] prefill: 19584/65536 (30%, 498 tok/s)
+[req #1] prefill: 20608/65536 (31%, 498 tok/s)
+[req #1] prefill: 21760/65536 (33%, 499 tok/s)
+[req #1] prefill: 22784/65536 (35%, 499 tok/s)
+[req #1] prefill: 23808/65536 (36%, 500 tok/s)
+[req #1] prefill: 24832/65536 (38%, 500 tok/s)
+[req #1] prefill: 25856/65536 (39%, 500 tok/s)
+[req #1] prefill: 26880/65536 (41%, 500 tok/s)
+[req #1] prefill: 27904/65536 (43%, 500 tok/s)
+[req #1] prefill: 28928/65536 (44%, 500 tok/s)
+[req #1] prefill: 29952/65536 (46%, 500 tok/s)
+[req #1] prefill: 30976/65536 (47%, 501 tok/s)
+[req #1] prefill: 32000/65536 (49%, 500 tok/s)
+[req #1] prefill: 33024/65536 (50%, 500 tok/s)
+[req #1] prefill: 34048/65536 (52%, 500 tok/s)
+[req #1] prefill: 35072/65536 (54%, 500 tok/s)
+[req #1] prefill: 36096/65536 (55%, 500 tok/s)
+[req #1] prefill: 37120/65536 (57%, 499 tok/s)
+[req #1] prefill: 38144/65536 (58%, 499 tok/s)
+[req #1] prefill: 39168/65536 (60%, 499 tok/s)
+[req #1] prefill: 40192/65536 (61%, 499 tok/s)
+[req #1] prefill: 41216/65536 (63%, 498 tok/s)
+[req #1] prefill: 42240/65536 (64%, 498 tok/s)
+[req #1] prefill: 43264/65536 (66%, 498 tok/s)
+[req #1] prefill: 44288/65536 (68%, 497 tok/s)
+[req #1] prefill: 45312/65536 (69%, 496 tok/s)
+[req #1] prefill: 46336/65536 (71%, 496 tok/s)
+[req #1] prefill: 47360/65536 (72%, 495 tok/s)
+[req #1] prefill: 48384/65536 (74%, 495 tok/s)
+[req #1] prefill: 49408/65536 (75%, 494 tok/s)
+[req #1] prefill: 50432/65536 (77%, 494 tok/s)
+[req #1] prefill: 51456/65536 (79%, 493 tok/s)
+[req #1] prefill: 52480/65536 (80%, 493 tok/s)
+[req #1] prefill: 53504/65536 (82%, 492 tok/s)
+[req #1] prefill: 54528/65536 (83%, 492 tok/s)
+[req #1] prefill: 55552/65536 (85%, 492 tok/s)
+[req #1] prefill: 56576/65536 (86%, 491 tok/s)
+[req #1] prefill: 57600/65536 (88%, 491 tok/s)
+[req #1] prefill: 58624/65536 (89%, 491 tok/s)
+[req #1] prefill: 59648/65536 (91%, 490 tok/s)
+[req #1] prefill: 60672/65536 (93%, 490 tok/s)
+[req #1] prefill: 61568/65536 (94%, 489 tok/s)
+[req #1] prefill: 62592/65536 (96%, 489 tok/s)
+[req #1] prefill: 63616/65536 (97%, 488 tok/s)
+[req #1] prefill: 64640/65536 (99%, 488 tok/s)
+[kv] grew capacity 65536 -> 131072 tok (copied 65536 live tok | Metal: 36594.5 MB)
+[bench] n=1 pf=134452.342333 dec=2151.091750 steps=26 drafted=135 accepted=69 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #1] prompt=65536 (cached=0, 487.4 tok/s) gen=96 (44.6 tok/s, 3.69 tok/step) tools=0 finish=length rss=4869 MB
+[req #2 openai] start: prompt=65536 tools=0 temp=1.00 stream=1
+[ckpt-spill] Spilled slot 3 (65631 tok, 1303.1 MB) to NVMe in 1180.5 ms
+[bench] n=2 pf=36.690416 dec=8294.617750 steps=113 drafted=1217 accepted=398 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #2] prompt=65536 (cached=65531 ckpt, 136.3 tok/s) gen=512 (61.7 tok/s, 4.53 tok/step) tools=0 finish=length rss=4951 MB
+[req #3 openai] start: prompt=65536 tools=0 temp=1.00 stream=1
+[ckpt-spill] Spilled slot 4 (66047 tok, 1311.4 MB) to NVMe in 1348.2 ms
+[bench] n=3 pf=78.851209 dec=10095.334250 steps=190 drafted=828 accepted=321 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #3] prompt=65536 (cached=65531 ckpt, 63.4 tok/s) gen=512 (50.7 tok/s, 2.69 tok/step) tools=0 finish=length rss=5026 MB
+[req #4 openai] start: prompt=65536 tools=0 temp=1.00 stream=1
+[ckpt-spill] Spilled slot 5 (66047 tok, 1311.4 MB) to NVMe in 1173.6 ms
+[bench] n=4 pf=195.843042 dec=11872.209209 steps=193 drafted=1236 accepted=318 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #4] prompt=65536 (cached=65531 ckpt, 25.5 tok/s) gen=512 (43.1 tok/s, 2.65 tok/step) tools=0 finish=length rss=5026 MB
+
+### 120k, context 131072, 2026-12-28T23:13:50+01:00
+[model] Qwen4-35B-A3B: 40 trunk + 0 MTP layers, d=2048, hc=4, experts=256x512 (top-8), vocab=248320
+[engram] NVMe F_NOCACHE stream ready: 160003584 rows x 128 (IQ4_NL, 72 B/row), 8-way LRU cache: 19.1 MB (262144 rows)
+[metal] Device: Apple M2 Max | maxBuffer: 62.6 GB | recommendedWorkingSet: 83.5 GB | Metal4
+[dflash] Loaded 5-layer drafter (BF16, 0 quant tensors, zero-copy 790.3 MB, block=8, window=2048, taps=5)
+[ckpt-spill] NVMe QSA KV spill enabled: $LAB/home/.cache/qwen4/spill (RAM cap: 1536 MB)
+[ready] RSS: 176.1 MB | Metal allocated: 32610.8 MB | max_seq=131072 | max_batch=128 | kv=f16 | ckpts=6 | MTP=dflash2 | eco=off
+[qwen4] Warming up Metal pipelines and weights...
+[qwen4] Warmup ready in 1.1s (RSS: 598 MB)
+[qwen4] Serving http://127.0.0.1:62877/v1 | lora=none | context=128K (131072) | kv=f16 | batch=128 | mtp=3 | thinking=on | think_guard=off | spill=on
+[server] OpenAI (/v1/chat/completions, /v1/responses) & Anthropic (/v1/messages) APIs listening on http://127.0.0.1:62877
+[req #1 openai] start: prompt=122880 tools=0 temp=1.00 stream=1
+[kv] grew capacity 8192 -> 122880 tok (copied 0 live tok | Metal: 35065.8 MB)
+[req #1] prefill: 1152/122880 (1%, 529 tok/s)
+[req #1] prefill: 2304/122880 (2%, 534 tok/s)
+[req #1] prefill: 3456/122880 (3%, 535 tok/s)
+[req #1] prefill: 4608/122880 (4%, 533 tok/s)
+[req #1] prefill: 5760/122880 (5%, 530 tok/s)
+[req #1] prefill: 6784/122880 (6%, 525 tok/s)
+[req #1] prefill: 7808/122880 (6%, 522 tok/s)
+[req #1] prefill: 8832/122880 (7%, 521 tok/s)
+[req #1] prefill: 9984/122880 (8%, 519 tok/s)
+[req #1] prefill: 11136/122880 (9%, 519 tok/s)
+[req #1] prefill: 12288/122880 (10%, 518 tok/s)
+[req #1] prefill: 13440/122880 (11%, 518 tok/s)
+[req #1] prefill: 14592/122880 (12%, 518 tok/s)
+[req #1] prefill: 15744/122880 (13%, 518 tok/s)
+[req #1] prefill: 16768/122880 (14%, 517 tok/s)
+[req #1] prefill: 17792/122880 (14%, 516 tok/s)
+[req #1] prefill: 18816/122880 (15%, 516 tok/s)
+[req #1] prefill: 19840/122880 (16%, 515 tok/s)
+[req #1] prefill: 20864/122880 (17%, 514 tok/s)
+[req #1] prefill: 21888/122880 (18%, 513 tok/s)
+[req #1] prefill: 22912/122880 (19%, 513 tok/s)
+[req #1] prefill: 23936/122880 (19%, 512 tok/s)
+[req #1] prefill: 24960/122880 (20%, 512 tok/s)
+[req #1] prefill: 26112/122880 (21%, 512 tok/s)
+[req #1] prefill: 27264/122880 (22%, 513 tok/s)
+[req #1] prefill: 28416/122880 (23%, 513 tok/s)
+[req #1] prefill: 29568/122880 (24%, 514 tok/s)
+[req #1] prefill: 30720/122880 (25%, 514 tok/s)
+[req #1] prefill: 31872/122880 (26%, 515 tok/s)
+[req #1] prefill: 33024/122880 (27%, 515 tok/s)
+[req #1] prefill: 34176/122880 (28%, 515 tok/s)
+[req #1] prefill: 35328/122880 (29%, 516 tok/s)
+[req #1] prefill: 36480/122880 (30%, 516 tok/s)
+[req #1] prefill: 37632/122880 (31%, 516 tok/s)
+[req #1] prefill: 38784/122880 (32%, 517 tok/s)
+[req #1] prefill: 39808/122880 (32%, 517 tok/s)
+[req #1] prefill: 40832/122880 (33%, 516 tok/s)
+[req #1] prefill: 41984/122880 (34%, 516 tok/s)
+[req #1] prefill: 43136/122880 (35%, 516 tok/s)
+[req #1] prefill: 44288/122880 (36%, 516 tok/s)
+[req #1] prefill: 45440/122880 (37%, 516 tok/s)
+[req #1] prefill: 46464/122880 (38%, 516 tok/s)
+[req #1] prefill: 47488/122880 (39%, 516 tok/s)
+[req #1] prefill: 48640/122880 (40%, 516 tok/s)
+[req #1] prefill: 49792/122880 (41%, 516 tok/s)
+[req #1] prefill: 50944/122880 (41%, 516 tok/s)
+[req #1] prefill: 52096/122880 (42%, 516 tok/s)
+[req #1] prefill: 53120/122880 (43%, 516 tok/s)
+[req #1] prefill: 54272/122880 (44%, 516 tok/s)
+[req #1] prefill: 55424/122880 (45%, 516 tok/s)
+[req #1] prefill: 56576/122880 (46%, 516 tok/s)
+[req #1] prefill: 57728/122880 (47%, 516 tok/s)
+[req #1] prefill: 58880/122880 (48%, 516 tok/s)
+[req #1] prefill: 60032/122880 (49%, 517 tok/s)
+[req #1] prefill: 61056/122880 (50%, 516 tok/s)
+[req #1] prefill: 62208/122880 (51%, 516 tok/s)
+[req #1] prefill: 63232/122880 (51%, 516 tok/s)
+[req #1] prefill: 64384/122880 (52%, 516 tok/s)
+[req #1] prefill: 65536/122880 (53%, 517 tok/s)
+[req #1] prefill: 66688/122880 (54%, 517 tok/s)
+[req #1] prefill: 67712/122880 (55%, 516 tok/s)
+[req #1] prefill: 68864/122880 (56%, 517 tok/s)
+[req #1] prefill: 70016/122880 (57%, 517 tok/s)
+[req #1] prefill: 71168/122880 (58%, 517 tok/s)
+[req #1] prefill: 72320/122880 (59%, 517 tok/s)
+[req #1] prefill: 73472/122880 (60%, 517 tok/s)
+[req #1] prefill: 74624/122880 (61%, 517 tok/s)
+[req #1] prefill: 75776/122880 (62%, 517 tok/s)
+[req #1] prefill: 76928/122880 (63%, 515 tok/s)
+[req #1] prefill: 78080/122880 (64%, 515 tok/s)
+[req #1] prefill: 79232/122880 (64%, 515 tok/s)
+[req #1] prefill: 80384/122880 (65%, 515 tok/s)
+[req #1] prefill: 81408/122880 (66%, 515 tok/s)
+[req #1] prefill: 82560/122880 (67%, 515 tok/s)
+[req #1] prefill: 83712/122880 (68%, 515 tok/s)
+[req #1] prefill: 84864/122880 (69%, 516 tok/s)
+[req #1] prefill: 86016/122880 (70%, 516 tok/s)
+[req #1] prefill: 87168/122880 (71%, 516 tok/s)
+[req #1] prefill: 88320/122880 (72%, 516 tok/s)
+[req #1] prefill: 89472/122880 (73%, 516 tok/s)
+[req #1] prefill: 90624/122880 (74%, 516 tok/s)
+[req #1] prefill: 91776/122880 (75%, 516 tok/s)
+[req #1] prefill: 92928/122880 (76%, 516 tok/s)
+[req #1] prefill: 94080/122880 (77%, 516 tok/s)
+[req #1] prefill: 95232/122880 (78%, 517 tok/s)
+[req #1] prefill: 96384/122880 (78%, 517 tok/s)
+[req #1] prefill: 97536/122880 (79%, 517 tok/s)
+[req #1] prefill: 98688/122880 (80%, 517 tok/s)
+[req #1] prefill: 99840/122880 (81%, 517 tok/s)
+[req #1] prefill: 100992/122880 (82%, 517 tok/s)
+[req #1] prefill: 102144/122880 (83%, 517 tok/s)
+[req #1] prefill: 103296/122880 (84%, 517 tok/s)
+[req #1] prefill: 104448/122880 (85%, 517 tok/s)
+[req #1] prefill: 105600/122880 (86%, 517 tok/s)
+[req #1] prefill: 106752/122880 (87%, 517 tok/s)
+[req #1] prefill: 107904/122880 (88%, 517 tok/s)
+[req #1] prefill: 109056/122880 (89%, 518 tok/s)
+[req #1] prefill: 110208/122880 (90%, 518 tok/s)
+[req #1] prefill: 111360/122880 (91%, 518 tok/s)
+[req #1] prefill: 112512/122880 (92%, 518 tok/s)
+[req #1] prefill: 113664/122880 (92%, 518 tok/s)
+[req #1] prefill: 114816/122880 (93%, 518 tok/s)
+[req #1] prefill: 115968/122880 (94%, 518 tok/s)
+[req #1] prefill: 117120/122880 (95%, 518 tok/s)
+[req #1] prefill: 118272/122880 (96%, 518 tok/s)
+[req #1] prefill: 119424/122880 (97%, 518 tok/s)
+[req #1] prefill: 120576/122880 (98%, 518 tok/s)
+[req #1] prefill: 121728/122880 (99%, 518 tok/s)
+[req #1] prefill: 122875/122880 (100%, 518 tok/s)
+[kv] grew capacity 122880 -> 131072 tok (copied 122880 live tok | Metal: 37740.0 MB)
+[ckpt-spill] Direct-spilled slot 3 (122975 tok, 2441.7 MB) to NVMe in 923.7 ms
+[bench] n=1 pf=237567.404834 dec=2858.618541 steps=32 drafted=175 accepted=63 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #1] prompt=122880 (cached=0, 517.2 tok/s) gen=96 (33.6 tok/s, 3.00 tok/step) tools=0 finish=length rss=3828 MB
+[req #2 openai] start: prompt=122880 tools=0 temp=1.00 stream=1
+[ckpt-spill] Direct-spilled slot 4 (123391 tok, 2450.0 MB) to NVMe in 1008.7 ms
+[bench] n=2 pf=70.896542 dec=9160.283125 steps=193 drafted=842 accepted=318 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #2] prompt=122880 (cached=122875 ckpt, 70.5 tok/s) gen=512 (55.9 tok/s, 2.65 tok/step) tools=0 finish=length rss=3931 MB
+[req #3 openai] start: prompt=122880 tools=0 temp=1.00 stream=1
+[ckpt-spill] Direct-spilled slot 5 (123391 tok, 2450.0 MB) to NVMe in 1029.4 ms
+[bench] n=3 pf=91.015125 dec=9597.188667 steps=174 drafted=1361 accepted=337 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #3] prompt=122880 (cached=122875 ckpt, 54.9 tok/s) gen=512 (53.3 tok/s, 2.94 tok/step) tools=0 finish=length rss=4004 MB
+[req #4 openai] start: prompt=122880 tools=0 temp=1.00 stream=1
+[ckpt-spill] Direct-spilled slot 0 (123391 tok, 2450.0 MB) to NVMe in 1244.5 ms
+[bench] n=4 pf=70.296541 dec=9022.276875 steps=177 drafted=814 accepted=334 effort=high temp=1.000 top_p=0.950 top_k=20 min_p=0.000
+[req #4] prompt=122880 (cached=122875 ckpt, 71.1 tok/s) gen=512 (56.7 tok/s, 2.89 tok/step) tools=0 finish=length rss=4005 MB

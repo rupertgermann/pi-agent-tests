@@ -1,0 +1,48 @@
+diff --git a/src/gguf.cpp b/src/gguf.cpp
+index e47e83b..ee27bc6 100644
+--- a/src/gguf.cpp
++++ b/src/gguf.cpp
+@@ -381,2 +381,4 @@ bool GGUFFile::open(const std::string& filepath, bool map_weights, bool load_tok
+
++    // ggml-org ships the 40-layer trunk without an embedded MTP block.
++    if (hparams.n_layer_all == 40) hparams.n_layer_nextn = 0;
+     if (hparams.n_layer_all > hparams.n_layer_nextn) {
+diff --git a/src/kernels.metal b/src/kernels.metal
+index 5f11c6f..7427eb5 100644
+--- a/src/kernels.metal
++++ b/src/kernels.metal
+@@ -1255,3 +1255,3 @@ kernel void ple_dilated_conv_add(
+     device const float* norm_gated [[buffer(2)]],
+-    device const uchar* conv_w_f16 [[buffer(3)]],
++    device const uchar* conv_w_bf16 [[buffer(3)]],
+     device float* conv_state [[buffer(4)]],
+@@ -1263,6 +1263,6 @@ kernel void ple_dilated_conv_add(
+     if (ch >= hc_dim) return;
+-    float w0 = read_f16_aligned(conv_w_f16 + (ch * 4u + 0u) * 2u);
+-    float w1 = read_f16_aligned(conv_w_f16 + (ch * 4u + 1u) * 2u);
+-    float w2 = read_f16_aligned(conv_w_f16 + (ch * 4u + 2u) * 2u);
+-    float w3 = read_f16_aligned(conv_w_f16 + (ch * 4u + 3u) * 2u);
++    float w0 = read_bf16_aligned(conv_w_bf16 + (ch * 4u + 0u) * 2u);
++    float w1 = read_bf16_aligned(conv_w_bf16 + (ch * 4u + 1u) * 2u);
++    float w2 = read_bf16_aligned(conv_w_bf16 + (ch * 4u + 2u) * 2u);
++    float w3 = read_bf16_aligned(conv_w_bf16 + (ch * 4u + 3u) * 2u);
+
+diff --git a/src/server.cpp b/src/server.cpp
+index d8c8869..73df4c4 100644
+--- a/src/server.cpp
++++ b/src/server.cpp
+@@ -1457,2 +1457,8 @@ int run_http_server(Qwen4Engine& engine, const ServerConfig& cfg) {
+
++            if (const char* path = std::getenv("BENCH_TOKEN_IDS")) {
++                if (FILE* f = fopen(path, "wb")) {
++                    fwrite(encoded.tokens.data(), sizeof(int32_t), encoded.tokens.size(), f);
++                    fclose(f);
++                }
++            }
+             auto pf_start = std::chrono::steady_clock::now();
+@@ -2198,2 +2204,5 @@ int run_http_server(Qwen4Engine& engine, const ServerConfig& cfg) {
+
++            fprintf(stderr, "[bench] n=%llu pf=%.6f dec=%.6f steps=%d drafted=%d accepted=%d effort=%s temp=%.3f top_p=%.3f top_k=%d min_p=%.3f\\n",
++                    (unsigned long long)rnum, m.prefill_ms, m.decode_ms, m.mtp_steps, m.mtp_drafted,
++                    m.mtp_accepted, fopts.reasoning_effort.c_str(), sp.temp, sp.top_p, sp.top_k, sp.min_p);
+             double dec_tps = m.decode_ms > 0 ? (m.generated_tokens * 1000.0 / m.decode_ms) : 0.0;

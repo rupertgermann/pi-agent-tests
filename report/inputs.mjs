@@ -192,36 +192,59 @@ function readRecords(file, text) {
   return {file, title, headers, rows};
 }
 
-function readContextSpeed(csv) {
-  const rows = parse(csv, {columns:true, skip_empty_lines:true});
+function readContextSpeed(read) {
+  const load = path => parse(read('docs/benchmarks/' + path), {columns:true, skip_empty_lines:true});
+  const rows = load('qwen4-context.csv');
+  const warmups = load('qwen4-metal/reference-warmups.csv');
+  // The separate short test with a 64k window is outside the comparison.
+  for (const sample of load('qwen4-metal/samples.csv')) {
+    if (sample.context_window === '65536' && sample.prompt === 'short') continue;
+    if (sample.engine !== 'qwen4-metal' || sample.context_window !== '131072' || sample.thinking !== 'high') {
+      throw new Error('Unexpected qwen4-metal configuration');
+    }
+    (sample.run === '0' ? warmups : rows).push(sample);
+  }
   const hashes = Object.fromEntries(Object.entries(prompts).map(([key, messages]) =>
     [key, createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0, 16)]));
-  const engines = ['Splash', 'MLX-Serve', 'llama.cpp', 'Permalloy'];
-  const inputTokens = {short:'', long:'65536', '120k':'122880'};
-  if (rows.length !== 36) throw new Error('Expected 36 Qwen4 measurements');
-  function rates(engine, prompt) {
-    return [1, 2, 3].map(run => {
-      const row = rows.find(r => r.engine === engine && r.prompt === prompt && Number(r.run) === run);
-      if (!row || row.prompt_hash !== hashes[prompt] || row.context_window !== '131072' ||
-          row.thinking !== 'high' || row.output_tokens !== '512' ||
-          row.input_tokens !== inputTokens[prompt] ||
-          !Number.isFinite(Number(row.tokens_per_second)) || Number(row.tokens_per_second) <= 0) {
-        throw new Error(`Invalid Qwen4 measurement for ${engine}, ${prompt}, run ${run}`);
+  const engines = ['Splash', 'MLX-Serve', 'llama.cpp', 'qwen4-metal', 'Permalloy'];
+  if (rows.length !== 45 || warmups.length !== 15) throw new Error('Expected 45 Qwen4 runs and 15 warm-ups');
+  const positive = n => Number.isFinite(Number(n)) && Number(n) > 0;
+  const groups = engines.map(engine => {
+    const inputTokens = {short:engine === 'qwen4-metal' ? '97' : '', long:'65536', '120k':'122880'};
+    const group = {engine, prefillMs:{}};
+    for (const [prompt, tokens] of Object.entries(inputTokens)) {
+      const matches = r => r.engine === engine && r.prompt === prompt &&
+        r.prompt_hash === hashes[prompt] && r.input_tokens === tokens;
+      const warmup = warmups.find(matches);
+      if (!warmup || warmup.output_tokens !== '96' || warmup.cached_tokens !== (tokens ? '0' : '') ||
+          !positive(warmup.prefill_ms)) {
+        throw new Error(`Invalid Qwen4 warm-up for ${engine}, ${prompt}`);
       }
-      return Number(row.tokens_per_second);
-    });
-  }
-  const groups = engines.map(engine => ({
-    engine, short:rates(engine, 'short'), long:rates(engine, 'long'), '120k':rates(engine, '120k')
-  }));
+      group.prefillMs[prompt] = Number(warmup.prefill_ms);
+      group[prompt] = [1, 2, 3].map(run => {
+        const row = rows.find(r => matches(r) && Number(r.run) === run);
+        if (!row || row.context_window !== '131072' || row.thinking !== 'high' ||
+            row.output_tokens !== '512' || !positive(row.tokens_per_second)) {
+          throw new Error(`Invalid Qwen4 measurement for ${engine}, ${prompt}, run ${run}`);
+        }
+        return Number(row.tokens_per_second);
+      });
+    }
+    return group;
+  });
   const median = group => [...group['120k']].sort((a,b) => a-b)[1];
   groups.sort((a,b) => median(b) - median(a));
-  return {groups, csv, prompts};
+  // Export only the common numeric fields, engine names, prompt keys and hashes.
+  function csv(records, columns) {
+    return [columns.join(','), ...records.map(r => columns.map(key => r[key]).join(','))].join('\n') + '\n';
+  }
+  return {groups, prompts, csv:csv(rows, Object.keys(rows[0])),
+    prefillCsv:csv(warmups, ['engine','prompt','input_tokens','cached_tokens','output_tokens','prefill_ms','prompt_hash'])};
 }
 
 export function refreshInputs(data, files, read) {
   data.series = [];
-  data.contextSpeed = readContextSpeed(read('docs/benchmarks/qwen4-context.csv'));
+  data.contextSpeed = readContextSpeed(read);
   // Keep the five raw CSVs available in the offline report without rendering hundreds of rows.
   data.glimmerFiles = files.filter(file =>
     /^docs\/benchmarks\/muse-glimmer-(api|dflash|pi)\.csv$/.test(file) ||
